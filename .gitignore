@@ -42,3 +42,6 @@ yarn-error.*
 
 # Netlify
 .netlify/
+
+# Firebase
+google-services.json
