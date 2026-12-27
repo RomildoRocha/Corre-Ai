@@ -35,7 +35,7 @@ export default function Settings() {
     const backup = await createBackup();
     const d = new Date();
     const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-    downloadText(`corridas-${day}.json`, JSON.stringify(backup));
+    downloadText(`corre-ai-${day}.json`, JSON.stringify(backup));
     return 'Backup baixado.';
   });
 

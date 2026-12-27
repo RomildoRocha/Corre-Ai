@@ -34,10 +34,10 @@ export function parseBackup(text: string): Backup {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Este arquivo não é um backup do Corridas.');
+    throw new Error('Este arquivo não é um backup do Corre Aí.');
   }
   if (data?.app !== 'corridas' || !Array.isArray(data.runs) || !data.runs.every(isRun)) {
-    throw new Error('Este arquivo não é um backup do Corridas.');
+    throw new Error('Este arquivo não é um backup do Corre Aí.');
   }
   const tracks = Object.fromEntries(
     Object.entries(data.tracks ?? {}).filter(([, track]) => isTrack(track)),

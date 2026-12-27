@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Corridas",
+    "name": "Corre Aí",
     "slug": "corridas",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -23,7 +23,7 @@
       "output": "single",
       "lang": "pt-BR",
       "themeColor": "#1D4FA8",
-      "name": "Corridas"
+      "name": "Corre Aí"
     },
     "plugins": [
       "expo-router",
@@ -31,7 +31,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "O Corridas usa sua localização para medir a distância e desenhar o trajeto enquanto você grava uma corrida."
+          "locationWhenInUsePermission": "O Corre Aí usa sua localização para medir a distância e desenhar o trajeto enquanto você grava uma corrida."
         }
       ]
     ],

@@ -29,9 +29,9 @@ export default function Home() {
   const weeks = weeklyTotals(runs, 12, now);
 
   return (
-    <Screen title="Corridas" back={false} wide={wide}>
+    <Screen title="Corre Aí" back={false} wide={wide}>
       <View style={styles.header}>
-        <T variant="title" accessibilityRole="header">Corridas</T>
+        <T variant="title" accessibilityRole="header">Corre Aí</T>
         <Link href="/ajustes" style={styles.link}>Meta e backup</Link>
       </View>
       <View style={wide ? styles.columns : styles.stack}>
