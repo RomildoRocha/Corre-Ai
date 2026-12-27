@@ -10,6 +10,7 @@ import type { Run } from '../src/lib/types';
 import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
+import { VALID } from './valid';
 
 const MAX_FRIENDSHIPS = 300;
 const MAX_COMPETITIONS = 100;
@@ -376,7 +377,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
       [other.id, key, me.id],
     ),
     query(
-      `SELECT r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source
+      `SELECT r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source, r.run->>'fastestKmS' AS km
        FROM sync_runs r JOIN profiles p ON p.key_hash = r.key_hash WHERE p.id = $1 AND NOT r.deleted`,
       [other.id],
     ),
@@ -384,7 +385,8 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
   ]);
   if (about.rows.length === 0) throw new Refused('unknown_handle', 404);
   const list = runs.rows.map((r): Run => ({
-    id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s), note: '', source: r.source === 'gps' ? 'gps' : 'manual',
+    id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s),
+    fastestKmS: r.km === null ? undefined : Number(r.km), note: '', source: r.source === 'gps' ? 'gps' : 'manual',
   }));
   return {
     person: person(about.rows[0], about.rows[0].close as boolean),
@@ -482,10 +484,10 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
            sum(t) FILTER (WHERE at > $2::timestamptz - interval '30 days') AS month_s,
            count(*) FILTER (WHERE at > $2::timestamptz - interval '30 days') AS month_n,
            count(*) FILTER (WHERE by_hand AND at > $2::timestamptz - interval '30 days') AS month_x,
-           max(d) FILTER (WHERE NOT by_hand) AS longest_m
+           max(d) FILTER (WHERE valid) AS longest_m
          FROM (
            SELECT (run->>'distanceM')::float8 AS d, (run->>'durationS')::float8 AS t, (run->>'startedAt')::timestamptz AS at,
-             run->>'source' <> 'gps' AS by_hand
+             run->>'source' <> 'gps' AS by_hand, ${VALID} AS valid
            FROM sync_runs WHERE key_hash = p.key_hash AND NOT deleted
          ) r
        ) s ON f.status = 'accepted'
@@ -504,14 +506,14 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
          FROM sync_runs WHERE key_hash = $2 AND NOT deleted
            AND (run->>'startedAt')::timestamptz >= c.starts_at
            AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'
-           AND (NOT c.gps_only OR run->>'source' = 'gps')
+           AND (NOT c.gps_only OR ${VALID})
        ) a ON c.status = 'active'
        LEFT JOIN LATERAL (
          SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n, count(*) FILTER (WHERE run->>'source' <> 'gps') AS x
          FROM sync_runs WHERE key_hash = o.key_hash AND NOT deleted
            AND (run->>'startedAt')::timestamptz >= c.starts_at
            AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'
-           AND (NOT c.gps_only OR run->>'source' = 'gps')
+           AND (NOT c.gps_only OR ${VALID})
        ) b ON c.status = 'active'
        WHERE c.creator_id = $1 OR (c.opponent_id = $1 AND NOT c.silent AND c.status <> 'declined')
        ORDER BY c.starts_at + c.days * interval '24 hours' DESC NULLS FIRST, c.created_at DESC`,

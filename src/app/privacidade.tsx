@@ -56,7 +56,7 @@ const TERMS: Section[] = [
     lines: [
       'Use um nome que não ofenda e não finja ser outra pessoa.',
       'Não use pedidos, convites ou nomes de grupo para incomodar alguém.',
-      'Registre só corridas que você fez.',
+      'Registre só corridas que você fez a pé. As rápidas demais para uma pessoa não contam para troféus e medalhas.',
       'Perfis que quebram as regras podem ser suspensos.',
       'Menores de 18 anos precisam da autorização de quem é responsável por eles.',
     ],

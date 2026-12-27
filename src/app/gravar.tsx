@@ -38,16 +38,18 @@ export default function Record() {
 
   async function save() {
     try {
+      const track = buildTrack(rec.segments);
       const id = await addRun(
         {
           startedAt: new Date(rec.startedAt ?? Date.now()).toISOString(),
           distanceM: Math.round(rec.distanceM),
           durationS: Math.max(1, seconds),
           stoppedS: Math.round(rec.stillMs / 1000) || undefined,
+          fastestKmS: track.splits.length > 0 ? Math.min(...track.splits) : undefined,
           note: '',
           source: 'gps',
         },
-        buildTrack(rec.segments),
+        track,
       );
       await finish();
       router.replace({ pathname: '/corrida/[id]', params: { id } });

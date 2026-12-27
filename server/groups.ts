@@ -4,6 +4,7 @@ import {
 } from '../src/lib/compete';
 import { isUuid, Refused, startDate, type Query } from './http';
 import type { Note } from './push';
+import { VALID } from './valid';
 
 type Row = Record<string, unknown>;
 type Me = { id: string; name: string };
@@ -21,7 +22,7 @@ export const SUMS = `
   FROM sync_runs WHERE key_hash = p.key_hash AND NOT deleted
     AND (run->>'startedAt')::timestamptz >= g.starts_at
     AND (run->>'startedAt')::timestamptz < g.starts_at + g.days * interval '24 hours'
-    AND (NOT g.gps_only OR run->>'source' = 'gps')`;
+    AND (NOT g.gps_only OR ${VALID})`;
 
 const totals = (r: Row): Totals => ({ distanceM: Number(r.m ?? 0), durationS: Number(r.s ?? 0), count: Number(r.n ?? 0), manual: Number(r.x ?? 0) || undefined });
 

@@ -6,7 +6,7 @@ import { AndroidDownload } from '../components/AndroidDownload';
 import { CompetitionRow } from '../components/Competition';
 import { GroupRow } from '../components/Group';
 import { Records } from '../components/Insights';
-import { ManualSeal } from '../components/ManualSeal';
+import { ManualSeal, Seal } from '../components/ManualSeal';
 import { Mark } from '../components/Mark';
 import { RecordingNow } from '../components/RecordingNow';
 import { Button, Screen, T } from '../components/ui';
@@ -20,6 +20,7 @@ import { useSocial, waitingCount } from '../lib/social';
 import { earnedCount, medals } from '../lib/medals';
 import { useStore } from '../lib/store';
 import type { Run } from '../lib/types';
+import { tooFast } from '../lib/valid';
 import { colors, fonts } from '../theme';
 
 export default function Home() {
@@ -115,7 +116,7 @@ function RunRow({ run }: { run: Run }) {
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <T style={{ fontFamily: fonts.bodyMedium }}>{formatDay(run.startedAt)}</T>
-            {run.source === 'manual' && <ManualSeal />}
+            {run.source === 'manual' ? <ManualSeal /> : tooFast(run) && <Seal text="Velocidade suspeita" />}
           </View>
           <T variant="soft" numberOfLines={1}>
             {formatDuration(run.durationS)}, ritmo {formatPace(run.distanceM, run.durationS)}/km

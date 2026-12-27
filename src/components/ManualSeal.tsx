@@ -7,6 +7,10 @@ import { T } from './ui';
 export function ManualSeal({ count }: { count?: number }) {
   if (count === 0) return null;
   const text = count === undefined ? 'Manual' : count === 1 ? '1 manual' : `${count} manuais`;
+  return <Seal text={text} />;
+}
+
+export function Seal({ text }: { text: string }) {
   return (
     <View style={styles.seal}>
       <T style={styles.text}>{text}</T>

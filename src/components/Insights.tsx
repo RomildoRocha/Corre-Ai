@@ -11,10 +11,12 @@ const recordValue = ({ kind, value }: PersonalRecord) =>
   kind === 'distance' ? `${formatKm(value)} km` : kind === 'pace' ? `${formatDuration(Math.round(value))}/km` : formatDuration(value);
 
 export function Records({ runs }: { runs: Run[] }) {
+  const records = personalRecords(runs);
+  if (records.length === 0) return null;
   return (
     <View>
       <T variant="heading" style={{ paddingBottom: 6 }}>Seus recordes</T>
-      {personalRecords(runs).map((record) => (
+      {records.map((record) => (
         <Link key={record.label} href={{ pathname: '/corrida/[id]', params: { id: record.run.id } }} asChild>
           <Pressable style={styles.row}>
             <View style={{ flex: 1 }}>

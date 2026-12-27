@@ -32,5 +32,9 @@ it('encontra os recordes', () => {
     '5 km': ['primeira', 1500], '10 km': ['longa', 3300],
   });
   expect(personalRecords([])).toEqual([]);
+  // De carro não vale recorde nem previsão.
+  const car = run('carro', 6, 30000, 1800);
+  expect(personalRecords([...list, car])).toEqual(personalRecords(list));
+  expect([predictTimes(car), compareRun(list[1], [...list, car])?.count]).toEqual([[], 3]);
   expect(personalRecords([run('gps', 1, 4960, 1488)]).at(-1)).toMatchObject({ label: '5 km', value: 1500 });
 });

@@ -1,5 +1,6 @@
 import { startOfWeek } from './stats';
 import type { Run } from './types';
+import { isValid } from './valid';
 
 export type Achievement = {
   id: string;
@@ -28,12 +29,9 @@ const weekNumber = (date: Date) => {
   return Math.round(Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate()) / 604_800_000);
 };
 
-/** Troféus só valem com corridas medidas pelo GPS: as digitadas ou alteradas à mão ficam de fora. */
-const withGps = (runs: Run[]) => runs.filter((r) => r.source === 'gps');
-
 /** Semanas seguidas com corrida até agora. A semana atual ainda pode ser salva, então não quebra a sequência. */
 export function currentStreak(runs: Run[], now: Date): number {
-  const weeks = new Set(withGps(runs).map((r) => weekNumber(new Date(r.startedAt))));
+  const weeks = new Set(runs.filter(isValid).map((r) => weekNumber(new Date(r.startedAt))));
   let week = weekNumber(now);
   if (!weeks.has(week)) week -= 1;
   let streak = 0;
@@ -52,7 +50,7 @@ type Goal = {
 };
 
 export function achievements(runs: Run[], now = new Date()): Achievement[] {
-  const ordered = withGps(runs).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  const ordered = runs.filter(isValid).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 
   /** Cada meta é um nível. A conquista vem na primeira corrida em que o valor chega à meta. */
   const family = (name: string, goals: Goal[]): Achievement[] => {

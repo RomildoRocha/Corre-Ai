@@ -1,4 +1,5 @@
 import type { Run } from './types';
+import { tooFast } from './valid';
 
 export const RACES = [
   { label: '5 km', meters: 5000 },
@@ -26,7 +27,7 @@ export type Comparison = {
 
 /** Compara com a média das outras corridas. Null se não houver outra. */
 export function compareRun(run: Run, runs: Run[]): Comparison | null {
-  const others = runs.filter((r) => r.id !== run.id);
+  const others = runs.filter((r) => r.id !== run.id && !tooFast(r));
   if (others.length === 0) return null;
   const distance = others.reduce((sum, r) => sum + r.distanceM, 0);
   const duration = others.reduce((sum, r) => sum + r.durationS, 0);
@@ -45,7 +46,7 @@ export type PersonalRecord = { label: string; kind: 'distance' | 'pace' | 'time'
 
 /** Em caso de empate, o recorde fica com a corrida mais antiga. */
 export function personalRecords(runs: Run[]): PersonalRecord[] {
-  const oldestFirst = [...runs].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  const oldestFirst = runs.filter((r) => !tooFast(r)).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
   const lowest = (list: Run[], score: (r: Run) => number) =>
     list.reduce<Run | null>((best, r) => (best && score(best) <= score(r) ? best : r), null);
 
@@ -65,7 +66,7 @@ export function personalRecords(runs: Run[]): PersonalRecord[] {
 
 /** Fórmula de Riegel: o ritmo cai um pouco conforme a distância aumenta. */
 export function predictTimes(run: Run): { label: string; seconds: number }[] {
-  if (run.distanceM < MIN_PREDICTION_DISTANCE_M) return [];
+  if (run.distanceM < MIN_PREDICTION_DISTANCE_M || tooFast(run)) return [];
   return RACES.filter(({ meters }) => Math.abs(meters / run.distanceM - 1) > 0.05).map(({ label, meters }) => ({
     label,
     seconds: Math.round(run.durationS * (meters / run.distanceM) ** 1.06),

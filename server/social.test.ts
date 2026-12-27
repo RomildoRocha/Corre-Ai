@@ -4,11 +4,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
 import { leaderOf, normalizeHandle, rank, standing, type Person, type PersonProfile, type Profile, type Social, type SocialAction } from '../src/lib/compete';
+import { isValid, PACE_LIMITS } from '../src/lib/valid';
 import { finishedGroupNotes } from './groups';
 import { deliver, parseSubscription, sendToApp, type Note } from './push';
 import { finishedNotes, recordFinished } from './results';
 import { handleSocial } from './social';
 import { handleSync } from './sync';
+import { VALID } from './valid';
 
 const db = new PGlite();
 const query = (text: string, params: unknown[]) => db.query<Record<string, unknown>>(text, params);
@@ -512,4 +514,32 @@ it('o selo de corrida manual aparece para os outros no perfil, nos totais e nos 
   expect(groups[0].members.find((m) => m.handle === 'bia')?.totals.manual).toBe(1);
   const res = (await handleSocial(post(ANA, { action: 'person', handle: 'bia' }), query, NOW)).response;
   expect(await res.json()).toMatchObject({ trophies: { Passada: 2, Largada: 1 } });
+});
+
+it('corrida rápida demais não entra em competição só com GPS, troféu nem maior distância', async () => {
+  await befriend();
+  await addRun(BIA, 'a', '2026-12-27T10:00:00Z', 5000, 1700, 'gps');
+  await addRun(BIA, 'b', '2026-12-27T11:00:00Z', 10000, 1200, 'gps');
+  await handleSync(post(BIA, { create: true, goal: null, records: [{ id: 'c', updatedAt: 1, run: {
+    id: 'c', startedAt: '2026-12-27T12:00:00Z', distanceM: 21100, durationS: 7000, fastestKmS: 90, note: '', source: 'gps',
+  } }] }), undefined, query);
+  await ok(ANA, { ...invite, metric: 'distance', silent: true, gpsOnly: true });
+  await ok(ANA, { action: 'createGroup', name: 'Turma', handles: ['bia'], metric: 'distance', days: 3, gpsOnly: true, startsAt: TODAY });
+  await ok(BIA, { action: 'answerGroup', id: (await ok(BIA, { action: 'state' })).groups[0].id, accept: true });
+  const { friends, competitions, groups } = await ok(ANA, { action: 'state' });
+  expect(friends[0]).toMatchObject({ longestM: 5000, week: { count: 3 } });
+  expect(competitions[0].them).toMatchObject({ distanceM: 5000, count: 1 });
+  expect(groups[0].members.find((m) => m.handle === 'bia')?.totals.distanceM).toBe(5000);
+  const res = (await handleSocial(post(ANA, { action: 'person', handle: 'bia' }), query, NOW)).response;
+  expect(((await res.json()) as PersonProfile).trophies.Passada).toBe(2);
+});
+
+it('o banco e o app concordam sobre o que é rápido demais', async () => {
+  for (const [distanceM] of PACE_LIMITS) {
+    for (const meters of [distanceM || 400, (distanceM || 400) + 1, distanceM + 900]) for (const pace of [93, 95, 129, 131, 148, 150, 154, 156, 157, 159, 167, 169]) {
+      const run = { distanceM: meters, durationS: (meters * pace) / 1000, source: 'gps' as const };
+      const { rows } = await query(`SELECT ${VALID} AS ok FROM (SELECT $1::jsonb AS run) r`, [JSON.stringify(run)]);
+      expect(rows[0].ok, JSON.stringify(run)).toBe(isValid(run));
+    }
+  }
 });

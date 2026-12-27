@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Predictions, RunComparison } from '../../components/Insights';
-import { ManualSeal } from '../../components/ManualSeal';
+import { ManualSeal, Seal } from '../../components/ManualSeal';
 import { RouteMap } from '../../components/RouteMap';
 import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
@@ -12,6 +12,7 @@ import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/
 import { loadTrack } from '../../lib/storage';
 import { useStore } from '../../lib/store';
 import type { Track } from '../../lib/types';
+import { tooFast } from '../../lib/valid';
 import { colors, fonts } from '../../theme';
 
 export default function RunDetail() {
@@ -45,7 +46,7 @@ export default function RunDetail() {
           onSave={async (input) => {
             const same = input.distanceM === run.distanceM && input.durationS === run.durationS && input.startedAt === run.startedAt;
             // Números alterados à mão deixam de valer como gravação.
-            await saveRun({ ...run, ...input, source: same ? run.source : 'manual', stoppedS: same ? run.stoppedS : undefined });
+            await saveRun({ ...run, ...input, source: same ? run.source : 'manual', stoppedS: same ? run.stoppedS : undefined, fastestKmS: same ? run.fastestKmS : undefined });
             setEditing(false);
           }}
         />
@@ -68,6 +69,14 @@ export default function RunDetail() {
         <View style={{ gap: 6, alignItems: 'flex-start' }}>
           <View><ManualSeal /></View>
           <T variant="soft">Digitada ou alterada à mão, sem a medição do GPS. Ela não conta para troféus e medalhas, e o selo aparece para todos nos placares em que ela entra.</T>
+        </View>
+      )}
+      {run.source === 'gps' && tooFast(run) && (
+        <View style={{ gap: 6, alignItems: 'flex-start' }}>
+          <View><Seal text="Velocidade suspeita" /></View>
+          <T variant="soft">
+            Rápida demais para uma corrida a pé: a média ou um dos quilômetros passou do ritmo dos recordes mundiais. Ela continua no seu histórico, mas não conta para recordes, troféus, medalhas nem competições só com GPS. Pode ter sido erro do GPS.
+          </T>
         </View>
       )}
       <View style={styles.stats}>

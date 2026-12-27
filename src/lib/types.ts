@@ -9,6 +9,8 @@ export type Run = {
   durationS: number;
   /** Segundos parados que a pausa automática descontou de `durationS`. */
   stoppedS?: number;
+  /** Duração do quilômetro mais rápido da gravação. */
+  fastestKmS?: number;
   note: string;
   source: 'manual' | 'gps';
   /** Versão para a sincronização, em ms. Corridas antigas não têm. */

@@ -6,7 +6,7 @@ import { kmMessage, spokenDuration } from './voice';
 
 vi.mock('expo-speech', () => ({ speak: () => undefined, stop: () => undefined }));
 
-const run = (id: string, startedAt: string, distanceM = 5000, durationS = 1700): Run => ({ id, startedAt, distanceM, durationS, note: '', source: 'gps' });
+const run = (id: string, startedAt: string, distanceM = 5000, durationS = distanceM * 0.34): Run => ({ id, startedAt, distanceM, durationS, note: '', source: 'gps' });
 const got = (runs: Run[]) => Object.fromEntries(achievements(runs).filter((a) => a.run).map((a) => [a.id, a.run?.id]));
 
 it('dá cada conquista à corrida que a trouxe', () => {

@@ -3,6 +3,7 @@ import type { Result } from '../src/lib/medals';
 import { SUMS } from './groups';
 import type { Query } from './http';
 import type { Note } from './push';
+import { VALID } from './valid';
 
 const totals = (m: unknown, s: unknown): Totals => ({ distanceM: Number(m ?? 0), durationS: Number(s ?? 0), count: 0 });
 
@@ -11,7 +12,7 @@ const SUM = (key: string) => `
   FROM sync_runs WHERE key_hash = ${key} AND NOT deleted
     AND (run->>'startedAt')::timestamptz >= c.starts_at
     AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'
-    AND (NOT c.gps_only OR run->>'source' = 'gps')`;
+    AND (NOT c.gps_only OR ${VALID})`;
 
 /** Tempo para cada um sincronizar o que correu, antes de o resultado virar definitivo. */
 const GRACE_MS = 9 * 3600_000;
