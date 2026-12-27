@@ -19,7 +19,7 @@ export function RecordingNow() {
   return (
     <View style={styles.card}>
       <View>
-        <T variant="heading">{running ? 'Gravando sua corrida' : 'Corrida parada, ainda não salva'}</T>
+        <T variant="heading">{rec.still ? 'Pausa automática' : running ? 'Gravando sua corrida' : 'Corrida parada, ainda não salva'}</T>
         <T variant="number" style={styles.numbers}>{formatKm(rec.distanceM)} km em {formatDuration(Math.floor(seconds))}</T>
       </View>
       <Button label={running ? 'Abrir a corrida' : 'Salvar ou continuar'} onPress={open} />

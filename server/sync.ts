@@ -12,12 +12,12 @@ function parseRecord(value: unknown): RunRecord | null {
   if (typeof r.id !== 'string' || r.id === '' || r.id.length > 64) return null;
   if (r.run === null) return { id: r.id, updatedAt: r.updatedAt, run: null };
   if (!isRun(r.run) || r.run.id !== r.id || r.run.note.length > 10_000) return null;
-  const { id, distanceM, durationS, note, source } = r.run;
+  const { id, distanceM, durationS, stoppedS, note, source } = r.run;
   // Num formato só, para o Postgres poder comparar datas.
   const date = new Date(r.run.startedAt);
   if (date.getUTCFullYear() < 1970 || date.getUTCFullYear() > 2200) return null;
   const startedAt = date.toISOString();
-  return { id, updatedAt: r.updatedAt, run: { id, startedAt, distanceM, durationS, note, source } };
+  return { id, updatedAt: r.updatedAt, run: { id, startedAt, distanceM, durationS, stoppedS, note, source } };
 }
 
 function parseGoal(value: unknown): Goal | null {

@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { AutoPauseSetting } from '../components/AutoPauseSetting';
 import { SyncSettings } from '../components/SyncSettings';
 import { VoiceSetting } from '../components/VoiceSetting';
 import { Button, ErrorText, Field, Screen, T } from '../components/ui';
@@ -10,13 +11,15 @@ import { pickText, saveText } from '../lib/files';
 import { formatKmShort, parseKm } from '../lib/format';
 import { createBackup } from '../lib/storage';
 import { useStore } from '../lib/store';
-import { useVoice } from '../lib/useVoice';
+import { useAutoPause, useVoice } from '../lib/useSetting';
+import { APP_VERSION } from '../lib/update';
 import { colors, fonts } from '../theme';
 
 export default function Settings() {
   const { runs, goalM, setGoal, importBackup } = useStore();
   const [goal, setGoalText] = useState(formatKmShort(goalM));
   const [voice, changeVoice] = useVoice();
+  const [autoPause, changeAutoPause] = useAutoPause();
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,6 +65,7 @@ export default function Settings() {
       <ErrorText>{error}</ErrorText>
       {message && <T accessibilityLiveRegion="polite">{message}</T>}
       <VoiceSetting on={voice} onChange={changeVoice} />
+      <AutoPauseSetting on={autoPause} onChange={changeAutoPause} />
       <SyncSettings />
       <View style={{ gap: 12, marginTop: 16 }}>
         <View>
@@ -76,6 +80,7 @@ export default function Settings() {
       <Link href="/privacidade" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>
         Privacidade e termos de uso
       </Link>
+      {Platform.OS !== 'web' && <T variant="soft">Versão {APP_VERSION}</T>}
     </Screen>
   );
 }

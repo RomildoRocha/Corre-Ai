@@ -5,6 +5,7 @@ import { formatDuration, formatKmShort, formatPace, parseDateInput, parseKm, sta
 import { buildTrack, computeSplits, distanceBetween } from './geo';
 import { elapsedMs, emptyRecording, fixClock, recordingReducer, resumeDraft, toDraft, type Recording } from './recorder';
 import { startOfWeek, weeklyTotals } from './stats';
+import { isNewer } from './version';
 import type { Run, TrackPoint } from './types';
 
 const M = 1 / 111195.08; // graus de latitude por metro
@@ -131,4 +132,56 @@ it('a corrida segue quando o app fecha e abre, até a pessoa parar', () => {
   expect(resumeDraft(draft, 130 * S, false).status).toBe('paused');
   const stopped = recordingReducer(r, { type: 'pause', now: 100 * S });
   expect(resumeDraft(toDraft(stopped, 100 * S), 101 * S, true)).toEqual(stopped);
+});
+
+describe('pausa automática', () => {
+  const S = 1000;
+  const go = (r: Recording, sec: number, meters: number, accuracy = 5, autoPause = true) =>
+    recordingReducer(r, { type: 'point', now: sec * S, lat: meters * M, lon: 0, accuracy, autoPause });
+  const begin = () => recordingReducer(emptyRecording, { type: 'start', now: 0 });
+  /** Corre 3 m/s por 30 s. */
+  const ran = () => Array.from({ length: 16 }, (_, i) => i * 2).reduce((r, s) => go(r, s, s * 3), begin());
+  const wait = (r: Recording, from: number, to: number, meters: number, autoPause = true) => {
+    for (let s = from; s <= to; s++) r = go(r, s, meters + (s % 3), 5, autoPause);
+    return r;
+  };
+
+  it('desconta o semáforo e continua o mesmo trecho', () => {
+    let r = wait(ran(), 31, 90, 90);
+    expect([r.status, r.still !== null, elapsedMs(r, 90 * S), Math.round(r.distanceM)]).toEqual(['running', true, 30 * S, 90]);
+    for (let s = 91; s <= 101; s++) r = go(r, s, 90 + (s - 90) * 3);
+    // O primeiro segundo ainda parece parado: 3 m cabem na oscilação do GPS.
+    expect([r.still, elapsedMs(r, 101 * S), r.stillMs, r.segments.length]).toEqual([null, 40 * S, 61 * S, 1]);
+    expect(r.distanceM).toBeGreaterThan(110);
+  });
+  it('desligada, conta o tempo parado', () => {
+    const r = wait(ran(), 31, 90, 90, false);
+    expect([r.still, elapsedMs(r, 90 * S)]).toEqual([null, 90 * S]);
+  });
+  it('não pausa caminhada lenta, sinal ruim nem falta de sinal', () => {
+    let walk = begin();
+    for (let s = 0; s <= 120; s++) { walk = go(walk, s, s * 0.8, 12); expect(walk.still).toBeNull(); }
+    let weak = ran();
+    for (let s = 31; s <= 90; s++) weak = go(weak, s, 90, 30);
+    expect(weak.still).toBeNull();
+    expect(go(ran(), 90, 260).still).toBeNull();
+  });
+  it('um salto do GPS não retoma a corrida', () => {
+    const r = wait(ran(), 31, 60, 90);
+    expect(go(r, 61, 160)).toBe(r);
+  });
+  it('sobrevive ao app fechar, e Parar encerra a pausa', () => {
+    const r = wait(ran(), 31, 60, 90);
+    const back = resumeDraft(toDraft(r, 60 * S), 80 * S, true);
+    expect([back.status, back.still, elapsedMs(back, 80 * S)]).toEqual(['running', r.still, 30 * S]);
+    expect(resumeDraft(toDraft(r, 60 * S), 80 * S, false)).toMatchObject({ status: 'paused', still: null });
+    const stopped = recordingReducer(r, { type: 'pause', now: 70 * S });
+    expect([stopped.status, stopped.still, elapsedMs(stopped, 99 * S)]).toEqual(['paused', null, 30 * S]);
+  });
+});
+
+it('reconhece uma versão mais nova', () => {
+  expect(isNewer('1.1.0', '1.0.9')).toBe(true);
+  expect(isNewer('1.10.0', '1.9.0')).toBe(true);
+  for (const same of ['1.1.0', '1.0.9', '', 'x', undefined, 2]) expect(isNewer(same, '1.1.0')).toBe(false);
 });

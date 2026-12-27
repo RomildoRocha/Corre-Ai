@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { AutoPauseSetting } from '../components/AutoPauseSetting';
 import { Lap } from '../components/Lap';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../components/ui';
 import { VoiceSetting } from '../components/VoiceSetting';
@@ -13,7 +14,7 @@ import { elapsedMs, MAX_ACCURACY_M } from '../lib/recorder';
 import { finish, openGps, start, stop, useSession } from '../lib/session';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../lib/store';
-import { useVoice } from '../lib/useVoice';
+import { useAutoPause, useVoice } from '../lib/useSetting';
 import { colors, fonts } from '../theme';
 
 const GPS_ERRORS: Record<GpsError, string> = {
@@ -28,6 +29,7 @@ export default function Record() {
   const now = useClock(running);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [voice, setVoice] = useVoice();
+  const [autoPause, setAutoPause] = useAutoPause();
 
   useEffect(openGps, []);
 
@@ -41,6 +43,7 @@ export default function Record() {
           startedAt: new Date(rec.startedAt ?? Date.now()).toISOString(),
           distanceM: Math.round(rec.distanceM),
           durationS: Math.max(1, seconds),
+          stoppedS: Math.round(rec.stillMs / 1000) || undefined,
           note: '',
           source: 'gps',
         },
@@ -80,6 +83,12 @@ export default function Record() {
         <T variant="number" style={{ fontSize: size, lineHeight: size }}>{distance}</T>
         <T style={{ fontFamily: fonts.bodyMedium }}>quilômetros</T>
       </Lap>
+      {rec.still && (
+        <View accessibilityLiveRegion="polite">
+          <T variant="heading">Pausa automática</T>
+          <T variant="soft">O tempo parou junto com você. Volte a correr e ele continua.</T>
+        </View>
+      )}
       <View style={styles.stats}>
         <Stat label="Tempo" value={formatDuration(seconds)} />
         <Stat label="Ritmo médio" value={formatPace(rec.distanceM, seconds)} unit="/km" />
@@ -107,6 +116,7 @@ export default function Record() {
       </View>
       <ErrorText>{saveError}</ErrorText>
       {!running && <VoiceSetting on={voice} onChange={setVoice} />}
+      {!running && <AutoPauseSetting on={autoPause} onChange={setAutoPause} />}
       {rec.status !== 'paused' && (
         <T variant="soft">
           {Platform.OS === 'web'

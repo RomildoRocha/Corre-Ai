@@ -12,6 +12,7 @@ const GOAL_AT = 'corridas:goal-at';
 /** Corridas apagadas, para que a exclusão chegue aos outros aparelhos: { id: versão }. */
 const DELETED = 'corridas:deleted';
 const VOICE = 'corridas:voice';
+const AUTO_PAUSE = 'corridas:auto-pause';
 /** O endereço deste aparelho no serviço de avisos, enquanto a pessoa quiser receber. */
 const PUSH_TOKEN = 'corridas:push-token';
 const SYNC_CODE = 'corridas:sync-code';
@@ -44,6 +45,8 @@ export const clearPushToken = () => AsyncStorage.removeItem(PUSH_TOKEN);
 
 export const loadVoice = () => read<boolean>(VOICE, true);
 export const saveVoice = (on: boolean) => write(VOICE, on);
+export const loadAutoPause = () => read<boolean>(AUTO_PAUSE, false);
+export const saveAutoPause = (on: boolean) => write(AUTO_PAUSE, on);
 
 export const loadDraft = () => read<Draft | null>(DRAFT, null);
 export const saveDraft = (draft: Draft) => write(DRAFT, draft);

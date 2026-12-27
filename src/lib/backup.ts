@@ -12,6 +12,7 @@ export function isRun(v: unknown): v is Run {
     typeof r.startedAt === 'string' && !Number.isNaN(Date.parse(r.startedAt)) &&
     isNumber(r.distanceM) && r.distanceM > 0 &&
     isNumber(r.durationS) && r.durationS > 0 &&
+    (r.stoppedS === undefined || (isNumber(r.stoppedS) && r.stoppedS >= 0)) &&
     typeof r.note === 'string' &&
     (r.updatedAt === undefined || (Number.isSafeInteger(r.updatedAt) && r.updatedAt >= 0)) &&
     (r.source === 'manual' || r.source === 'gps')

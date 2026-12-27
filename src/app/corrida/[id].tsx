@@ -44,7 +44,7 @@ export default function RunDetail() {
           onSave={async (input) => {
             const same = input.distanceM === run.distanceM && input.durationS === run.durationS && input.startedAt === run.startedAt;
             // Números alterados à mão deixam de valer como gravação.
-            await saveRun({ ...run, ...input, source: same ? run.source : 'manual' });
+            await saveRun({ ...run, ...input, source: same ? run.source : 'manual', stoppedS: same ? run.stoppedS : undefined });
             setEditing(false);
           }}
         />
@@ -67,6 +67,7 @@ export default function RunDetail() {
         <Stat label="Tempo" value={formatDuration(run.durationS)} />
         <Stat label="Ritmo médio" value={formatPace(run.distanceM, run.durationS)} unit="/km" />
         <Stat label="Velocidade" value={(run.distanceM / run.durationS * 3.6).toFixed(1).replace('.', ',')} unit="km/h" />
+        {run.stoppedS ? <Stat label="Tempo parado" value={formatDuration(run.stoppedS)} /> : null}
       </View>
       {medals.length > 0 && (
         <T>
@@ -74,7 +75,7 @@ export default function RunDetail() {
           <T style={{ fontFamily: fonts.bodyBold }}>{medals.map((a) => a.label).join(', ')}</T>
         </T>
       )}
-        <Button label="Compartilhar corrida" onPress={() => router.push({ pathname: '/compartilhar/[id]', params: { id: run.id } })} />
+      <Button label="Compartilhar corrida" onPress={() => router.push({ pathname: '/compartilhar/[id]', params: { id: run.id } })} />
       {run.note !== '' && <T>{run.note}</T>}
       {track && track.segments.length > 0 && <RouteMap segments={track.segments} />}
       {track && track.splits.length > 0 && (

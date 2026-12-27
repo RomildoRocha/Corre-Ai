@@ -7,6 +7,8 @@ export type Run = {
   startedAt: string;
   distanceM: number;
   durationS: number;
+  /** Segundos parados que a pausa automática descontou de `durationS`. */
+  stoppedS?: number;
   note: string;
   source: 'manual' | 'gps';
   /** Versão para a sincronização, em ms. Corridas antigas não têm. */

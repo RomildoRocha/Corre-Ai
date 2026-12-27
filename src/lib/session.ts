@@ -5,7 +5,7 @@ import { KEEPS_RECORDING, setBackgroundHandler, startBackgroundGps, stopBackgrou
 import {
   elapsedMs, emptyRecording, recordingReducer, resumeDraft, toDraft, type Recording, type RecordingAction,
 } from './recorder';
-import { clearDraft, loadDraft, loadVoice, saveDraft } from './storage';
+import { clearDraft, loadAutoPause, loadDraft, loadVoice, saveDraft } from './storage';
 import { kmMessage, say } from './voice';
 
 // A gravação em andamento. Fica fora das telas: só para quando a pessoa toca em Parar,
@@ -25,6 +25,7 @@ type Session = {
 
 let session: Session = { rec: emptyRecording, ready: false, background: false, accuracy: null, gpsError: null };
 let voice = true;
+let autoPause = false;
 let savedAt = 0;
 const listeners = new Set<() => void>();
 
@@ -41,6 +42,9 @@ export const useSession = (): Session => useSyncExternalStore(subscribe, get, ge
 
 export function setSessionVoice(on: boolean): void {
   voice = on;
+}
+export function setSessionAutoPause(on: boolean): void {
+  autoPause = on;
 }
 
 // Uma escrita por vez, para um rascunho atrasado não voltar depois de apagado.
@@ -63,17 +67,19 @@ function act(action: RecordingAction): void {
   if (action.type === 'point' && voice && km > Math.floor(before.distanceM / 1000)) {
     say(kmMessage(km, computeSplits(rec.segments)[km - 1], elapsedMs(rec, action.now) / 1000));
   }
-  if (action.type !== 'point') keepDraft();
+  if (voice && action.type === 'point' && !before.still !== !rec.still) say(rec.still ? 'Corrida pausada.' : 'Corrida retomada.');
+  if (action.type !== 'point' || !before.still !== !rec.still) keepDraft();
 }
 
 function recordFix({ at, lat, lon, accuracy }: Fix): void {
-  act({ type: 'point', now: at, lat, lon, accuracy });
+  act({ type: 'point', now: at, lat, lon, accuracy, autoPause });
   // Mesmo parado no semáforo, para saber até quando a gravação estava viva.
   if (session.rec.status === 'running' && Date.now() - savedAt >= DRAFT_EVERY_MS) keepDraft();
 }
 
 const ready: Promise<void> = (async () => {
   voice = await loadVoice().catch(() => true);
+  autoPause = await loadAutoPause().catch(() => false);
   const draft = await loadDraft().catch(() => null);
   if (!draft) return;
   // No navegador, outra aba pode ser a dona da gravação: aqui ela volta pausada.

@@ -9,6 +9,7 @@ import { Records } from '../components/Insights';
 import { Mark } from '../components/Mark';
 import { RecordingNow } from '../components/RecordingNow';
 import { Button, Screen, T } from '../components/ui';
+import { UpdateNotice } from '../components/UpdateNotice';
 import { WeeksChart } from '../components/WeeksChart';
 import { WeekTrack } from '../components/WeekTrack';
 import { achievements, currentStreak } from '../lib/achievements';
@@ -51,6 +52,7 @@ export default function Home() {
           <Link href="/ajustes" style={styles.link}>Ajustes</Link>
         </View>
       </View>
+      <UpdateNotice />
       <View style={wide ? styles.columns : styles.stack}>
         <View style={[styles.stack, wide && styles.column]}>
           <WeekTrack distanceM={weeks[weeks.length - 1].distanceM} goalM={goalM} />
