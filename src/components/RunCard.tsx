@@ -49,7 +49,7 @@ export function RunCard({ run, segments, ref }: { run: Run; segments: TrackPoint
         <Text key={label} x={MARGIN + i * 440} y={1080} fontSize={38} fontFamily={fonts.bodyMedium} fill={colors.trackEmpty}>{label}</Text>,
         <Text key={`${label}-valor`} x={MARGIN + i * 440} y={1165} fontSize={88} fontFamily={fonts.number} fill={colors.surface}>{value}</Text>,
       ])}
-      <Text x={MARGIN} y={1275} fontSize={38} fontFamily={fonts.bodyMedium} fill={colors.trackEmpty}>{formatFullDate(run.startedAt)}</Text>
+      <Text x={MARGIN} y={1275} fontSize={38} fontFamily={fonts.bodyMedium} fill={colors.trackEmpty}>{formatFullDate(run.startedAt)}{run.source === 'manual' ? ', corrida manual' : ''}</Text>
     </Svg>
   );
 }

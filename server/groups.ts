@@ -17,13 +17,13 @@ export const BLOCKED = (me: string) => `EXISTS (
 
 /** Somas do perfil p no período do grupo g. */
 export const SUMS = `
-  SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n
+  SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n, count(*) FILTER (WHERE run->>'source' <> 'gps') AS x
   FROM sync_runs WHERE key_hash = p.key_hash AND NOT deleted
     AND (run->>'startedAt')::timestamptz >= g.starts_at
     AND (run->>'startedAt')::timestamptz < g.starts_at + g.days * interval '24 hours'
     AND (NOT g.gps_only OR run->>'source' = 'gps')`;
 
-const totals = (r: Row): Totals => ({ distanceM: Number(r.m ?? 0), durationS: Number(r.s ?? 0), count: Number(r.n ?? 0) });
+const totals = (r: Row): Totals => ({ distanceM: Number(r.m ?? 0), durationS: Number(r.s ?? 0), count: Number(r.n ?? 0), manual: Number(r.x ?? 0) || undefined });
 
 export async function createGroup(body: Row, me: Me, query: Query, now: Date, notes: Note[]): Promise<void> {
   const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -97,7 +97,7 @@ export async function loadGroups(me: Me, query: Query, now: Date): Promise<Group
     `SELECT g.id, g.name AS title, g.metric, g.days, g.gps_only, g.starts_at,
        g.starts_at + g.days * interval '24 hours' AS ends_at, g.creator_id = $1 AS mine, mine.accepted AS joined,
        p.id = $1 AS is_me, m.accepted, p.id = g.creator_id AS is_creator, p.handle, p.name,
-       ${BLOCKED('$1')} AS hidden, t.m, t.s, t.n
+       ${BLOCKED('$1')} AS hidden, t.m, t.s, t.n, t.x
      FROM group_members mine
      JOIN group_competitions g ON g.id = mine.group_id
      JOIN group_members m ON m.group_id = g.id

@@ -23,6 +23,7 @@ export default function MyProfileScreen() {
       </View>
       <TrophyShelf levels={trophyLevels(runs)} />
       <MedalShelf levels={medalLevels(social?.results ?? [])} />
+      <T variant="soft">Troféus e medalhas contam só corridas gravadas com GPS.</T>
       <Link href="/conquistas" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>
         Ver o que falta para cada uma
       </Link>

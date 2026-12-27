@@ -12,6 +12,7 @@ export default function NewRun() {
   return (
     <Screen title="Digitar uma corrida">
       <T variant="title" accessibilityRole="header">Digitar uma corrida</T>
+      <T variant="soft">Ela entra no seu histórico com o selo Manual. Para troféus e medalhas, contam só as gravadas com GPS.</T>
       <RunForm
         initial={{ durationS: Number(segundos) || 0 }}
         onSave={async (input) => {

@@ -82,8 +82,8 @@ it('só mostra métricas depois do aceite, e só somas', async () => {
   await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
   const after = await ok(ANA, { action: 'state' });
   expect(after.friends).toEqual([{
-    handle: 'bia', name: 'BIA', allowsSilent: true, longestM: 8000,
-    week: { distanceM: 5000, durationS: 1500, count: 1 }, month: { distanceM: 13000, durationS: 4200, count: 2 },
+    handle: 'bia', name: 'BIA', allowsSilent: true, longestM: 0,
+    week: { distanceM: 5000, durationS: 1500, count: 1, manual: 1 }, month: { distanceM: 13000, durationS: 4200, count: 2, manual: 2 },
   }]);
   expect(JSON.stringify(after)).not.toMatch(/segredo|2026-12-26/);
 });
@@ -478,15 +478,15 @@ it('o perfil mostra os níveis a quem pode encontrar a pessoa, e só os níveis'
     return { status: res.status, body: (await res.json()) as PersonProfile };
   };
   // 1h de 1º de dezembro em UTC ainda é 30 de novembro em Brasília.
-  await addRun(BIA, 'a', '2026-12-01T01:00:00Z', 6000, 2400);
-  await addRun(BIA, 'b', '2026-12-10T10:00:00Z', 5000, 1700);
+  await addRun(BIA, 'a', '2026-12-01T01:00:00Z', 6000, 2400, 'gps');
+  await addRun(BIA, 'b', '2026-12-10T10:00:00Z', 5000, 1700, 'gps');
   await ok(BIA, profile('bia', { city: 'Campinas', placeVisibility: 'friends' }));
   const seen = await open(ANA, 'bia');
   expect(seen.body.person).toEqual({ handle: 'bia', name: 'BIA' });
   expect(seen.body.trophies).toMatchObject({ Passada: 2, 'Fôlego': 0, Estrada: 0, Largada: 1 });
   expect(Object.values(seen.body.medals)).toEqual([0, 0, 0, 0, 0, 0]);
   expect(JSON.stringify(seen.body)).not.toMatch(/2026|segredo|6000/);
-  await addRun(BIA, 'c', '2026-12-20T10:00:00Z', 5000, 1700);
+  await addRun(BIA, 'c', '2026-12-20T10:00:00Z', 5000, 1700, 'gps');
   expect((await open(ANA, 'bia')).body.trophies['Fôlego']).toBe(1);
 
   await ok(BIA, profile('bia', { visibility: 'private', city: 'Campinas' }));
@@ -496,4 +496,20 @@ it('o perfil mostra os níveis a quem pode encontrar a pessoa, e só os níveis'
   expect((await open(ANA, 'bia')).body.person.place).toBe('Campinas');
   await ok(BIA, { action: 'block', handle: 'ana' });
   expect((await open(ANA, 'bia')).status).toBe(404);
+});
+
+it('o selo de corrida manual aparece para os outros no perfil, nos totais e nos placares', async () => {
+  await befriend();
+  await addRun(BIA, 'a', '2026-12-27T10:00:00Z', 5000, 1700, 'gps');
+  await addRun(BIA, 'b', '2026-12-27T11:00:00Z', 10500, 3700);
+  await ok(ANA, { ...invite, metric: 'distance', silent: true });
+  await ok(ANA, { action: 'createGroup', name: 'Turma', handles: ['bia'], metric: 'distance', days: 3, gpsOnly: false, startsAt: TODAY });
+  await ok(BIA, { action: 'answerGroup', id: (await ok(BIA, { action: 'state' })).groups[0].id, accept: true });
+  const { friends, competitions, groups } = await ok(ANA, { action: 'state' });
+  expect(friends[0]).toMatchObject({ longestM: 5000, week: { count: 2, manual: 1 }, month: { count: 2, manual: 1 } });
+  expect(competitions[0].them).toMatchObject({ count: 2, manual: 1 });
+  expect(competitions[0].me.manual).toBeUndefined();
+  expect(groups[0].members.find((m) => m.handle === 'bia')?.totals.manual).toBe(1);
+  const res = (await handleSocial(post(ANA, { action: 'person', handle: 'bia' }), query, NOW)).response;
+  expect(await res.json()).toMatchObject({ trophies: { Passada: 2, Largada: 1 } });
 });

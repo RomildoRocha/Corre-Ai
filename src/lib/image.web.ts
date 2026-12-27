@@ -62,7 +62,7 @@ export async function drawRun(run: Run, segments: TrackPoint[][] | null): Promis
     text(label, x, 1080, 38, fonts.bodyMedium, colors.trackEmpty);
     text(value, x, 1165, 88, fonts.number);
   });
-  text(formatFullDate(run.startedAt), MARGIN, 1275, 38, fonts.bodyMedium, colors.trackEmpty);
+  text(formatFullDate(run.startedAt) + (run.source === 'manual' ? ', corrida manual' : ''), MARGIN, 1275, 38, fonts.bodyMedium, colors.trackEmpty);
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Imagem não criada'))), 'image/png'));

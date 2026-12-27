@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { metricLabel, rank, score, type Group } from '../lib/compete';
 import { colors, fonts } from '../theme';
 import { metricValue, timeUntil } from './Competition';
+import { ManualSeal } from './ManualSeal';
 import { T } from './ui';
 
 export function groupStanding(g: Group): string {
@@ -38,6 +39,7 @@ export function Ranking({ group: g }: { group: Group }) {
           <View style={{ flex: 1, gap: 4 }}>
             <View style={styles.head}>
               <T style={{ flex: 1, fontFamily: m.me ? fonts.bodyBold : fonts.body }} numberOfLines={1}>{m.me ? 'Você' : m.name}</T>
+              <ManualSeal count={m.totals.manual ?? 0} />
               <T variant="number" style={{ fontSize: 22, lineHeight: 28 }}>
                 {g.metric === 'general' ? `${m.points} ${m.points === 1 ? 'ponto' : 'pontos'}` : metricValue(g.metric, m.totals)}
               </T>

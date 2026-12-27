@@ -98,7 +98,7 @@ export async function loadResults(me: string, query: Query, now: Date): Promise<
     `SELECT contest_id, duel, outcome, place, people, ended_at,
        duel AND rival_id IS NOT NULL AND outcome = 'won'
          AND lag(outcome) OVER (PARTITION BY duel, rival_id ORDER BY ended_at, contest_id) = 'lost' AS rematch
-     FROM results WHERE profile_id = $1 ORDER BY ended_at, contest_id`,
+     FROM results WHERE profile_id = $1 AND counts ORDER BY ended_at, contest_id`,
     [me],
   );
   return rows.map((r) => ({

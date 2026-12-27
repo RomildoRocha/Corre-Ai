@@ -23,7 +23,7 @@ const PRIVACY: Section[] = [
   {
     title: 'Quem vê o quê',
     lines: [
-      'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância.',
+      'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância. Um selo mostra quantas corridas não vieram do GPS.',
       'Quem pode abrir seu perfil vê seus troféus e medalhas, com o nível de cada um, mas não as corridas nem as datas. São seus amigos e quem você deixa encontrar você em Editar perfil.',
       'Quem participa de uma competição em grupo vê o nome, o @ e os totais de quem aceitou participar, mesmo sem ser amigo.',
       'Um amigo pode competir com seus totais sem avisar você. Dá para desligar isso em Editar perfil.',

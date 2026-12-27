@@ -35,12 +35,12 @@ function Personal() {
   const streak = currentStreak(runs, new Date());
   return (
     <>
-      <T variant="soft">{all.filter((a) => a.run).length} de {all.length}. Dependem só das suas corridas.</T>
+      <T variant="soft">{all.filter((a) => a.run).length} de {all.length}. Dependem só das suas corridas, e contam as gravadas com GPS.</T>
       <View>
         <T variant="heading">
           {streak === 0 ? 'Comece uma sequência' : streak === 1 ? '1 semana na sequência' : `${streak} semanas seguidas correndo`}
         </T>
-        <T variant="soft">Corra pelo menos uma vez por semana, de segunda a domingo, para manter a sequência.</T>
+        <T variant="soft">Grave pelo menos uma corrida com GPS por semana, de segunda a domingo, para manter a sequência.</T>
       </View>
       <View>
         {families(all).map((levels) => <Family key={levels[0].family} levels={levels} />)}

@@ -27,6 +27,7 @@ const totals = (r: Row, prefix: string): Totals => ({
   distanceM: Number(r[`${prefix}_m`] ?? 0),
   durationS: Number(r[`${prefix}_s`] ?? 0),
   count: Number(r[`${prefix}_n`] ?? 0),
+  manual: Number(r[`${prefix}_x`] ?? 0) || undefined,
 });
 const person = (r: Row, isFriend = false): Person => {
   const place = [r.city, r.state].filter(Boolean).join(', ');
@@ -375,7 +376,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
       [other.id, key, me.id],
     ),
     query(
-      `SELECT r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s
+      `SELECT r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source
        FROM sync_runs r JOIN profiles p ON p.key_hash = r.key_hash WHERE p.id = $1 AND NOT r.deleted`,
       [other.id],
     ),
@@ -383,7 +384,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
   ]);
   if (about.rows.length === 0) throw new Refused('unknown_handle', 404);
   const list = runs.rows.map((r): Run => ({
-    id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s), note: '', source: 'gps',
+    id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s), note: '', source: r.source === 'gps' ? 'gps' : 'manual',
   }));
   return {
     person: person(about.rows[0], about.rows[0].close as boolean),
@@ -476,12 +477,15 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
            sum(d) FILTER (WHERE at > $2::timestamptz - interval '7 days') AS week_m,
            sum(t) FILTER (WHERE at > $2::timestamptz - interval '7 days') AS week_s,
            count(*) FILTER (WHERE at > $2::timestamptz - interval '7 days') AS week_n,
+           count(*) FILTER (WHERE by_hand AND at > $2::timestamptz - interval '7 days') AS week_x,
            sum(d) FILTER (WHERE at > $2::timestamptz - interval '30 days') AS month_m,
            sum(t) FILTER (WHERE at > $2::timestamptz - interval '30 days') AS month_s,
            count(*) FILTER (WHERE at > $2::timestamptz - interval '30 days') AS month_n,
-           max(d) AS longest_m
+           count(*) FILTER (WHERE by_hand AND at > $2::timestamptz - interval '30 days') AS month_x,
+           max(d) FILTER (WHERE NOT by_hand) AS longest_m
          FROM (
-           SELECT (run->>'distanceM')::float8 AS d, (run->>'durationS')::float8 AS t, (run->>'startedAt')::timestamptz AS at
+           SELECT (run->>'distanceM')::float8 AS d, (run->>'durationS')::float8 AS t, (run->>'startedAt')::timestamptz AS at,
+             run->>'source' <> 'gps' AS by_hand
            FROM sync_runs WHERE key_hash = p.key_hash AND NOT deleted
          ) r
        ) s ON f.status = 'accepted'
@@ -492,18 +496,18 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     query(
       `SELECT c.id, c.metric, c.days, c.silent, c.gps_only, c.status, c.creator_id = $1 AS mine, c.starts_at,
          c.starts_at + c.days * interval '24 hours' AS ends_at,
-         o.handle, o.name, a.m AS me_m, a.s AS me_s, a.n AS me_n, b.m AS them_m, b.s AS them_s, b.n AS them_n
+         o.handle, o.name, a.m AS me_m, a.s AS me_s, a.n AS me_n, a.x AS me_x, b.m AS them_m, b.s AS them_s, b.n AS them_n, b.x AS them_x
        FROM competitions c
        JOIN profiles o ON o.id = CASE WHEN c.creator_id = $1 THEN c.opponent_id ELSE c.creator_id END
        LEFT JOIN LATERAL (
-         SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n
+         SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n, count(*) FILTER (WHERE run->>'source' <> 'gps') AS x
          FROM sync_runs WHERE key_hash = $2 AND NOT deleted
            AND (run->>'startedAt')::timestamptz >= c.starts_at
            AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'
            AND (NOT c.gps_only OR run->>'source' = 'gps')
        ) a ON c.status = 'active'
        LEFT JOIN LATERAL (
-         SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n
+         SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n, count(*) FILTER (WHERE run->>'source' <> 'gps') AS x
          FROM sync_runs WHERE key_hash = o.key_hash AND NOT deleted
            AND (run->>'startedAt')::timestamptz >= c.starts_at
            AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'

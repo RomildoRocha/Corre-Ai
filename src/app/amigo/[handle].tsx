@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { MedalShelf, TrophyShelf } from '../../components/Awards';
 import { CompetitionRow, metricValue } from '../../components/Competition';
+import { ManualSeal } from '../../components/ManualSeal';
 import { NeedsSocial } from '../../components/NeedsSocial';
 import { SafetyLink } from '../../components/SafetyLink';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
@@ -62,7 +63,7 @@ export default function PersonScreen() {
           />
           <Period title="Últimos 7 dias" totals={friend.week} />
           <Period title="Últimos 30 dias" totals={friend.month} />
-          <Stat label="Corrida mais longa" value={formatKm(friend.longestM)} unit="km" />
+          <Stat label="Corrida mais longa com GPS" value={formatKm(friend.longestM)} unit="km" />
         </>
       ) : social.outgoing.some(is) ? (
         <T variant="soft">Pedido de amizade enviado.</T>
@@ -94,7 +95,10 @@ export default function PersonScreen() {
 function Period({ title, totals }: { title: string; totals: Totals }) {
   return (
     <View style={{ gap: 8 }}>
-      <T variant="heading">{title}</T>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <T variant="heading">{title}</T>
+        <ManualSeal count={totals.manual ?? 0} />
+      </View>
       {totals.count === 0 ? (
         <T variant="soft">Nenhuma corrida.</T>
       ) : (

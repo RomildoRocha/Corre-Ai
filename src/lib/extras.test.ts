@@ -49,3 +49,9 @@ it('um nível traz os anteriores', () => {
   expect(got(runs)).toMatchObject({ 'Estrada-1': 'a', 'Estrada-2': 'b', 'Estrada-3': 'b' });
   expect(trophyLevels(runs)).toMatchObject({ Estrada: 3, Passada: 6 });
 });
+
+it('corrida manual não vale troféu nem sequência', () => {
+  const runs: Run[] = [run('a', '2026-01-10T12:00:00', 5000), { ...run('b', '2026-01-11T12:00:00', 42195), source: 'manual' }];
+  expect(trophyLevels(runs)).toMatchObject({ Passada: 2, Largada: 1 });
+  expect(currentStreak([{ ...runs[1] }], new Date('2026-01-11T13:00:00'))).toBe(0);
+});

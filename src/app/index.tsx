@@ -6,6 +6,7 @@ import { AndroidDownload } from '../components/AndroidDownload';
 import { CompetitionRow } from '../components/Competition';
 import { GroupRow } from '../components/Group';
 import { Records } from '../components/Insights';
+import { ManualSeal } from '../components/ManualSeal';
 import { Mark } from '../components/Mark';
 import { RecordingNow } from '../components/RecordingNow';
 import { Button, Screen, T } from '../components/ui';
@@ -112,7 +113,10 @@ function RunRow({ run }: { run: Run }) {
     <Link href={{ pathname: '/corrida/[id]', params: { id: run.id } }} asChild>
       <Pressable style={styles.run}>
         <View style={{ flex: 1 }}>
-          <T style={{ fontFamily: fonts.bodyMedium }}>{formatDay(run.startedAt)}</T>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <T style={{ fontFamily: fonts.bodyMedium }}>{formatDay(run.startedAt)}</T>
+            {run.source === 'manual' && <ManualSeal />}
+          </View>
           <T variant="soft" numberOfLines={1}>
             {formatDuration(run.durationS)}, ritmo {formatPace(run.distanceM, run.durationS)}/km
           </T>

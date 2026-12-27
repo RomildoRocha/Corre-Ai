@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Predictions, RunComparison } from '../../components/Insights';
+import { ManualSeal } from '../../components/ManualSeal';
 import { RouteMap } from '../../components/RouteMap';
 import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
@@ -36,7 +37,7 @@ export default function RunDetail() {
         <T variant="title" accessibilityRole="header">Editar corrida</T>
         {run.source === 'gps' && (
           <T variant="soft">
-            Se você mudar a distância, o tempo ou a data, esta corrida deixa de contar nas competições só com GPS. Mudar a anotação não tem problema.
+            Se você mudar a distância, o tempo ou a data, esta corrida ganha o selo Manual e deixa de contar para troféus, medalhas e competições só com GPS. Mudar a anotação não tem problema.
           </T>
         )}
         <RunForm
@@ -63,6 +64,12 @@ export default function RunDetail() {
         <T variant="number" accessibilityRole="header" style={{ fontSize: 64, lineHeight: 68 }}>{formatKm(run.distanceM)} km</T>
         <T variant="soft">{formatFullDate(run.startedAt)}</T>
       </View>
+      {run.source === 'manual' && (
+        <View style={{ gap: 6, alignItems: 'flex-start' }}>
+          <View><ManualSeal /></View>
+          <T variant="soft">Digitada ou alterada à mão, sem a medição do GPS. Ela não conta para troféus e medalhas, e o selo aparece para todos nos placares em que ela entra.</T>
+        </View>
+      )}
       <View style={styles.stats}>
         <Stat label="Tempo" value={formatDuration(run.durationS)} />
         <Stat label="Ritmo médio" value={formatPace(run.distanceM, run.durationS)} unit="/km" />

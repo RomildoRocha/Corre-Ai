@@ -28,9 +28,12 @@ const weekNumber = (date: Date) => {
   return Math.round(Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate()) / 604_800_000);
 };
 
+/** Troféus só valem com corridas medidas pelo GPS: as digitadas ou alteradas à mão ficam de fora. */
+const withGps = (runs: Run[]) => runs.filter((r) => r.source === 'gps');
+
 /** Semanas seguidas com corrida até agora. A semana atual ainda pode ser salva, então não quebra a sequência. */
 export function currentStreak(runs: Run[], now: Date): number {
-  const weeks = new Set(runs.map((r) => weekNumber(new Date(r.startedAt))));
+  const weeks = new Set(withGps(runs).map((r) => weekNumber(new Date(r.startedAt))));
   let week = weekNumber(now);
   if (!weeks.has(week)) week -= 1;
   let streak = 0;
@@ -49,7 +52,7 @@ type Goal = {
 };
 
 export function achievements(runs: Run[], now = new Date()): Achievement[] {
-  const ordered = [...runs].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  const ordered = withGps(runs).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 
   /** Cada meta é um nível. A conquista vem na primeira corrida em que o valor chega à meta. */
   const family = (name: string, goals: Goal[]): Achievement[] => {
@@ -95,7 +98,7 @@ export function achievements(runs: Run[], now = new Date()): Achievement[] {
   };
   const count = (n: number): Goal => {
     let registered = 0;
-    return { target: n, detail: n === 1 ? 'Registre sua primeira corrida.' : `Registre ${n} corridas.`, short: n === 1 ? '1 corrida' : `${n} corridas`, value: () => ++registered };
+    return { target: n, detail: n === 1 ? 'Grave sua primeira corrida com GPS.' : `Grave ${n} corridas com GPS.`, short: n === 1 ? '1 corrida' : `${n} corridas`, value: () => ++registered };
   };
   const streak = (weeks: number): Goal => {
     let last = -1;

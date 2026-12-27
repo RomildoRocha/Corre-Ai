@@ -80,7 +80,7 @@ export function MedalShelf({ levels }: { levels: Record<string, number> | null }
   );
 }
 
-type SlotProps = { width: `${number}%`; name: string; caption: string; label?: string; icon: React.ReactNode };
+type SlotProps = { width: `${number}%`; name: string; caption: string; label?: string; icon: React.ReactNode; };
 
 function Slot({ width, name, caption, label, icon }: SlotProps) {
   return (

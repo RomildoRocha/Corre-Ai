@@ -2,7 +2,13 @@ import type { Result } from './medals';
 
 export type Metric = 'distance' | 'time' | 'pace' | 'general';
 export type SingleMetric = Exclude<Metric, 'general'>;
-export type Totals = { distanceM: number; durationS: number; count: number };
+export type Totals = {
+  distanceM: number;
+  durationS: number;
+  count: number;
+  /** Quantas dessas corridas não vieram do GPS. */
+  manual?: number;
+};
 
 export type Visibility = 'public' | 'handle' | 'private';
 export type PlaceVisibility = 'everyone' | 'friends';

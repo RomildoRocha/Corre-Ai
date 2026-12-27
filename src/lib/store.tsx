@@ -2,7 +2,7 @@ import { randomUUID, getRandomBytes } from 'expo-crypto';
 import {
   createContext, use, useEffect, useMemo, useState, type PropsWithChildren,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { ApiError } from './api';
 import type { Backup } from './backup';
@@ -32,6 +32,8 @@ type Store = {
   startSync: (existingCode?: string) => Promise<void>;
   stopSync: (options: { deleteCloud: boolean }) => Promise<void>;
 };
+
+const RETRY_MS = 30_000;
 
 const StoreContext = createContext<Store | null>(null);
 
@@ -73,6 +75,19 @@ export function StoreProvider({ children, onError }: PropsWithChildren<{ onError
     });
     return () => appState.remove();
   }, [onError, syncNow]);
+
+  // Ficou sem enviar: tenta de novo sozinho, até a internet voltar.
+  const waiting = sync.code !== null && sync.status === 'offline';
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const retry = () => { void syncNow(); };
+    const timer = setTimeout(retry, RETRY_MS);
+    if (Platform.OS === 'web') window.addEventListener('online', retry);
+    return () => {
+      clearTimeout(timer);
+      if (Platform.OS === 'web') window.removeEventListener('online', retry);
+    };
+  }, [waiting, syncNow]);
 
   const store = useMemo<Store | null>(
     () =>

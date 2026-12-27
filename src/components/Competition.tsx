@@ -6,6 +6,7 @@ import {
 } from '../lib/compete';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
 import { colors, fonts } from '../theme';
+import { ManualSeal } from './ManualSeal';
 import { T } from './ui';
 
 export function metricValue(metric: SingleMetric, t: Totals): string {
@@ -56,6 +57,7 @@ export function Race({ competition: c }: { competition: Competition }) {
                 <View key={who}>
                   <View style={styles.laneText}>
                     <T style={{ flex: 1, fontFamily: leader === who ? fonts.bodyBold : fonts.body }} numberOfLines={1}>{name}</T>
+                    <ManualSeal count={totals.manual ?? 0} />
                     <T variant="number" style={{ fontSize: 22, lineHeight: 28 }}>{metricValue(metric, totals)}</T>
                   </View>
                   <View style={styles.lane}>
