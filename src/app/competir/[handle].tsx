@@ -12,13 +12,14 @@ export default function NewCompetition() {
   const { social } = useSocial();
   const { run, busy, error } = useAction();
   const [days, setDays] = useState(7);
+  const [counts, setCounts] = useState<'all' | 'gps'>('all');
   const [metric, setMetric] = useState<Metric>('general');
   const friend = social?.friends.find((f) => f.handle === handle);
   if (!friend) return <NeedsSocial />;
 
   const create = (silent: boolean) =>
     run(
-      { action: 'createCompetition', handle: friend.handle, metric, days, silent, startsAt: startOfToday(new Date()) },
+      { action: 'createCompetition', handle: friend.handle, metric, days, silent, gpsOnly: counts === 'gps', startsAt: startOfToday(new Date()) },
       () => router.dismissTo('/amigos'),
     );
 
@@ -29,6 +30,18 @@ export default function NewCompetition() {
       <View style={{ gap: 8 }}>
         <Choices label="O que vale?" options={METRICS} value={metric} onChange={setMetric} />
         <T variant="soft" accessibilityLiveRegion="polite">{METRICS.find((m) => m.value === metric)?.detail}</T>
+      </View>
+      <View style={{ gap: 8 }}>
+        <Choices
+          label="Quais corridas contam?"
+          options={[{ value: 'all', label: 'Todas' }, { value: 'gps', label: 'Só com GPS' }]}
+          value={counts} onChange={setCounts}
+        />
+        <T variant="soft" accessibilityLiveRegion="polite">
+          {counts === 'gps'
+            ? 'Corridas digitadas, ou com distância, tempo ou data alterados à mão, não contam.'
+            : 'Contam as gravadas com GPS e as digitadas.'}
+        </T>
       </View>
       <ErrorText>{error}</ErrorText>
       <View style={{ gap: 8 }}>

@@ -26,8 +26,10 @@ export function RunForm({ initial, onSave }: { initial?: Partial<RunInput>; onSa
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const distanceM = parseKm(km);
-  const durationS = Number(h) * 3600 + Number(m) * 60 + Number(s);
+  // O formulário mostra valores arredondados: quem não mexeu neles mantém os exatos.
+  const typedS = Number(h) * 3600 + Number(m) * 60 + Number(s);
+  const distanceM = initial?.distanceM && km === formatKm(initial.distanceM) ? initial.distanceM : parseKm(km);
+  const durationS = initial?.durationS && typedS === seconds ? initial.durationS : typedS;
 
   async function save() {
     const day = parseDateInput(date);

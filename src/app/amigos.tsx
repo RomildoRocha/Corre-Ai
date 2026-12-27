@@ -67,7 +67,7 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
           {invites.map((c) => (
             <View key={c.id} style={styles.invite}>
               <T style={{ fontFamily: fonts.bodyBold }}>{c.opponent.name} convidou você para competir</T>
-              <T>{metricLabel(c)}, {durationLabel(c)}. Começa hoje, se você aceitar.</T>
+              <T>{metricLabel(c)}, {durationLabel(c)}{c.gpsOnly ? ', só corridas com GPS' : ''}. Começa hoje, se você aceitar.</T>
               <Answer
                 busy={answer.busy}
                 onAnswer={(accept) => answer.run({ action: 'answerCompetition', id: c.id, accept, startsAt: startOfToday(new Date()) })}

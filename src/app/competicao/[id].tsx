@@ -34,6 +34,7 @@ export default function CompetitionScreen() {
       {started && <Race competition={c} />}
       <T variant="soft">
         {METRICS.find((m) => m.value === c.metric)?.detail}
+        {c.gpsOnly ? ' Só contam corridas gravadas com GPS.' : ''}
         {started ? ' O placar muda quando cada um sincroniza as corridas.' : ''}
       </T>
       <ErrorText>{error}</ErrorText>

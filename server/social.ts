@@ -240,14 +240,14 @@ async function createCompetition(body: Row, me: Me, query: Query, now: Date, not
   const { rows } = await query('SELECT count(*) AS n FROM competitions WHERE creator_id = $1', [me.id]);
   if (Number(rows[0].n) >= MAX_COMPETITIONS) throw new Refused('too_many');
   await query(
-    `INSERT INTO competitions (creator_id, opponent_id, metric, days, silent, status, starts_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)`,
+    `INSERT INTO competitions (creator_id, opponent_id, metric, days, silent, status, starts_at, gps_only)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8)`,
     [me.id, other.id, body.metric, body.days, silent, silent ? 'active' : 'pending',
-      silent ? startDate(body.startsAt, now) : null],
+      silent ? startDate(body.startsAt, now) : null, body.gpsOnly === true],
   );
   if (!silent) {
     notes.push({
-      to: other.id, title: `${me.name} convidou você para competir`, body: `Vale ${contest(body)}. Toque para responder.`,
+      to: other.id, title: `${me.name} convidou você para competir`, body: `Vale ${contest(body)}${body.gpsOnly === true ? ', só com GPS' : ''}. Toque para responder.`,
       url: '/amigos', tag: `convite-${me.handle}`,
     });
   }
@@ -283,7 +283,7 @@ async function loadState(key: string, query: Query, now: Date): Promise<Social> 
       [me.id, now.toISOString()],
     ),
     query(
-      `SELECT c.id, c.metric, c.days, c.silent, c.status, c.creator_id = $1 AS mine, c.starts_at,
+      `SELECT c.id, c.metric, c.days, c.silent, c.gps_only, c.status, c.creator_id = $1 AS mine, c.starts_at,
          c.starts_at + c.days * interval '24 hours' AS ends_at,
          o.handle, o.name, a.m AS me_m, a.s AS me_s, a.n AS me_n, b.m AS them_m, b.s AS them_s, b.n AS them_n
        FROM competitions c
@@ -293,12 +293,14 @@ async function loadState(key: string, query: Query, now: Date): Promise<Social> 
          FROM sync_runs WHERE key_hash = $2 AND NOT deleted
            AND (run->>'startedAt')::timestamptz >= c.starts_at
            AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'
+           AND (NOT c.gps_only OR run->>'source' = 'gps')
        ) a ON c.status = 'active'
        LEFT JOIN LATERAL (
          SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n
          FROM sync_runs WHERE key_hash = o.key_hash AND NOT deleted
            AND (run->>'startedAt')::timestamptz >= c.starts_at
            AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'
+           AND (NOT c.gps_only OR run->>'source' = 'gps')
        ) b ON c.status = 'active'
        WHERE c.creator_id = $1 OR (c.opponent_id = $1 AND NOT c.silent AND c.status <> 'declined')
        ORDER BY c.starts_at + c.days * interval '24 hours' DESC NULLS FIRST, c.created_at DESC`,
@@ -324,6 +326,7 @@ async function loadState(key: string, query: Query, now: Date): Promise<Social> 
         metric: r.metric as Competition['metric'],
         days: Number(r.days),
         silent: r.silent as boolean,
+        gpsOnly: r.gps_only as boolean,
         mine: r.mine as boolean,
         status: r.status === 'active' && endsAt && endsAt <= now ? 'finished' : (r.status as Competition['status']),
         opponent: person(r),

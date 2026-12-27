@@ -10,6 +10,8 @@ export type Competition = {
   metric: Metric;
   days: number;
   silent: boolean;
+  /** Se só valem corridas gravadas com GPS. */
+  gpsOnly: boolean;
   /** Se fui eu que criei. */
   mine: boolean;
   status: 'pending' | 'declined' | 'active' | 'finished';
@@ -37,7 +39,7 @@ export type SocialAction =
   | { action: 'requestFriend'; handle: string }
   | { action: 'answerFriend'; handle: string; accept: boolean }
   | { action: 'removeFriend'; handle: string }
-  | { action: 'createCompetition'; handle: string; metric: Metric; days: number; silent: boolean; startsAt: string }
+  | { action: 'createCompetition'; handle: string; metric: Metric; days: number; silent: boolean; gpsOnly: boolean; startsAt: string }
   | { action: 'answerCompetition'; id: string; accept: boolean; startsAt: string }
   | { action: 'removeCompetition'; id: string }
   | { action: 'subscribe'; endpoint: string; p256dh: string; auth: string }

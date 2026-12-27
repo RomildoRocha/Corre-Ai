@@ -33,10 +33,17 @@ export default function RunDetail() {
     return (
       <Screen title="Editar corrida" back={false}>
         <T variant="title" accessibilityRole="header">Editar corrida</T>
+        {run.source === 'gps' && (
+          <T variant="soft">
+            Se você mudar a distância, o tempo ou a data, esta corrida deixa de contar nas competições só com GPS. Mudar a anotação não tem problema.
+          </T>
+        )}
         <RunForm
           initial={run}
           onSave={async (input) => {
-            await saveRun({ ...run, ...input });
+            const same = input.distanceM === run.distanceM && input.durationS === run.durationS && input.startedAt === run.startedAt;
+            // Números alterados à mão deixam de valer como gravação.
+            await saveRun({ ...run, ...input, source: same ? run.source : 'manual' });
             setEditing(false);
           }}
         />

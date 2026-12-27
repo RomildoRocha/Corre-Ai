@@ -8,7 +8,8 @@ const SUM = (key: string) => `
   SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s
   FROM sync_runs WHERE key_hash = ${key} AND NOT deleted
     AND (run->>'startedAt')::timestamptz >= c.starts_at
-    AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'`;
+    AND (run->>'startedAt')::timestamptz < c.starts_at + c.days * interval '24 hours'
+    AND (NOT c.gps_only OR run->>'source' = 'gps')`;
 
 /** Avisos das competições que terminaram desde a última vez. Cada uma avisa uma vez só. */
 export async function finishedNotes(query: Query, now: Date): Promise<Note[]> {

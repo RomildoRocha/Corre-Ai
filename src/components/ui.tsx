@@ -15,6 +15,9 @@ export function T({ variant = 'body', style, ...props }: TextProps & { variant?:
   return <Text {...props} style={[styles[variant], style]} />;
 }
 
+// Na web, a Netlify mostra um selo fixo no canto: sobra espaço para ele não cobrir os últimos botões.
+const END_SPACE = Platform.OS === 'web' ? 96 : 40;
+
 export function Screen({ title, back = true, wide, children }: PropsWithChildren<{ title: string; back?: boolean; wide?: boolean }>) {
   const insets = useSafeAreaInsets();
   return (
@@ -29,7 +32,7 @@ export function Screen({ title, back = true, wide, children }: PropsWithChildren
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,
-          { maxWidth: wide ? 1040 : 520, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 40 },
+          { maxWidth: wide ? 1040 : 520, paddingTop: insets.top + 20, paddingBottom: insets.bottom + END_SPACE },
         ]}>
         {back && (
           <Pressable accessibilityRole="button" onPress={goBack} style={styles.back}>

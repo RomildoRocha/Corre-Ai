@@ -32,16 +32,16 @@ const ok = async (code: string, action: SocialAction, now = NOW): Promise<Social
   return res.json();
 };
 const refused = async (code: string, action: SocialAction) => (await (await call(code, action)).json()).error;
-const addRun = (code: string, id: string, startedAt: string, distanceM: number, durationS: number) =>
+const addRun = (code: string, id: string, startedAt: string, distanceM: number, durationS: number, source: 'manual' | 'gps' = 'manual') =>
   handleSync(post(code, {
     create: true, goal: null,
-    records: [{ id, updatedAt: 1, run: { id, startedAt, distanceM, durationS, note: 'segredo', source: 'manual' } }],
+    records: [{ id, updatedAt: 1, run: { id, startedAt, distanceM, durationS, note: 'segredo', source } }],
   }), undefined, query);
 const befriend = async () => {
   await ok(ANA, { action: 'requestFriend', handle: '@Bia' });
   await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
 };
-const invite = { action: 'createCompetition', handle: 'bia', metric: 'general', days: 3, silent: false, startsAt: TODAY } as const;
+const invite = { action: 'createCompetition', handle: 'bia', metric: 'general', days: 3, silent: false, gpsOnly: false, startsAt: TODAY } as const;
 
 beforeAll(async () => {
   const dir = 'netlify/database/migrations/';
@@ -213,4 +213,19 @@ it('entrega nos aparelhos da pessoa e esquece os que saíram', async () => {
     expect(parseSubscription({ ...device(1), endpoint })).toBeNull();
   }
   expect((await ok(ANA, { action: 'state' })).pushKey).toMatch(/^[\w-]{87}$/);
+});
+
+it('com a opção de GPS, corrida digitada não conta no placar nem no resultado', async () => {
+  await befriend();
+  await addRun(ANA, 'digitada', '2026-12-27T09:00:00Z', 20000, 5000);
+  await addRun(ANA, 'gravada', '2026-12-27T10:00:00Z', 3000, 900, 'gps');
+  await addRun(BIA, 'gravada', '2026-12-27T10:00:00Z', 4000, 1300, 'gps');
+  notes = [];
+  const [c] = (await ok(ANA, { ...invite, metric: 'distance', gpsOnly: true })).competitions;
+  expect(notes[0].body).toBe('Vale distância, 3 dias, só com GPS. Toque para responder.');
+  const [active] = (await ok(BIA, { action: 'answerCompetition', id: c.id, accept: true, startsAt: TODAY })).competitions;
+  expect(active).toMatchObject({ gpsOnly: true, me: { distanceM: 4000 }, them: { distanceM: 3000, count: 1 } });
+  const sent = await finishedNotes(query, new Date('2026-12-30T12:08:00Z'));
+  expect(sent.map((n) => n.title).sort()).toEqual(['BIA venceu', 'Você venceu']);
+  expect(sent.find((n) => n.title === 'Você venceu')?.body).toContain('ANA');
 });
