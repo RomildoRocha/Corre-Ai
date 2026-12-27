@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Button, ErrorText, Field, Screen, T } from '../components/ui';
+import { parseBackup } from '../lib/backup';
+import { canUseFiles, downloadText, pickText } from '../lib/files';
+import { formatKmShort, parseKm } from '../lib/format';
+import { createBackup } from '../lib/storage';
+import { useStore } from '../lib/store';
+
+export default function Settings() {
+  const { runs, goalM, setGoal, importBackup } = useStore();
+  const [goal, setGoalText] = useState(formatKmShort(goalM));
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(task: () => Promise<string | null>) {
+    setMessage(null);
+    setError(null);
+    try {
+      setMessage(await task());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Algo deu errado. Tente de novo.');
+    }
+  }
+
+  const saveGoal = () => run(async () => {
+    const meters = parseKm(goal);
+    if (!meters || meters < 100) throw new Error('Digite a meta em km, por exemplo 20.');
+    await setGoal(meters);
+    return 'Meta salva.';
+  });
+
+  const download = () => run(async () => {
+    const backup = await createBackup();
+    const d = new Date();
+    const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    downloadText(`corridas-${day}.json`, JSON.stringify(backup));
+    return 'Backup baixado.';
+  });
+
+  const restore = () => run(async () => {
+    const text = await pickText();
+    if (text === null) return null;
+    const added = await importBackup(parseBackup(text));
+    if (added === 0) return 'Todas as corridas deste backup já estavam aqui.';
+    return added === 1 ? '1 corrida importada.' : `${added} corridas importadas.`;
+  });
+
+  return (
+    <Screen title="Meta e backup">
+      <T variant="title" accessibilityRole="header">Meta e backup</T>
+      <Field label="Meta por semana" suffix="km" value={goal} onChangeText={setGoalText} inputMode="decimal" />
+      <Button label="Salvar meta" onPress={saveGoal} />
+      {canUseFiles && (
+        <View style={{ gap: 12, marginTop: 16 }}>
+          <View>
+            <T variant="heading">Backup</T>
+            <T variant="soft">
+              As corridas ficam guardadas só neste aparelho. Para levar ao celular ou ao computador, baixe o backup aqui e importe lá. Importar junta as corridas, sem apagar nada.
+            </T>
+          </View>
+          <Button kind="secondary" label="Baixar backup" disabled={runs.length === 0} onPress={download} />
+          <Button kind="secondary" label="Importar backup" onPress={restore} />
+        </View>
+      )}
+      <ErrorText>{error}</ErrorText>
+      {message && <T accessibilityLiveRegion="polite">{message}</T>}
+    </Screen>
+  );
+}

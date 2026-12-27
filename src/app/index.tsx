@@ -1,0 +1,92 @@
+import { Link, router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { Button, Screen, T } from '../components/ui';
+import { WeeksChart } from '../components/WeeksChart';
+import { WeekTrack } from '../components/WeekTrack';
+import { formatDay, formatDuration, formatKm, formatKmShort, formatMonth, formatPace } from '../lib/format';
+import { groupByMonth, weeklyTotals } from '../lib/stats';
+import { loadDraft } from '../lib/storage';
+import { useStore } from '../lib/store';
+import type { Run } from '../lib/types';
+import { colors, fonts } from '../theme';
+
+export default function Home() {
+  const { runs, goalM } = useStore();
+  const wide = useWindowDimensions().width >= 900;
+  const [hasDraft, setHasDraft] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+
+  useFocusEffect(
+    useCallback(() => {
+      setNow(new Date());
+      loadDraft().then((d) => setHasDraft(d !== null), () => setHasDraft(false));
+    }, []),
+  );
+
+  const weeks = weeklyTotals(runs, 12, now);
+
+  return (
+    <Screen title="Corridas" back={false} wide={wide}>
+      <View style={styles.header}>
+        <T variant="title" accessibilityRole="header">Corridas</T>
+        <Link href="/ajustes" style={styles.link}>Meta e backup</Link>
+      </View>
+      <View style={wide ? styles.columns : styles.stack}>
+        <View style={[styles.stack, wide && styles.column]}>
+          <WeekTrack distanceM={weeks[weeks.length - 1].distanceM} goalM={goalM} />
+          <View style={styles.actions}>
+            <Button label={hasDraft ? 'Continuar corrida em andamento' : 'Gravar com GPS'} onPress={() => router.push('/gravar')} />
+            <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
+          </View>
+          {runs.length > 0 && <WeeksChart weeks={weeks} goalM={goalM} />}
+        </View>
+        <View style={[styles.stack, wide && styles.column]}>
+          {runs.length === 0 && (
+            <View>
+              <T variant="heading">Nenhuma corrida ainda</T>
+              <T variant="soft">Grave a próxima com o GPS do celular ou digite uma que você já fez. Ela aparece aqui.</T>
+            </View>
+          )}
+          {groupByMonth(runs).map((month) => (
+            <View key={month.key}>
+              <View style={styles.month}>
+                <T variant="heading">{formatMonth(month.date)}</T>
+                <T variant="soft">{formatKmShort(month.distanceM)} km</T>
+              </View>
+              {month.runs.map((run) => <RunRow key={run.id} run={run} />)}
+            </View>
+          ))}
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+function RunRow({ run }: { run: Run }) {
+  return (
+    <Link href={{ pathname: '/corrida/[id]', params: { id: run.id } }} asChild>
+      <Pressable style={styles.run}>
+        <View style={{ flex: 1 }}>
+          <T style={{ fontFamily: fonts.bodyMedium }}>{formatDay(run.startedAt)}</T>
+          <T variant="soft" numberOfLines={1}>
+            {formatDuration(run.durationS)}, ritmo {formatPace(run.distanceM, run.durationS)}/km
+          </T>
+        </View>
+        <T variant="number" style={{ fontSize: 28, lineHeight: 34 }}>{formatKm(run.distanceM)} km</T>
+      </Pressable>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
+  columns: { flexDirection: 'row', gap: 56, alignItems: 'flex-start' },
+  column: { flex: 1 },
+  stack: { gap: 28 },
+  actions: { gap: 12 },
+  month: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 6 },
+  run: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
+});

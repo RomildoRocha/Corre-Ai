@@ -1,0 +1,18 @@
+import type { Fix, GpsError } from './gps';
+
+export type { Fix, GpsError };
+
+// O expo-location não repassa enableHighAccuracy na web, e sem isso o celular
+// pode responder com a posição da rede em vez do GPS.
+export function watchGps(onFix: (fix: Fix) => void, onError: (error: GpsError) => void): () => void {
+  if (!('geolocation' in navigator)) {
+    onError('unavailable');
+    return () => {};
+  }
+  const id = navigator.geolocation.watchPosition(
+    ({ coords }) => onFix({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy }),
+    (e) => onError(e.code === e.PERMISSION_DENIED ? 'denied' : 'unavailable'),
+    { enableHighAccuracy: true, maximumAge: 0 },
+  );
+  return () => navigator.geolocation.clearWatch(id);
+}

@@ -1,0 +1,146 @@
+import { router } from 'expo-router';
+import Head from 'expo-router/head';
+import { useState, type PropsWithChildren } from 'react';
+import {
+  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  type TextInputProps, type TextProps,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, fonts } from '../theme';
+
+type Variant = 'body' | 'soft' | 'heading' | 'title' | 'number';
+
+export function T({ variant = 'body', style, ...props }: TextProps & { variant?: Variant }) {
+  return <Text {...props} style={[styles[variant], style]} />;
+}
+
+export function Screen({ title, back = true, wide, children }: PropsWithChildren<{ title: string; back?: boolean; wide?: boolean }>) {
+  const insets = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {Platform.OS === 'web' && (
+        <Head>
+          <title>{title}</title>
+        </Head>
+      )}
+      <ScrollView
+        style={styles.fill}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          { maxWidth: wide ? 1040 : 520, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 40 },
+        ]}>
+        {back && (
+          <Pressable accessibilityRole="button" onPress={goBack} style={styles.back}>
+            <T style={styles.link}>Voltar</T>
+          </Pressable>
+        )}
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+export function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+type ButtonProps = { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean };
+
+export function Button({ label, onPress, kind = 'primary', disabled }: ButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        kind === 'primary' && styles.buttonPrimary,
+        (pressed || disabled) && { opacity: 0.6 },
+      ]}>
+      <T style={[
+        styles.buttonText,
+        kind === 'primary' && { color: colors.surface },
+        kind === 'danger' && { color: colors.danger },
+      ]}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+/** Pede confirmação no próprio lugar; Alert não funciona na web. */
+export function ConfirmButton({ label, question, confirm, onConfirm }: { label: string; question: string; confirm: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <Button kind="danger" label={label} onPress={() => setAsking(true)} />;
+  return (
+    <View style={{ gap: 12 }}>
+      <T accessibilityLiveRegion="polite">{question}</T>
+      <View style={styles.row}>
+        <View style={styles.fill}><Button kind="secondary" label="Cancelar" onPress={() => setAsking(false)} /></View>
+        <View style={styles.fill}><Button kind="danger" label={confirm} onPress={onConfirm} /></View>
+      </View>
+    </View>
+  );
+}
+
+export function Field({ label, suffix, style, ...props }: TextInputProps & { label: string; suffix?: string }) {
+  return (
+    <View style={[{ gap: 6 }, style]}>
+      <T style={{ fontFamily: fonts.bodyMedium }}>{label}</T>
+      <View style={styles.inputRow}>
+        <TextInput
+          accessibilityLabel={suffix ? `${label} (${suffix})` : label}
+          placeholderTextColor={colors.inkSoft}
+          {...props}
+          style={[styles.input, props.multiline && { minHeight: 88, textAlignVertical: 'top' }]}
+        />
+        {suffix && <T variant="soft" style={{ paddingRight: 14 }}>{suffix}</T>}
+      </View>
+    </View>
+  );
+}
+
+export function ErrorText({ children }: { children: string | null }) {
+  return children ? (
+    <T accessibilityRole="alert" style={{ color: colors.danger, fontFamily: fonts.bodyMedium }}>{children}</T>
+  ) : null;
+}
+
+export function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  return (
+    <View style={{ flexGrow: 1 }}>
+      <T variant="soft">{label}</T>
+      <T variant="number" style={{ fontSize: 34, lineHeight: 40 }}>
+        {value}
+        {unit && <T variant="soft"> {unit}</T>}
+      </T>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  row: { flexDirection: 'row', gap: 12 },
+  content: { width: '100%', alignSelf: 'center', paddingHorizontal: 20, gap: 24, flexGrow: 1 },
+  back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 16 },
+  link: { color: colors.track, fontFamily: fonts.bodyBold },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: colors.ink },
+  soft: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.inkSoft },
+  heading: { fontFamily: fonts.bodyBold, fontSize: 18, lineHeight: 24, color: colors.ink },
+  title: { fontFamily: fonts.number, fontSize: 36, lineHeight: 40, color: colors.ink },
+  number: { fontFamily: fonts.number, color: colors.ink, fontVariant: ['tabular-nums'] },
+  button: {
+    minHeight: 50, borderRadius: 25, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: colors.trackEmpty, backgroundColor: colors.surface,
+  },
+  buttonPrimary: { backgroundColor: colors.track, borderColor: colors.track },
+  buttonText: { fontFamily: fonts.bodyBold, color: colors.track, textAlign: 'center' },
+  inputRow: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
+    borderWidth: 1.5, borderColor: colors.trackEmpty, borderRadius: 8,
+  },
+  input: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, fontFamily: fonts.body, fontSize: 17, color: colors.ink },
+});

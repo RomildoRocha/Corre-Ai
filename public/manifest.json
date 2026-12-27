@@ -1,0 +1,27 @@
+{
+  "name": "Corridas",
+  "short_name": "Corridas",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#1D4FA8",
+  "background_color": "#F3F7FC",
+  "icons": [
+    {
+      "src": "/icone-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icone-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "/icone-maskable.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "corridas",
+    "name": "Corridas",
     "slug": "corridas",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#1D4FA8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -19,7 +19,22 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "lang": "pt-BR",
+      "themeColor": "#1D4FA8",
+      "name": "Corridas"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Corridas usa sua localização para medir a distância e desenhar o trajeto enquanto você grava uma corrida."
+        }
+      ]
+    ],
+    "scheme": "corridas"
   }
 }

@@ -1,0 +1,101 @@
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { RouteMap } from '../../components/RouteMap';
+import { RunForm } from '../../components/RunForm';
+import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
+import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/format';
+import { loadTrack } from '../../lib/storage';
+import { useStore } from '../../lib/store';
+import type { Track } from '../../lib/types';
+import { colors } from '../../theme';
+
+export default function RunDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { runs, saveRun, removeRun } = useStore();
+  const [track, setTrack] = useState<Track | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = runs.find((r) => r.id === id);
+
+  useEffect(() => {
+    let active = true;
+    loadTrack(id).then((t) => active && setTrack(t), () => undefined);
+    return () => { active = false; };
+  }, [id]);
+
+  if (!run) return <Redirect href="/" />;
+
+  if (editing) {
+    return (
+      <Screen title="Editar corrida" back={false}>
+        <T variant="title" accessibilityRole="header">Editar corrida</T>
+        <RunForm
+          initial={run}
+          onSave={async (input) => {
+            await saveRun({ ...run, ...input });
+            setEditing(false);
+          }}
+        />
+        <Button kind="secondary" label="Cancelar" onPress={() => setEditing(false)} />
+      </Screen>
+    );
+  }
+
+  const fastest = track ? Math.min(...track.splits) : 0;
+  const slowest = track ? Math.max(...track.splits) : 0;
+
+  return (
+    <Screen title={`${formatKm(run.distanceM)} km`}>
+      <View>
+        <T variant="number" accessibilityRole="header" style={{ fontSize: 64, lineHeight: 68 }}>{formatKm(run.distanceM)} km</T>
+        <T variant="soft">{formatFullDate(run.startedAt)}</T>
+      </View>
+      <View style={styles.stats}>
+        <Stat label="Tempo" value={formatDuration(run.durationS)} />
+        <Stat label="Ritmo médio" value={formatPace(run.distanceM, run.durationS)} unit="/km" />
+      </View>
+      {run.note !== '' && <T>{run.note}</T>}
+      {track && track.segments.length > 0 && <RouteMap segments={track.segments} />}
+      {track && track.splits.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <T variant="heading">Ritmo em cada quilômetro</T>
+          {track.splits.map((s, i) => (
+            <View key={i} style={styles.split}>
+              <T variant="soft" style={{ width: 44 }}>km {i + 1}</T>
+              <View style={{ flex: 1 }}>
+                <View style={[styles.bar, { width: `${(s / slowest) * 100}%` }]} />
+              </View>
+              <T variant="number" style={{ fontSize: 20 }}>{formatDuration(Math.round(s))}</T>
+              <T variant="soft" style={{ width: 84 }}>{s === fastest && track.splits.length > 1 ? 'mais rápido' : ''}</T>
+            </View>
+          ))}
+        </View>
+      )}
+      <ErrorText>{error}</ErrorText>
+      <View style={{ gap: 12 }}>
+        <Button kind="secondary" label="Editar corrida" onPress={() => setEditing(true)} />
+        <ConfirmButton
+          label="Apagar corrida"
+          question="Apagar esta corrida? Não dá para desfazer."
+          confirm="Apagar"
+          onConfirm={async () => {
+            try {
+              await removeRun(run.id);
+              router.dismissTo('/');
+            } catch {
+              setError('Não foi possível apagar. Tente de novo.');
+            }
+          }}
+        />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
+  split: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bar: { height: 14, backgroundColor: colors.track, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
+});

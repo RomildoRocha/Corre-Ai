@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseBackup } from './backup';
+import { formatDuration, formatKmShort, formatPace, parseDateInput, parseKm, startOn } from './format';
+import { buildTrack, computeSplits, distanceBetween } from './geo';
+import { elapsedMs, emptyRecording, recordingReducer, type Recording } from './recorder';
+import { startOfWeek, weeklyTotals } from './stats';
+import type { Run, TrackPoint } from './types';
+
+const M = 1 / 111195.08; // graus de latitude por metro
+const run = (startedAt: Date, distanceM = 5000): Run => ({
+  id: String(startedAt.getTime()), startedAt: startedAt.toISOString(), distanceM, durationS: 1500, note: '', source: 'manual',
+});
+
+describe('formatos', () => {
+  it('lê e escreve no padrão brasileiro', () => {
+    expect(parseKm('5,2')).toBe(5200);
+    expect(parseKm('5.25')).toBe(5250);
+    for (const bad of ['', '0', 'abc', '-3', '1,2,3']) expect(parseKm(bad)).toBeNull();
+    expect(formatKmShort(20000)).toBe('20');
+    expect(formatDuration(3725)).toBe('1:02:05');
+  });
+  it('calcula o ritmo sem gerar 5:60', () => {
+    expect(formatPace(5000, 1500)).toBe('5:00');
+    expect(formatPace(1000, 359.7)).toBe('6:00');
+    expect(formatPace(0, 100)).toBe('–:––');
+  });
+  it('recusa datas inexistentes', () => {
+    expect(parseDateInput('31/02/2026')).toBeNull();
+    expect(parseDateInput('27/12/2026')?.getMonth()).toBe(11);
+  });
+});
+
+describe('dia da corrida', () => {
+  const now = new Date(2026, 11, 27, 10);
+  const evening = new Date(2026, 11, 20, 20).toISOString();
+  it('mantém o horário e só recusa dias futuros', () => {
+    expect(startOn(new Date(2026, 11, 26, 12), evening, now)).toEqual(new Date(2026, 11, 26, 20));
+    expect(startOn(new Date(2026, 11, 27, 12), evening, now)).toEqual(now);
+    expect(startOn(new Date(2026, 11, 28, 12), undefined, now)).toBeNull();
+  });
+});
+
+describe('gravação por GPS', () => {
+  const at = (r: Recording, sec: number, meters: number, accuracy = 5) =>
+    recordingReducer(r, { type: 'point', now: sec * 1000, lat: meters * M, lon: 0, accuracy });
+
+  it('soma distância e ignora ruído, salto e sinal ruim', () => {
+    let r = recordingReducer(emptyRecording, { type: 'start', now: 0 });
+    r = at(r, 1, 0);
+    r = at(r, 11, 30);
+    expect(r.distanceM).toBeCloseTo(30, 1);
+    expect(at(r, 12, 32)).toBe(r);
+    expect(at(r, 13, 900)).toBe(r);
+    expect(at(r, 20, 60, 80)).toBe(r);
+  });
+  it('não conta tempo nem distância durante a pausa', () => {
+    let r = recordingReducer(emptyRecording, { type: 'start', now: 0 });
+    r = at(at(r, 0, 0), 10, 30);
+    r = recordingReducer(r, { type: 'pause', now: 10000 });
+    expect(at(r, 30, 100)).toBe(r);
+    r = recordingReducer(r, { type: 'start', now: 60000 });
+    r = at(at(r, 60, 500), 70, 530);
+    expect(r.distanceM).toBeCloseTo(60, 1);
+    expect(elapsedMs(r, 70000)).toBe(20000);
+  });
+});
+
+describe('trajeto', () => {
+  const line = Array.from({ length: 251 }, (_, i): TrackPoint => [i * 10 * M, 0, i * 3000]);
+  it('mede distância e parciais', () => {
+    expect(distanceBetween([0, 0], [1, 0])).toBeCloseTo(111195, 0);
+    const splits = computeSplits([line]);
+    expect(splits).toHaveLength(2);
+    splits.forEach((s) => expect(s).toBeCloseTo(300, 0));
+  });
+  it('reduz pontos e preserva as pontas', () => {
+    const { segments } = buildTrack([line, []]);
+    expect(segments).toHaveLength(1);
+    expect(segments[0].length).toBeLessThan(130);
+    expect(segments[0].at(-1)![2]).toBe(750000);
+  });
+});
+
+describe('semanas', () => {
+  it('começa na segunda', () => {
+    expect(startOfWeek(new Date(2026, 11, 27)).getDate()).toBe(21);
+    expect(startOfWeek(new Date(2026, 11, 28)).getDate()).toBe(28);
+  });
+  it('separa domingo da segunda seguinte', () => {
+    const weeks = weeklyTotals(
+      [run(new Date(2026, 11, 20, 23)), run(new Date(2026, 11, 21, 6)), run(new Date(2026, 11, 27, 8))],
+      2, new Date(2026, 11, 27, 12),
+    );
+    expect(weeks.map((w) => w.count)).toEqual([1, 2]);
+  });
+});
+
+describe('backup', () => {
+  it('aceita o próprio formato e recusa o resto', () => {
+    const runs = [run(new Date())];
+    expect(parseBackup(JSON.stringify({ app: 'corridas', version: 1, runs, tracks: { x: 1 } }))).toEqual({
+      app: 'corridas', version: 1, runs, tracks: {},
+    });
+    for (const bad of ['oi', 'null', '{}', '{"app":"corridas","runs":[{"id":"a"}]}']) {
+      expect(() => parseBackup(bad)).toThrow('não é um backup');
+    }
+  });
+});
