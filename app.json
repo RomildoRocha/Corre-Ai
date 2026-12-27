@@ -54,6 +54,11 @@
       "expo-sharing"
     ],
     "scheme": "corridas",
-    "owner": "romildorochas-team"
+    "owner": "romildorochas-team",
+    "extra": {
+      "eas": {
+        "projectId": "ae5f0e33-759d-476c-ba41-1435c0090dbd"
+      }
+    }
   }
 }
