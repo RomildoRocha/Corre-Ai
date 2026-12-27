@@ -2,6 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Predictions, RunComparison } from '../../components/Insights';
 import { RouteMap } from '../../components/RouteMap';
 import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
@@ -55,6 +56,7 @@ export default function RunDetail() {
       <View style={styles.stats}>
         <Stat label="Tempo" value={formatDuration(run.durationS)} />
         <Stat label="Ritmo médio" value={formatPace(run.distanceM, run.durationS)} unit="/km" />
+        <Stat label="Velocidade" value={(run.distanceM / run.durationS * 3.6).toFixed(1).replace('.', ',')} unit="km/h" />
       </View>
       {run.note !== '' && <T>{run.note}</T>}
       {track && track.segments.length > 0 && <RouteMap segments={track.segments} />}
@@ -73,6 +75,8 @@ export default function RunDetail() {
           ))}
         </View>
       )}
+      <RunComparison run={run} runs={runs} />
+      <Predictions run={run} />
       <ErrorText>{error}</ErrorText>
       <View style={{ gap: 12 }}>
         <Button kind="secondary" label="Editar corrida" onPress={() => setEditing(true)} />

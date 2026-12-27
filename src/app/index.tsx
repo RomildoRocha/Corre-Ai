@@ -2,6 +2,7 @@ import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Records } from '../components/Insights';
 import { Button, Screen, T } from '../components/ui';
 import { WeeksChart } from '../components/WeeksChart';
 import { WeekTrack } from '../components/WeekTrack';
@@ -41,6 +42,7 @@ export default function Home() {
             <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
           </View>
           {runs.length > 0 && <WeeksChart weeks={weeks} goalM={goalM} />}
+          {runs.length > 0 && <Records runs={runs} />}
         </View>
         <View style={[styles.stack, wide && styles.column]}>
           {runs.length === 0 && (
