@@ -28,6 +28,6 @@ export function RecordingNow() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 12, padding: 16, borderRadius: 8, backgroundColor: '#FFF1BF' },
+  card: { gap: 12, padding: 16, borderRadius: 8, backgroundColor: colors.finishSoft },
   numbers: { fontSize: 28, lineHeight: 36, color: colors.ink },
 });

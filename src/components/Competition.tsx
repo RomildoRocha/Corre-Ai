@@ -51,7 +51,7 @@ export function Race({ competition: c }: { competition: Competition }) {
         return (
           <View key={metric} style={{ gap: 8 }}>
             <T variant="heading">{metricLabel({ metric })}</T>
-            {([['Você', c.me, colors.track, 'me'], [c.opponent.name, c.them, '#7FA3DB', 'them']] as const).map(
+            {([['Você', c.me, colors.track, 'me'], [c.opponent.name, c.them, colors.trackSoft, 'them']] as const).map(
               ([name, totals, color, who]) => (
                 <View key={who}>
                   <View style={styles.laneText}>

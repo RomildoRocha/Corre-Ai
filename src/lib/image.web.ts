@@ -1,6 +1,7 @@
 import { colors, fonts } from '../theme';
 import { formatDuration, formatFullDate, formatKm, formatPace } from './format';
 import { projectTrack } from './geo';
+import { FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
 import type { Run, TrackPoint } from './types';
 
 const W = 1080;
@@ -39,7 +40,7 @@ export async function drawRun(run: Run, segments: TrackPoint[][] | null): Promis
       c.fill();
     }
   } else {
-    drawOval(c);
+    drawMark(c, (W - 530) / 2, DRAWING.top + 20, 530);
   }
 
   const text = (value: string, x: number, y: number, size: number, font: string, color: string = colors.surface) => {
@@ -48,7 +49,8 @@ export async function drawRun(run: Run, segments: TrackPoint[][] | null): Promis
     c.fillText(value, x, y);
     return c.measureText(value).width;
   };
-  text('Corre Aí', MARGIN, 120, 64, fonts.number);
+  drawMark(c, MARGIN, 64, 70);
+  text('Corre Aí', MARGIN + 88, 120, 64, fonts.number);
   const width = text(formatKm(run.distanceM), MARGIN - 6, 985, 290, fonts.number);
   text('km', MARGIN + width + 14, 985, 96, fonts.number);
   const stats = [
@@ -66,21 +68,18 @@ export async function drawRun(run: Run, segments: TrackPoint[][] | null): Promis
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Imagem não criada'))), 'image/png'));
 }
 
-/** A pista do app, com a linha de chegada. */
-function drawOval(c: CanvasRenderingContext2D): void {
-  const lane = 34;
+function drawMark(c: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(size / MARK_SIZE, size / MARK_SIZE);
+  c.lineCap = 'butt';
   c.strokeStyle = colors.surface;
-  c.lineWidth = 6;
-  for (let i = 0; i < 5; i++) {
-    const inset = i * lane;
-    const height = DRAWING.height - 40 - 2 * inset;
-    c.beginPath();
-    c.roundRect(MARGIN + inset, DRAWING.top + 30 + inset, W - 2 * (MARGIN + inset), height, height / 2);
-    c.stroke();
-  }
-  c.fillStyle = colors.finish;
-  const bottom = DRAWING.top + DRAWING.height - 10;
-  c.fillRect(W * 0.66, bottom - 4 * lane - 3, 16, 4 * lane + 6);
+  c.lineWidth = LANE_WIDTH;
+  for (const lane of LANES) c.stroke(new Path2D(lane));
+  c.strokeStyle = colors.finish;
+  c.lineWidth = FINISH_WIDTH;
+  c.stroke(new Path2D(FINISH));
+  c.restore();
 }
 
 const FILE = 'corre-ai.png';

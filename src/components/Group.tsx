@@ -43,7 +43,7 @@ export function Ranking({ group: g }: { group: Group }) {
               </T>
             </View>
             <View style={styles.lane}>
-              <View style={[styles.runner, { width: `${best > 0 ? (value(m) / best) * 100 : 0}%`, backgroundColor: m.me ? colors.track : '#7FA3DB' }]} />
+              <View style={[styles.runner, { width: `${best > 0 ? (value(m) / best) * 100 : 0}%`, backgroundColor: m.me ? colors.track : colors.trackSoft }]} />
             </View>
             {g.metric === 'general' && (
               <T variant="soft">

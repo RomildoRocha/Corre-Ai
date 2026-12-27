@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import Head from 'expo-router/head';
-import { useState, type PropsWithChildren } from 'react';
+import { createContext, use, useState, type PropsWithChildren } from 'react';
 import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type TextInputProps, type TextProps,
@@ -11,37 +11,43 @@ import { colors, fonts } from '../theme';
 
 type Variant = 'body' | 'soft' | 'heading' | 'title' | 'number';
 
+/** Se a tela tem o fundo azul da pista, com textos e botões em branco. */
+const OnTrack = createContext(false);
+
 export function T({ variant = 'body', style, ...props }: TextProps & { variant?: Variant }) {
-  return <Text {...props} style={[styles[variant], style]} />;
+  const onTrack = use(OnTrack);
+  return <Text {...props} style={[styles[variant], onTrack && styles.textOnTrack, style]} />;
 }
 
 // Na web, a Netlify mostra um selo fixo no canto: sobra espaço para ele não cobrir os últimos botões.
 const END_SPACE = Platform.OS === 'web' ? 96 : 40;
 
-export function Screen({ title, back = true, wide, children }: PropsWithChildren<{ title: string; back?: boolean; wide?: boolean }>) {
+export function Screen({ title, back = true, wide, onTrack = false, children }: PropsWithChildren<{ title: string; back?: boolean; wide?: boolean; onTrack?: boolean }>) {
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {Platform.OS === 'web' && (
-        <Head>
-          <title>{title}</title>
-        </Head>
-      )}
-      <ScrollView
-        style={styles.fill}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          { maxWidth: wide ? 1040 : 520, paddingTop: insets.top + 20, paddingBottom: insets.bottom + END_SPACE },
-        ]}>
-        {back && (
-          <Pressable accessibilityRole="button" onPress={goBack} style={styles.back}>
-            <T style={styles.link}>Voltar</T>
-          </Pressable>
+    <OnTrack value={onTrack}>
+      <KeyboardAvoidingView style={[styles.fill, onTrack && { backgroundColor: colors.track }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {Platform.OS === 'web' && (
+          <Head>
+            <title>{title}</title>
+          </Head>
         )}
-        {children}
-      </ScrollView>
-    </KeyboardAvoidingView>
+        <ScrollView
+          style={styles.fill}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.content,
+            { maxWidth: wide ? 1040 : 520, paddingTop: insets.top + 20, paddingBottom: insets.bottom + END_SPACE },
+          ]}>
+          {back && (
+            <Pressable accessibilityRole="button" onPress={goBack} style={styles.back}>
+              <T style={[styles.link, onTrack && styles.textOnTrack]}>Voltar</T>
+            </Pressable>
+          )}
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </OnTrack>
   );
 }
 
@@ -53,6 +59,8 @@ export function goBack() {
 type ButtonProps = { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean };
 
 export function Button({ label, onPress, kind = 'primary', disabled }: ButtonProps) {
+  const onTrack = use(OnTrack);
+  const filled = kind === 'primary' && !onTrack;
   return (
     <Pressable
       accessibilityRole="button"
@@ -60,12 +68,12 @@ export function Button({ label, onPress, kind = 'primary', disabled }: ButtonPro
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        kind === 'primary' && styles.buttonPrimary,
+        filled && styles.buttonPrimary,
         (pressed || disabled) && { opacity: 0.6 },
       ]}>
       <T style={[
         styles.buttonText,
-        kind === 'primary' && { color: colors.surface },
+        { color: filled ? colors.surface : colors.track },
         kind === 'danger' && { color: colors.danger },
       ]}>
         {label}
@@ -152,6 +160,7 @@ const styles = StyleSheet.create({
   content: { width: '100%', alignSelf: 'center', paddingHorizontal: 20, gap: 24, flexGrow: 1 },
   back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 16 },
   link: { color: colors.track, fontFamily: fonts.bodyBold },
+  textOnTrack: { color: colors.surface },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: colors.ink },
   soft: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.inkSoft },
   heading: { fontFamily: fonts.bodyBold, fontSize: 18, lineHeight: 24, color: colors.ink },

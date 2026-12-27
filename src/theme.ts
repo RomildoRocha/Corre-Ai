@@ -1,13 +1,18 @@
-/** Cores da pista de atletismo azul: raias brancas e amarelo da linha de chegada. */
+/** Identidade "Pista": raias da pista de atletismo e o amarelo da linha de chegada. */
 export const colors = {
-  background: '#F3F7FC',
+  background: '#EDF3FF',
   surface: '#FFFFFF',
-  ink: '#0E2445',
-  inkSoft: '#4A5F80',
-  line: '#D5E0EE',
-  track: '#1D4FA8',
-  trackEmpty: '#BCD0EC',
-  finish: '#F6BE00',
+  ink: '#0A1B4D',
+  inkSoft: '#43547F',
+  line: '#CFDCF5',
+  track: '#1450F5',
+  /** Raia ainda não percorrida, no fundo claro e no fundo azul. */
+  trackEmpty: '#C9DAFF',
+  trackEmptyOnTrack: '#3B6DFA',
+  /** Barras que não são o destaque. */
+  trackSoft: '#8FB0FF',
+  finish: '#FFC400',
+  finishSoft: '#FFEFB8',
   danger: '#B3261E',
 };
 
@@ -15,5 +20,5 @@ export const fonts = {
   body: 'Barlow_400Regular',
   bodyMedium: 'Barlow_500Medium',
   bodyBold: 'Barlow_600SemiBold',
-  number: 'BarlowCondensed_600SemiBold',
+  number: 'BarlowCondensed_700Bold',
 };

@@ -5,14 +5,15 @@ import { formatDuration, formatFullDate, formatKm, formatPace } from '../lib/for
 import { projectTrack } from '../lib/geo';
 import type { Run, TrackPoint } from '../lib/types';
 import { colors, fonts } from '../theme';
+import { MarkShape } from './Mark';
 
 export const CARD = { width: 1080, height: 1350 };
 const MARGIN = 84;
 const TOP = 150;
 const HEIGHT = 560;
-const LANE = 34;
+const MARK = 530;
 
-/** O mesmo cartão que `share.web.ts` desenha no navegador. O trajeto só entra se for passado. */
+/** O mesmo cartão que `image.web.ts` desenha no navegador. O trajeto só entra se for passado. */
 export function RunCard({ run, segments, ref }: { run: Run; segments: TrackPoint[][] | null; ref?: Ref<Svg> }) {
   const lines = segments ? projectTrack(segments, CARD.width, HEIGHT, MARGIN) : [];
   const first = lines[0]?.[0];
@@ -36,20 +37,10 @@ export function RunCard({ run, segments, ref }: { run: Run; segments: TrackPoint
           <Circle cx={last.x} cy={last.y + TOP} r={20} fill={colors.finish} />
         </>
       ) : (
-        <>
-          {[0, 1, 2, 3, 4].map((i) => {
-            const height = HEIGHT - 40 - 2 * i * LANE;
-            return (
-              <Rect
-                key={i} x={MARGIN + i * LANE} y={TOP + 30 + i * LANE} width={CARD.width - 2 * (MARGIN + i * LANE)} height={height}
-                rx={height / 2} ry={height / 2} fill="none" stroke={colors.surface} strokeWidth={6}
-              />
-            );
-          })}
-          <Rect x={CARD.width * 0.66} y={TOP + HEIGHT - 10 - 4 * LANE - 3} width={16} height={4 * LANE + 6} fill={colors.finish} />
-        </>
+        <MarkShape color={colors.surface} x={(CARD.width - MARK) / 2} y={TOP + 20} size={MARK} />
       )}
-      <Text x={MARGIN} y={120} fontSize={64} fontFamily={fonts.number} fill={colors.surface}>Corre Aí</Text>
+      <MarkShape color={colors.surface} x={MARGIN} y={64} size={70} />
+      <Text x={MARGIN + 88} y={120} fontSize={64} fontFamily={fonts.number} fill={colors.surface}>Corre Aí</Text>
       <Text x={MARGIN - 6} y={985} fontFamily={fonts.number} fill={colors.surface}>
         <TSpan fontSize={290}>{formatKm(run.distanceM)}</TSpan>
         <TSpan fontSize={96} dx={20}>km</TSpan>

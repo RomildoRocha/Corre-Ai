@@ -41,7 +41,7 @@ export function WeeksChart({ weeks, goalM }: { weeks: Week[]; goalM: number }) {
               style={styles.slot}>
               <View style={[
                 styles.bar,
-                { height: (w.distanceM / max) * HEIGHT, backgroundColor: i === index ? colors.track : '#7FA3DB' },
+                { height: (w.distanceM / max) * HEIGHT, backgroundColor: i === index ? colors.track : colors.trackSoft },
               ]} />
             </Pressable>
           ))}

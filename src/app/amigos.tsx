@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   me: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 16 },
   link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
   heading: { paddingBottom: 6 },
-  invite: { padding: 16, gap: 8, borderRadius: 8, backgroundColor: '#FFF1BF' },
+  invite: { padding: 16, gap: 8, borderRadius: 8, backgroundColor: colors.finishSoft },
   answer: { flexDirection: 'row', gap: 12, marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
 });

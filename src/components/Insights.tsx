@@ -106,5 +106,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
   value: { fontSize: 24, lineHeight: 30 },
   note: { paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.line },
-  record: { marginTop: 6, padding: 14, borderRadius: 8, backgroundColor: '#FFF1BF' },
+  record: { marginTop: 6, padding: 14, borderRadius: 8, backgroundColor: colors.finishSoft },
 });

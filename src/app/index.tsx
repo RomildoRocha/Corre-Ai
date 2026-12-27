@@ -6,6 +6,7 @@ import { AndroidDownload } from '../components/AndroidDownload';
 import { CompetitionRow } from '../components/Competition';
 import { GroupRow } from '../components/Group';
 import { Records } from '../components/Insights';
+import { Mark } from '../components/Mark';
 import { RecordingNow } from '../components/RecordingNow';
 import { Button, Screen, T } from '../components/ui';
 import { WeeksChart } from '../components/WeeksChart';
@@ -41,7 +42,10 @@ export default function Home() {
   return (
     <Screen title="Corre Aí" back={false} wide={wide}>
       <View style={styles.header}>
-        <T variant="title" accessibilityRole="header">Corre Aí</T>
+        <View style={styles.brand}>
+          <Mark size={38} />
+          <T variant="title" accessibilityRole="header">Corre Aí</T>
+        </View>
         <View style={styles.links}>
           <Link href="/amigos" style={styles.link}>{waiting > 0 ? `Amigos (${waiting})` : 'Amigos'}</Link>
           <Link href="/ajustes" style={styles.link}>Ajustes</Link>
@@ -114,6 +118,7 @@ function RunRow({ run }: { run: Run }) {
 }
 
 const styles = StyleSheet.create({
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   links: { flexDirection: 'row', gap: 20 },
   link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },

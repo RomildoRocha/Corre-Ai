@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { Lap } from '../components/Lap';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../components/ui';
 import { VoiceSetting } from '../components/VoiceSetting';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
@@ -63,16 +65,21 @@ export default function Record() {
       ? `Sinal fraco (margem de ${Math.round(accuracy)} m). A distância só conta com sinal melhor.`
       : `GPS pronto (margem de ${Math.round(accuracy)} m)`;
 
+  const distance = formatKm(rec.distanceM);
+  const size = distance.length > 5 ? 74 : distance.length > 4 ? 90 : 108;
+  const good = accuracy !== null && !weak && !gpsError;
+
   return (
-    <Screen title="Gravar corrida">
+    <Screen title="Gravar corrida" onTrack={running}>
+      <StatusBar style={running ? 'light' : 'dark'} />
       <View style={styles.signal}>
-        <View style={[styles.dot, { backgroundColor: accuracy !== null && !weak && !gpsError ? colors.track : colors.finish }]} />
+        <View style={[styles.dot, { backgroundColor: !good ? colors.finish : running ? colors.surface : colors.track }]} />
         <T variant="soft" style={{ flex: 1 }} accessibilityLiveRegion="polite">{gpsError ? GPS_ERRORS[gpsError] : signal}</T>
       </View>
-      <View>
-        <T variant="number" style={styles.distance}>{formatKm(rec.distanceM)}</T>
+      <Lap onTrack={running} maxWidth={350} progress={(rec.distanceM % 1000) / 1000} label="Cada volta completa 1 quilômetro">
+        <T variant="number" style={{ fontSize: size, lineHeight: size }}>{distance}</T>
         <T style={{ fontFamily: fonts.bodyMedium }}>quilômetros</T>
-      </View>
+      </Lap>
       <View style={styles.stats}>
         <Stat label="Tempo" value={formatDuration(seconds)} />
         <Stat label="Ritmo médio" value={formatPace(rec.distanceM, seconds)} unit="/km" />
@@ -116,6 +123,5 @@ export default function Record() {
 const styles = StyleSheet.create({
   signal: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
-  distance: { fontSize: 120, lineHeight: 120 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
 });
