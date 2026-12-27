@@ -1,6 +1,4 @@
-export const canUseFiles = true;
-
-export function downloadText(name: string, text: string): void {
+export async function saveText(name: string, text: string): Promise<void> {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;

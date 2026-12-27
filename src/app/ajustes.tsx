@@ -1,12 +1,12 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { SyncSettings } from '../components/SyncSettings';
 import { VoiceSetting } from '../components/VoiceSetting';
 import { Button, ErrorText, Field, Screen, T } from '../components/ui';
 import { parseBackup } from '../lib/backup';
-import { canUseFiles, downloadText, pickText } from '../lib/files';
+import { pickText, saveText } from '../lib/files';
 import { formatKmShort, parseKm } from '../lib/format';
 import { createBackup } from '../lib/storage';
 import { useStore } from '../lib/store';
@@ -41,8 +41,9 @@ export default function Settings() {
     const backup = await createBackup();
     const d = new Date();
     const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-    downloadText(`corre-ai-${day}.json`, JSON.stringify(backup));
-    return 'Backup baixado.';
+    await saveText(`corre-ai-${day}.json`, JSON.stringify(backup));
+    // No aplicativo, a lista de lugares para guardar já mostra o que aconteceu.
+    return Platform.OS === 'web' ? 'Backup baixado.' : null;
   });
 
   const restore = () => run(async () => {
@@ -62,18 +63,16 @@ export default function Settings() {
       {message && <T accessibilityLiveRegion="polite">{message}</T>}
       <VoiceSetting on={voice} onChange={changeVoice} />
       <SyncSettings />
-      {canUseFiles && (
-        <View style={{ gap: 12, marginTop: 16 }}>
-          <View>
-            <T variant="heading">Backup</T>
-            <T variant="soft">
-              Uma cópia das suas corridas em um arquivo. Importar junta as corridas, sem apagar nada.
-            </T>
-          </View>
-          <Button kind="secondary" label="Baixar backup" disabled={runs.length === 0} onPress={download} />
-          <Button kind="secondary" label="Importar backup" onPress={restore} />
+      <View style={{ gap: 12, marginTop: 16 }}>
+        <View>
+          <T variant="heading">Backup</T>
+          <T variant="soft">
+            Uma cópia das suas corridas em um arquivo. Importar junta as corridas, sem apagar nada.
+          </T>
         </View>
-      )}
+        <Button kind="secondary" label={Platform.OS === 'web' ? 'Baixar backup' : 'Guardar backup'} disabled={runs.length === 0} onPress={download} />
+        <Button kind="secondary" label="Importar backup" onPress={restore} />
+      </View>
       <Link href="/privacidade" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>
         Privacidade e termos de uso
       </Link>

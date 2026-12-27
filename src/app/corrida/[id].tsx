@@ -8,7 +8,6 @@ import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
 import { achievements } from '../../lib/achievements';
 import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/format';
-import { canMakeImage } from '../../lib/share';
 import { loadTrack } from '../../lib/storage';
 import { useStore } from '../../lib/store';
 import type { Track } from '../../lib/types';
@@ -75,9 +74,7 @@ export default function RunDetail() {
           <T style={{ fontFamily: fonts.bodyBold }}>{medals.map((a) => a.label).join(', ')}</T>
         </T>
       )}
-      {canMakeImage && (
         <Button label="Compartilhar corrida" onPress={() => router.push({ pathname: '/compartilhar/[id]', params: { id: run.id } })} />
-      )}
       {run.note !== '' && <T>{run.note}</T>}
       {track && track.segments.length > 0 && <RouteMap segments={track.segments} />}
       {track && track.splits.length > 0 && (

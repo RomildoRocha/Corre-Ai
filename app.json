@@ -50,7 +50,8 @@
           "isAndroidForegroundServiceEnabled": true,
           "androidForegroundServiceIcon": "./assets/notification-icon.png"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "scheme": "corridas"
   }
