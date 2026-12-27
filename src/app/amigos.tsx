@@ -1,12 +1,13 @@
 import { Link, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CompetitionRow } from '../components/Competition';
+import { FriendSearch } from '../components/FriendSearch';
 import { ProfileForm } from '../components/ProfileForm';
 import { PushSettings } from '../components/PushSettings';
-import { Button, ErrorText, Field, Screen, T } from '../components/ui';
-import { durationLabel, metricLabel, normalizeHandle, startOfToday, type Social } from '../lib/compete';
+import { Button, ErrorText, Screen, T } from '../components/ui';
+import { durationLabel, metricLabel, startOfToday, type Social } from '../lib/compete';
 import { formatKm } from '../lib/format';
 import { invitesFor, useAction, useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
@@ -32,7 +33,7 @@ export default function Friends() {
         </T>
       ) : !social.profile ? (
         <>
-          <T>Crie seu perfil para adicionar amigos pelo @ e competir com eles.</T>
+          <T>Crie seu perfil para encontrar amigos e competir com eles.</T>
           <ProfileForm />
         </>
       ) : (
@@ -43,17 +44,9 @@ export default function Friends() {
 }
 
 function FriendsHome({ social, handle }: { social: Social; handle: string }) {
-  const [typed, setTyped] = useState('');
-  const add = useAction();
   const answer = useAction();
   const invites = invitesFor(social);
   const others = social.competitions.filter((c) => !invites.includes(c));
-
-  function requestFriend() {
-    const clean = normalizeHandle(typed);
-    if (!clean) return add.setError('Digite o @ da pessoa, por exemplo @maria.');
-    return add.run({ action: 'requestFriend', handle: clean }, () => setTyped(''));
-  }
 
   return (
     <>
@@ -77,6 +70,7 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
           {social.incoming.map((p) => (
             <View key={p.handle} style={styles.invite}>
               <T style={{ fontFamily: fonts.bodyBold }}>{p.name} quer ser seu amigo</T>
+              {p.place && <T variant="soft">{p.place}</T>}
               <T>@{p.handle} vai ver seus totais de corrida, se você aceitar.</T>
               <Answer busy={answer.busy} onAnswer={(accept) => answer.run({ action: 'answerFriend', handle: p.handle, accept })} />
             </View>
@@ -94,7 +88,7 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
 
       <View>
         <T variant="heading" style={styles.heading}>Seus amigos</T>
-        {social.friends.length === 0 && <T variant="soft">Nenhum amigo ainda. Adicione pelo @ e espere a pessoa aceitar.</T>}
+        {social.friends.length === 0 && <T variant="soft">Nenhum amigo ainda. Encontre alguém na lista de pessoas ou busque pelo @.</T>}
         {social.friends.map((f) => (
           <Link key={f.handle} href={{ pathname: '/amigo/[handle]', params: { handle: f.handle } }} asChild>
             <Pressable style={styles.row}>
@@ -120,16 +114,9 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
         ))}
       </View>
 
-      <View style={{ gap: 12 }}>
-        <Field
-          label="Adicionar amigo pelo @" value={typed} onChangeText={setTyped} onSubmitEditing={requestFriend}
-          autoCapitalize="none" autoCorrect={false} autoComplete="off" placeholder="@maria"
-        />
-        <ErrorText>{add.error}</ErrorText>
-        <Button label="Enviar pedido de amizade" disabled={add.busy} onPress={requestFriend} />
-      </View>
-
       <PushSettings pushKey={social.pushKey} />
+
+      <FriendSearch social={social} />
     </>
   );
 }

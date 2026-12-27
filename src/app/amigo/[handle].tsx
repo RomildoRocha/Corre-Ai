@@ -21,6 +21,7 @@ export default function FriendScreen() {
       <View>
         <T variant="title" accessibilityRole="header">{friend.name}</T>
         <T variant="soft">@{friend.handle}</T>
+        {friend.place && <T variant="soft">{friend.place}</T>}
       </View>
       <Button
         label="Convidar para competir"

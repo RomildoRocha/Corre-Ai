@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { api, ApiError } from './api';
-import type { Competition, Social, SocialAction } from './compete';
+import type { Competition, People, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
 import { useStore } from './store';
 
@@ -11,6 +11,8 @@ type SocialStore = {
   social: Social | null;
   failed: boolean;
   act: (action: SocialAction) => Promise<Social>;
+  /** Sem texto, traz a lista de perfis públicos. */
+  search: (text: string, offset?: number) => Promise<People>;
 };
 
 const SocialContext = createContext<SocialStore | null>(null);
@@ -27,6 +29,11 @@ export function SocialProvider({ children }: PropsWithChildren) {
     setLoaded({ code, social });
     setFailed(false);
     return social;
+  }, [code]);
+
+  const search = useCallback(async (text: string, offset = 0) => {
+    if (!code) throw new ApiError('unknown_code');
+    return (await api(code, 'POST', '/social', { action: 'search', text, offset })) as People;
   }, [code]);
 
   // Atualiza depois de cada sincronização, que é quando os números mudam.
@@ -56,8 +63,8 @@ export function SocialProvider({ children }: PropsWithChildren) {
   }), [act]);
 
   const value = useMemo(
-    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act }),
-    [loaded, code, failed, act],
+    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search }),
+    [loaded, code, failed, act, search],
   );
   return <SocialContext value={value}>{children}</SocialContext>;
 }
@@ -75,7 +82,8 @@ export const invitesFor = (social: Social): Competition[] =>
 const MESSAGES: Record<string, string> = {
   handle_taken: 'Esse @ já está em uso. Escolha outro.',
   invalid_profile: 'O @ precisa ter de 3 a 20 letras sem acento, números, ponto ou sublinhado.',
-  unknown_handle: 'Ninguém usa esse @. Confira com a pessoa.',
+  unknown_handle: 'Não encontramos esse @. Confira com a pessoa.',
+  short_search: 'Digite pelo menos 3 letras.',
   self: 'Esse é o seu próprio @.',
   not_friends: 'Vocês não são mais amigos aqui.',
   silent_off: 'Essa pessoa não permite competição silenciosa. Envie um convite.',
@@ -83,6 +91,9 @@ const MESSAGES: Record<string, string> = {
   push_failed: 'O serviço de notificações não aceitou o envio. Tente de novo em alguns minutos.',
   too_many: 'Você chegou ao limite. Remova alguns itens antigos e tente de novo.',
 };
+
+export const errorText = (e: unknown): string =>
+  MESSAGES[e instanceof ApiError ? e.code : ''] ?? 'Não foi possível falar com a nuvem. Confira a internet e tente de novo.';
 
 /** Controla a espera e a mensagem de erro de uma ação. */
 export function useAction() {
@@ -96,7 +107,7 @@ export function useAction() {
       await act(action);
       onDone?.();
     } catch (e) {
-      setError(MESSAGES[e instanceof ApiError ? e.code : ''] ?? 'Não foi possível falar com a nuvem. Confira a internet e tente de novo.');
+      setError(errorText(e));
     }
     setBusy(false);
   }

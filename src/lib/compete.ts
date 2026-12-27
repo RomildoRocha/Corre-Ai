@@ -2,8 +2,23 @@ export type Metric = 'distance' | 'time' | 'pace' | 'general';
 export type SingleMetric = Exclude<Metric, 'general'>;
 export type Totals = { distanceM: number; durationS: number; count: number };
 
-export type Profile = { handle: string; name: string; allowSilent: boolean };
-export type Person = { handle: string; name: string };
+export type Visibility = 'public' | 'handle' | 'private';
+export type PlaceVisibility = 'everyone' | 'friends';
+export type Profile = {
+  handle: string;
+  name: string;
+  allowSilent: boolean;
+  visibility: Visibility;
+  city: string;
+  state: string;
+  placeVisibility: PlaceVisibility;
+};
+export type Person = {
+  handle: string;
+  name: string;
+  /** Cidade e estado, só quando a pessoa deixa você ver. */
+  place?: string;
+};
 export type Friend = Person & { allowsSilent: boolean; week: Totals; month: Totals; longestM: number };
 export type Competition = {
   id: string;
@@ -34,7 +49,7 @@ export type Social = {
 
 export type SocialAction =
   | { action: 'state' }
-  | { action: 'saveProfile'; handle: string; name: string; allowSilent: boolean }
+  | ({ action: 'saveProfile' } & Profile)
   | { action: 'deleteProfile' }
   | { action: 'requestFriend'; handle: string }
   | { action: 'answerFriend'; handle: string; accept: boolean }
@@ -58,6 +73,18 @@ export const DURATIONS: { value: number; label: string }[] = [
   { value: 7, label: '1 semana' },
   { value: 30, label: '1 mês' },
 ];
+
+export const VISIBILITIES: { value: Visibility; label: string; detail: string }[] = [
+  {
+    value: 'public', label: 'Todos',
+    detail: 'Seu nome e seu @ ficam na lista de pessoas do Corre Aí, que qualquer pessoa com perfil no app pode ver.',
+  },
+  { value: 'handle', label: 'Quem souber meu @', detail: 'Você só aparece para quem digitar seu @ completo. Você fica fora da lista de pessoas.' },
+  { value: 'private', label: 'Ninguém', detail: 'Você não aparece na lista nem na busca. Para ter amigos novos, é você quem envia o pedido.' },
+];
+
+export const MIN_SEARCH = 3;
+export type People = { people: Person[]; more: boolean };
 
 export const MIN_PACE_DISTANCE_M = 1000;
 

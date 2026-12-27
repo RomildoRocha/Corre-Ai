@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { normalizeHandle, type Profile } from '../lib/compete';
+import { normalizeHandle, VISIBILITIES, type PlaceVisibility, type Profile, type Visibility } from '../lib/compete';
 import { useAction } from '../lib/social';
 import { Button, Choices, ErrorText, Field, T } from './ui';
 
 export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?: () => void }) {
   const [name, setName] = useState(initial?.name ?? '');
   const [handle, setHandle] = useState(initial ? `@${initial.handle}` : '');
+  const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? 'handle');
+  const [city, setCity] = useState(initial?.city ?? '');
+  const [state, setState] = useState(initial?.state ?? '');
+  const [placeVisibility, setPlaceVisibility] = useState<PlaceVisibility>(initial?.placeVisibility ?? 'friends');
   const [silent, setSilent] = useState<'sim' | 'nao'>(initial?.allowSilent === false ? 'nao' : 'sim');
   const { run, busy, error, setError } = useAction();
 
@@ -15,13 +19,34 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
     const clean = normalizeHandle(handle);
     if (name.trim() === '') return setError('Digite seu nome.');
     if (!clean) return setError('O @ precisa ter de 3 a 20 letras sem acento, números, ponto ou sublinhado.');
-    return run({ action: 'saveProfile', handle: clean, name: name.trim(), allowSilent: silent === 'sim' }, onSaved);
+    return run({
+      action: 'saveProfile', handle: clean, name: name.trim(), allowSilent: silent === 'sim',
+      visibility, city: city.trim(), state: state.trim(), placeVisibility,
+    }, onSaved);
   }
 
   return (
-    <View style={{ gap: 20 }}>
+    <View style={{ gap: 24 }}>
       <Field label="Seu nome" value={name} onChangeText={setName} maxLength={40} autoComplete="name" />
       <Field label="Seu @" value={handle} onChangeText={setHandle} maxLength={21} autoCapitalize="none" autoCorrect={false} autoComplete="off" placeholder="@seunome" />
+      <View style={{ gap: 8 }}>
+        <Choices label="Quem pode encontrar você?" options={VISIBILITIES} value={visibility} onChange={setVisibility} />
+        <T variant="soft" accessibilityLiveRegion="polite">{VISIBILITIES.find((v) => v.value === visibility)?.detail}</T>
+      </View>
+      <Field label="Cidade (opcional)" value={city} onChangeText={setCity} maxLength={40} />
+      <Field label="Estado (opcional)" value={state} onChangeText={setState} maxLength={40} />
+      <View style={{ gap: 8 }}>
+        <Choices
+          label="Quem vê sua cidade e seu estado?"
+          options={[{ value: 'friends', label: 'Só amigos' }, { value: 'everyone', label: 'Todos' }]}
+          value={placeVisibility} onChange={setPlaceVisibility}
+        />
+        <T variant="soft" accessibilityLiveRegion="polite">
+          {placeVisibility === 'friends'
+            ? 'Aparecem só para quem já é seu amigo.'
+            : 'Aparecem para quem encontrar você na busca ou receber um pedido seu.'}
+        </T>
+      </View>
       <View style={{ gap: 8 }}>
         <Choices
           label="Permitir competição silenciosa?"
@@ -33,7 +58,7 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
         </T>
       </View>
       <T variant="soft">
-        Amigos que você aceitar veem seus totais de distância, tempo, ritmo e número de corridas. Trajetos, horários e anotações nunca aparecem para eles.
+        Só os amigos que você aceitar veem seus totais de distância, tempo, ritmo e número de corridas. Trajetos, horários e anotações nunca aparecem para ninguém.
       </T>
       <ErrorText>{error}</ErrorText>
       <Button label={initial ? 'Salvar perfil' : 'Criar perfil'} disabled={busy} onPress={save} />

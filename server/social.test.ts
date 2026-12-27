@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
-import { leaderOf, normalizeHandle, standing, type Social, type SocialAction } from '../src/lib/compete';
+import { leaderOf, normalizeHandle, standing, type Person, type Profile, type Social, type SocialAction } from '../src/lib/compete';
 import { deliver, parseSubscription, type Note } from './push';
 import { finishedNotes } from './results';
 import { handleSocial } from './social';
@@ -37,6 +37,14 @@ const addRun = (code: string, id: string, startedAt: string, distanceM: number, 
     create: true, goal: null,
     records: [{ id, updatedAt: 1, run: { id, startedAt, distanceM, durationS, note: 'segredo', source } }],
   }), undefined, query);
+const profile = (handle: string, more: Partial<Profile> = {}): SocialAction => ({
+  action: 'saveProfile', handle, name: handle.toUpperCase(), allowSilent: true,
+  visibility: 'handle', city: '', state: '', placeVisibility: 'friends', ...more,
+});
+const find = async (code: string, text: string, offset = 0) => {
+  const res = (await handleSocial(post(code, { action: 'search', text, offset }), query, NOW)).response;
+  return ((await res.json()) as { people: Person[] }).people;
+};
 const befriend = async () => {
   await ok(ANA, { action: 'requestFriend', handle: '@Bia' });
   await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
@@ -52,15 +60,15 @@ beforeEach(async () => {
   notes = [];
   for (const [code, handle] of [[ANA, 'ana'], [BIA, 'bia'], [CAIO, 'caio']]) {
     await handleSync(post(code, { create: true, records: [], goal: null }), undefined, query);
-    await ok(code, { action: 'saveProfile', handle, name: handle.toUpperCase(), allowSilent: true });
+    await ok(code, profile(handle));
   }
 });
 
 it('não deixa repetir @ e aceita trocar o próprio', async () => {
-  expect(await refused(BIA, { action: 'saveProfile', handle: '@ANA', name: 'x', allowSilent: true })).toBe('handle_taken');
-  expect(await refused(BIA, { action: 'saveProfile', handle: 'a b', name: 'x', allowSilent: true })).toBe('invalid_profile');
-  expect((await ok(BIA, { action: 'saveProfile', handle: 'bia.r', name: 'Bia', allowSilent: false })).profile)
-    .toEqual({ handle: 'bia.r', name: 'Bia', allowSilent: false });
+  expect(await refused(BIA, profile('@ANA'))).toBe('handle_taken');
+  expect(await refused(BIA, profile('a b'))).toBe('invalid_profile');
+  expect((await ok(BIA, profile('bia.r', { name: 'Bia', allowSilent: false }))).profile)
+    .toMatchObject({ handle: 'bia.r', name: 'Bia', allowSilent: false });
   expect(normalizeHandle(' @Ana_1 ')).toBe('ana_1');
 });
 
@@ -124,7 +132,7 @@ it('a silenciosa só aparece para quem criou e respeita a escolha do amigo', asy
   expect((await ok(BIA, { action: 'state' })).competitions).toEqual([]);
   await ok(BIA, { action: 'removeCompetition', id: c.id });
   expect((await ok(ANA, { action: 'state' })).competitions).toHaveLength(1);
-  await ok(BIA, { action: 'saveProfile', handle: 'bia', name: 'BIA', allowSilent: false });
+  await ok(BIA, profile('bia', { allowSilent: false }));
   expect((await ok(ANA, { action: 'state' })).competitions).toEqual([]);
   expect(await refused(ANA, { ...invite, silent: true })).toBe('silent_off');
 });
@@ -228,4 +236,51 @@ it('com a opção de GPS, corrida digitada não conta no placar nem no resultado
   const sent = await finishedNotes(query, new Date('2026-12-30T12:08:00Z'));
   expect(sent.map((n) => n.title).sort()).toEqual(['BIA venceu', 'Você venceu']);
   expect(sent.find((n) => n.title === 'Você venceu')?.body).toContain('ANA');
+});
+
+it('a busca respeita quem quer ser encontrado', async () => {
+  await ok(BIA, profile('bia', { name: 'Beatriz Conceição', visibility: 'public' }));
+  expect((await find(ANA, 'conceicao')).map((p) => p.handle)).toEqual(['bia']);
+  expect(await find(ANA, '%%%')).toEqual([]);
+  expect(await find(BIA, 'beatriz')).toEqual([]);
+  await ok(BIA, profile('bia', { name: 'Beatriz Conceição', visibility: 'handle' }));
+  expect(await find(ANA, 'beatriz')).toEqual([]);
+  expect((await find(ANA, '@Bia')).map((p) => p.handle)).toEqual(['bia']);
+  await ok(BIA, profile('bia', { visibility: 'private' }));
+  expect(await find(ANA, '@bia')).toEqual([]);
+  expect(await refused(ANA, { action: 'requestFriend', handle: 'bia' })).toBe('unknown_handle');
+  expect(await refused(ANA, { action: 'answerFriend', handle: 'bia', accept: true })).toBe('unknown_handle');
+  // Quem é privado ainda convida, e a outra pessoa consegue responder.
+  await ok(BIA, { action: 'requestFriend', handle: 'ana' });
+  expect((await ok(ANA, { action: 'answerFriend', handle: 'bia', accept: true })).friends).toHaveLength(1);
+});
+
+it('cidade e estado só aparecem para quem a pessoa escolheu', async () => {
+  const place = { city: 'Campinas', state: 'SP' };
+  await ok(BIA, profile('bia', { ...place, visibility: 'public' }));
+  expect(await find(ANA, 'bia')).toEqual([{ handle: 'bia', name: 'BIA' }]);
+  expect((await ok(ANA, { action: 'requestFriend', handle: 'bia' })).outgoing).toEqual([{ handle: 'bia', name: 'BIA' }]);
+  await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
+  expect((await ok(ANA, { action: 'state' })).friends[0].place).toBe('Campinas, SP');
+  await ok(BIA, profile('bia', { ...place, placeVisibility: 'everyone' }));
+  expect((await find(CAIO, '@bia'))[0].place).toBe('Campinas, SP');
+});
+
+it('salvar sem os campos novos não muda a privacidade', async () => {
+  await ok(BIA, profile('bia', { visibility: 'private', city: 'Recife' }));
+  const old = { action: 'saveProfile', handle: 'bia', name: 'Bia', allowSilent: true } as SocialAction;
+  expect((await ok(BIA, old)).profile).toMatchObject({ name: 'Bia', visibility: 'private', city: 'Recife' });
+});
+
+it('a lista de pessoas mostra só quem é público, em páginas', async () => {
+  await ok(BIA, profile('bia', { visibility: 'public', city: 'Recife' }));
+  await ok(CAIO, profile('caio', { visibility: 'private' }));
+  expect(await find(ANA, '')).toEqual([{ handle: 'bia', name: 'BIA' }]);
+  expect(await find(BIA, '')).toEqual([]);
+  await db.exec(`INSERT INTO sync_accounts (key_hash) SELECT 'k' || i FROM generate_series(1, 35) i;
+    INSERT INTO profiles (key_hash, handle, name, visibility) SELECT 'k' || i, 'pessoa' || i, 'Pessoa', 'public' FROM generate_series(1, 35) i`);
+  const first = await find(ANA, '');
+  const second = await find(ANA, '', 30);
+  expect([first.length, second.length]).toEqual([30, 6]);
+  expect(new Set([...first, ...second].map((p) => p.handle)).size).toBe(36);
 });
