@@ -25,3 +25,21 @@ export async function readJson(req: Request): Promise<unknown> {
     return undefined;
   }
 }
+
+const HOUR = 3_600_000;
+
+/** Erro previsto, com um código que o app traduz. */
+export class Refused extends Error {
+  constructor(readonly code: string, readonly status = 409) {
+    super(code);
+  }
+}
+
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+
+/** Começo do dia no fuso de quem usa. O servidor só confere se é mesmo hoje. */
+export function startDate(value: unknown, now: Date): string {
+  const start = typeof value === 'string' ? Date.parse(value) : NaN;
+  if (!(start <= now.getTime() + HOUR && start >= now.getTime() - 26 * HOUR)) throw new Refused('invalid_body', 400);
+  return new Date(start).toISOString();
+}

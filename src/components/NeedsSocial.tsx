@@ -1,4 +1,5 @@
-import { Redirect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 
 import { useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
@@ -8,10 +9,12 @@ import { Screen, T } from './ui';
 export function NeedsSocial() {
   const { sync } = useStore();
   const { social, failed } = useSocial();
-  if (social || failed || !sync.code || sync.status === 'offline') return <Redirect href="/amigos" />;
+  const missing = Boolean(social) || failed || !sync.code || sync.status === 'offline';
+  // Volta para a tela Amigos que já está aberta, em vez de empilhar outra.
+  useFocusEffect(useCallback(() => { if (missing) router.dismissTo('/amigos'); }, [missing]));
   return (
     <Screen title="Carregando">
-      <T variant="soft" accessibilityLiveRegion="polite">Carregando</T>
+      <T variant="soft" accessibilityLiveRegion="polite">{missing ? 'Voltando para Amigos' : 'Carregando'}</T>
     </Screen>
   );
 }

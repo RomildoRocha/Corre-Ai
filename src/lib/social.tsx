@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { api, ApiError } from './api';
-import type { Competition, People, Reports, Social, SocialAction } from './compete';
+import type { Competition, Group, People, Reports, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
 import { useStore } from './store';
 
@@ -84,6 +84,12 @@ export function useSocial(): SocialStore {
 /** Convites de competição esperando a minha resposta. */
 export const invitesFor = (social: Social): Competition[] =>
   social.competitions.filter((c) => c.status === 'pending' && !c.mine);
+
+/** Tudo o que espera uma resposta minha. */
+export const waitingCount = (social: Social): number =>
+  social.incoming.length + invitesFor(social).length + groupInvites(social).length;
+
+export const groupInvites = (social: Social): Group[] => social.groups.filter((g) => g.status === 'invited');
 
 const MESSAGES: Record<string, string> = {
   handle_taken: 'Esse @ já está em uso. Escolha outro.',

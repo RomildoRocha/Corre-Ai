@@ -1,8 +1,10 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { normalizeHandle, VISIBILITIES, type PlaceVisibility, type Profile, type Visibility } from '../lib/compete';
 import { useAction } from '../lib/social';
+import { colors, fonts } from '../theme';
 import { Button, Choices, ErrorText, Field, T } from './ui';
 
 export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?: () => void }) {
@@ -58,7 +60,8 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
         </T>
       </View>
       <T variant="soft">
-        Só os amigos que você aceitar veem seus totais de distância, tempo, ritmo e número de corridas. Trajetos, horários e anotações nunca aparecem para ninguém.
+        Só os amigos que você aceitar, e quem entrar em um grupo com você, veem seus totais de distância, tempo, ritmo e número de corridas. Trajetos, horários e anotações nunca aparecem para ninguém.{' '}
+        <Link href="/privacidade" style={{ color: colors.track, fontFamily: fonts.bodyBold }}>Privacidade e termos de uso</Link>
       </T>
       <ErrorText>{error}</ErrorText>
       <Button label={initial ? 'Salvar perfil' : 'Criar perfil'} disabled={busy} onPress={save} />

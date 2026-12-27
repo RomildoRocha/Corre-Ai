@@ -1,0 +1,87 @@
+import { View } from 'react-native';
+
+import { Screen, T } from '../components/ui';
+
+type Section = { title: string; lines: string[] };
+
+const PRIVACY: Section[] = [
+  {
+    title: 'O que fica só no seu aparelho',
+    lines: ['Sem a sincronização ativada, suas corridas, trajetos e anotações ficam apenas no navegador deste aparelho. Ninguém mais tem acesso.'],
+  },
+  {
+    title: 'O que vai para a nuvem',
+    lines: [
+      'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
+      'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios e denúncias.',
+      'Se você ativar as notificações, guardamos o endereço que o navegador cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple.',
+      'Não pedimos e-mail, telefone nem documento.',
+    ],
+  },
+  {
+    title: 'Quem vê o quê',
+    lines: [
+      'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância.',
+      'Quem participa de uma competição em grupo vê o nome, o @ e os totais de quem aceitou participar, mesmo sem ser amigo.',
+      'Um amigo pode competir com seus totais sem avisar você. Dá para desligar isso em Editar perfil.',
+      'Trajetos, horários e anotações nunca aparecem para outras pessoas no app.',
+      'Seu nome, seu @, sua cidade e seu estado aparecem para quem você escolher em Editar perfil.',
+      'Quem administra o app vê as denúncias e quem enviou, e tem acesso técnico ao banco de dados. Esse acesso serve só para manter o app funcionando e cuidar de abusos.',
+    ],
+  },
+  {
+    title: 'Para que usamos',
+    lines: [
+      'Para sincronizar seus aparelhos, montar as competições e enviar os avisos que você ativou. Não vendemos dados e não mostramos anúncios.',
+      'O app é hospedado pela Netlify, que guarda os dados em servidores nos Estados Unidos e registra dados técnicos de acesso, como o endereço IP.',
+    ],
+  },
+  {
+    title: 'Como sair ou apagar',
+    lines: [
+      'Em Editar perfil, você apaga o perfil, os amigos e as competições.',
+      'Em Ajustes, você apaga tudo o que está na nuvem. Cópias de segurança da hospedagem podem levar mais algum tempo para sumir.',
+      'Em Ajustes, você também baixa uma cópia das suas corridas.',
+      'O código de sincronização é a chave da sua conta. Não conseguimos recuperar se você perder, e quem tiver o código entra na sua conta.',
+    ],
+  },
+];
+
+const TERMS: Section[] = [
+  {
+    title: 'Regras de convivência',
+    lines: [
+      'Use um nome que não ofenda e não finja ser outra pessoa.',
+      'Não use pedidos, convites ou nomes de grupo para incomodar alguém.',
+      'Registre só corridas que você fez.',
+      'Perfis que quebram as regras podem ser suspensos.',
+      'Menores de 18 anos precisam da autorização de quem é responsável por eles.',
+    ],
+  },
+  {
+    title: 'Limites do app',
+    lines: [
+      'Distância, ritmo e previsões são estimativas. O GPS pode errar.',
+      'O app não dá orientação médica. Procure um profissional de saúde antes de começar a treinar, e pare se passar mal.',
+      'Preste atenção ao trânsito e ao caminho. Não olhe para a tela enquanto corre.',
+      'O app é gratuito e pode mudar, falhar ou sair do ar. Baixe um backup de vez em quando.',
+    ],
+  },
+];
+
+export default function Privacy() {
+  return (
+    <Screen title="Privacidade e termos">
+      <View>
+        <T variant="title" accessibilityRole="header">Privacidade e termos de uso</T>
+        <T variant="soft">Atualizado em 27 de dezembro de 2026</T>
+      </View>
+      {[...PRIVACY, ...TERMS].map((s) => (
+        <View key={s.title} style={{ gap: 8 }}>
+          <T variant="heading" accessibilityRole="header">{s.title}</T>
+          {s.lines.map((line) => <T key={line}>{line}</T>)}
+        </View>
+      ))}
+    </Screen>
+  );
+}

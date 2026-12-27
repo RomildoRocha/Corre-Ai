@@ -6,11 +6,13 @@ import { Predictions, RunComparison } from '../../components/Insights';
 import { RouteMap } from '../../components/RouteMap';
 import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
+import { achievements } from '../../lib/achievements';
 import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/format';
+import { canMakeImage } from '../../lib/share';
 import { loadTrack } from '../../lib/storage';
 import { useStore } from '../../lib/store';
 import type { Track } from '../../lib/types';
-import { colors } from '../../theme';
+import { colors, fonts } from '../../theme';
 
 export default function RunDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -52,6 +54,7 @@ export default function RunDetail() {
     );
   }
 
+  const medals = achievements(runs).filter((a) => a.run?.id === run.id);
   const fastest = track ? Math.min(...track.splits) : 0;
   const slowest = track ? Math.max(...track.splits) : 0;
 
@@ -66,6 +69,15 @@ export default function RunDetail() {
         <Stat label="Ritmo médio" value={formatPace(run.distanceM, run.durationS)} unit="/km" />
         <Stat label="Velocidade" value={(run.distanceM / run.durationS * 3.6).toFixed(1).replace('.', ',')} unit="km/h" />
       </View>
+      {medals.length > 0 && (
+        <T>
+          {medals.length === 1 ? 'Conquista desta corrida' : 'Conquistas desta corrida'}:{' '}
+          <T style={{ fontFamily: fonts.bodyBold }}>{medals.map((a) => a.label).join(', ')}</T>
+        </T>
+      )}
+      {canMakeImage && (
+        <Button label="Compartilhar corrida" onPress={() => router.push({ pathname: '/compartilhar/[id]', params: { id: run.id } })} />
+      )}
       {run.note !== '' && <T>{run.note}</T>}
       {track && track.segments.length > 0 && <RouteMap segments={track.segments} />}
       {track && track.splits.length > 0 && (

@@ -39,7 +39,7 @@ export default function SafetyScreen() {
       <View style={{ gap: 12 }}>
         <T variant="heading">Bloquear</T>
         <T>
-          Vocês deixam de ser amigos, as competições entre vocês são apagadas e um não encontra mais o outro. A pessoa não recebe aviso. Você pode desbloquear em Editar perfil.
+          Vocês deixam de ser amigos, as competições entre vocês são apagadas e um não encontra mais o outro. Se estiverem no mesmo grupo, um aparece para o outro sem nome. A pessoa não recebe aviso. Você pode desbloquear em Editar perfil.
         </T>
         <ConfirmButton
           label="Bloquear" question={`Bloquear @${handle}?`} confirm="Bloquear"

@@ -1,11 +1,12 @@
 import {
-  DURATIONS, durationLabel, metricLabel, METRICS, normalizeHandle, type Competition,
-  type Friend, type Metric, type People, type Person, type PlaceVisibility, type Social, type Totals, type Visibility, VISIBILITIES, MIN_SEARCH, REPORT_REASONS, type Reports, type ReportReason,
+  DURATIONS, durationLabel, metricLabel, METRICS, MIN_SEARCH, normalizeHandle, REPORT_REASONS, VISIBILITIES,
+  type Competition, type Friend, type Metric, type People, type Person, type PlaceVisibility, type ReportReason,
+  type Reports, type Social, type Totals, type Visibility,
 } from '../src/lib/compete';
-import { accountKey, fail, readJson, type Query } from './http';
+import { answerGroup, BLOCKED, createGroup, leaveGroup, loadGroups } from './groups';
+import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
 
-const HOUR = 3_600_000;
 const MAX_FRIENDSHIPS = 300;
 const MAX_COMPETITIONS = 100;
 const MAX_DEVICES = 10;
@@ -17,13 +18,6 @@ type Me = { id: string; handle: string; name: string; allow_silent: boolean };
 type MyProfile = Me & { suspended: boolean; visibility: Visibility; city: string; state: string; place_visibility: PlaceVisibility };
 type Row = Record<string, unknown>;
 
-/** Erro previsto, com um código que o app traduz. */
-class Refused extends Error {
-  constructor(readonly code: string, readonly status = 409) {
-    super(code);
-  }
-}
-
 const totals = (r: Row, prefix: string): Totals => ({
   distanceM: Number(r[`${prefix}_m`] ?? 0),
   durationS: Number(r[`${prefix}_s`] ?? 0),
@@ -34,7 +28,6 @@ const person = (r: Row, isFriend = false): Person => {
   const visible = place !== '' && (isFriend || r.place_visibility === 'everyone');
   return { handle: r.handle as string, name: r.name as string, ...(visible && { place }) };
 };
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 
 type Result = { response: Response; notes: Note[] };
 
@@ -138,6 +131,9 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
         [body.id, me.id],
       );
       return;
+    case 'createGroup': return createGroup(body, me, query, now, notes);
+    case 'answerGroup': return answerGroup(body, me, query, now, notes);
+    case 'leaveGroup': return leaveGroup(body, me, query);
     case 'block': return block(me, await findPerson(body.handle, me, query), query);
     case 'unblock':
       await query(
@@ -275,11 +271,6 @@ function place(value: unknown): string | null {
   return value.trim();
 }
 
-/** Se há bloqueio entre a pessoa e o perfil p, em qualquer direção. */
-const BLOCKED = (me: string) => `EXISTS (
-  SELECT 1 FROM blocks b WHERE (b.blocker_id = ${me} AND b.blocked_id = p.id) OR (b.blocker_id = p.id AND b.blocked_id = ${me})
-)`;
-
 const PLAIN = (column: string) => `translate(lower(${column}), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')`;
 
 /**
@@ -383,13 +374,6 @@ async function requestFriend(me: Me, other: Me, query: Query, notes: Note[]): Pr
   }
 }
 
-/** Começo do dia no fuso de quem usa. O servidor só confere se é mesmo hoje. */
-function startDate(value: unknown, now: Date): string {
-  const start = typeof value === 'string' ? Date.parse(value) : NaN;
-  if (!(start <= now.getTime() + HOUR && start >= now.getTime() - 26 * HOUR)) throw new Refused('invalid_body', 400);
-  return new Date(start).toISOString();
-}
-
 async function createCompetition(body: Row, me: Me, query: Query, now: Date, notes: Note[]): Promise<void> {
   if (!METRICS.some((m) => m.value === body.metric) || !DURATIONS.some((d) => d.value === body.days)) {
     throw new Refused('invalid_body', 400);
@@ -423,15 +407,16 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
   const me = await loadMe(key, query);
   if (!me) {
     return {
-      profile: null, friends: [], incoming: [], outgoing: [], competitions: [], blocked: [], suspended: false,
+      profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], blocked: [], suspended: false,
       openReports: null, pushKey: null,
     };
   }
 
   // Só saem daqui somas: nunca trajetos, horários ou anotações.
   const isAdmin = admin !== '' && me.handle === admin;
-  const [keys, blocked, open, people, contests] = await Promise.all([
+  const [keys, groups, blocked, open, people, contests] = await Promise.all([
     loadKeys(query),
+    loadGroups(me, query, now),
     query(
       'SELECT p.handle, p.name FROM blocks b JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = $1 ORDER BY lower(p.name)',
       [me.id],
@@ -488,6 +473,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
   const accepted = people.rows.filter((r) => r.status === 'accepted');
   return {
     pushKey: keys.public_key,
+    groups,
     blocked: blocked.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
     suspended: me.suspended,
     openReports: open && Number(open.rows[0].n),

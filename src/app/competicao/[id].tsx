@@ -5,7 +5,7 @@ import { Race, timeLeft } from '../../components/Competition';
 import { NeedsSocial } from '../../components/NeedsSocial';
 import { ConfirmButton, ErrorText, Screen, T } from '../../components/ui';
 import { durationLabel, metricLabel, METRICS, resultText } from '../../lib/compete';
-import { formatDay } from '../../lib/format';
+import { formatPeriod } from '../../lib/format';
 import { useAction, useSocial } from '../../lib/social';
 
 export default function CompetitionScreen() {
@@ -25,9 +25,7 @@ export default function CompetitionScreen() {
         </T>
         {c.startsAt && c.endsAt && (
           <T variant="soft">
-            {c.days === 1
-              ? `Vale para ${formatDay(c.startsAt)}`
-              : `De ${formatDay(c.startsAt)} a ${formatDay(new Date(Date.parse(c.endsAt) - 1).toISOString())}`}
+            {formatPeriod(c.startsAt, c.endsAt)}
           </T>
         )}
       </View>

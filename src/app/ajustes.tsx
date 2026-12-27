@@ -1,17 +1,22 @@
+import { Link } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { SyncSettings } from '../components/SyncSettings';
+import { VoiceSetting } from '../components/VoiceSetting';
 import { Button, ErrorText, Field, Screen, T } from '../components/ui';
 import { parseBackup } from '../lib/backup';
 import { canUseFiles, downloadText, pickText } from '../lib/files';
 import { formatKmShort, parseKm } from '../lib/format';
 import { createBackup } from '../lib/storage';
 import { useStore } from '../lib/store';
+import { useVoice } from '../lib/useVoice';
+import { colors, fonts } from '../theme';
 
 export default function Settings() {
   const { runs, goalM, setGoal, importBackup } = useStore();
   const [goal, setGoalText] = useState(formatKmShort(goalM));
+  const [voice, changeVoice] = useVoice();
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +60,7 @@ export default function Settings() {
       <Button label="Salvar meta" onPress={saveGoal} />
       <ErrorText>{error}</ErrorText>
       {message && <T accessibilityLiveRegion="polite">{message}</T>}
+      <VoiceSetting on={voice} onChange={changeVoice} />
       <SyncSettings />
       {canUseFiles && (
         <View style={{ gap: 12, marginTop: 16 }}>
@@ -68,6 +74,9 @@ export default function Settings() {
           <Button kind="secondary" label="Importar backup" onPress={restore} />
         </View>
       )}
+      <Link href="/privacidade" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>
+        Privacidade e termos de uso
+      </Link>
     </Screen>
   );
 }

@@ -4,12 +4,15 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../components/ui';
+import { VoiceSetting } from '../components/VoiceSetting';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
-import { buildTrack } from '../lib/geo';
+import { buildTrack, computeSplits } from '../lib/geo';
 import { watchGps, type GpsError } from '../lib/gps';
 import { elapsedMs, emptyRecording, MAX_ACCURACY_M, recordingReducer } from '../lib/recorder';
 import { clearDraft, loadDraft, saveDraft } from '../lib/storage';
 import { useStore } from '../lib/store';
+import { useVoice } from '../lib/useVoice';
+import { kmMessage, say } from '../lib/voice';
 import { colors, fonts } from '../theme';
 
 const KEEP_AWAKE = 'gravacao';
@@ -30,6 +33,9 @@ export default function Record() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const latest = useRef(rec);
   const finished = useRef(false);
+  /** Último quilômetro já falado. */
+  const announced = useRef(0);
+  const [voice, setVoice] = useVoice();
 
   useEffect(() => { latest.current = rec; }, [rec]);
 
@@ -80,6 +86,15 @@ export default function Record() {
     };
   }, [running]);
 
+  const kms = Math.floor(rec.distanceM / 1000);
+  useEffect(() => {
+    if (kms <= announced.current) return;
+    announced.current = kms;
+    const r = latest.current;
+    if (!running || !voice) return;
+    say(kmMessage(kms, computeSplits(r.segments)[kms - 1], elapsedMs(r, Date.now()) / 1000));
+  }, [kms, running, voice]);
+
   const seconds = Math.floor(elapsedMs(rec, Math.max(now, rec.runningSince ?? 0)) / 1000);
   const measured = rec.distanceM >= 50;
 
@@ -87,6 +102,8 @@ export default function Record() {
     const t = Date.now();
     setNow(t);
     dispatch({ type, now: t });
+    // Falar já no toque também libera a voz no navegador para os próximos avisos.
+    if (voice) say(type === 'pause' ? 'Corrida pausada.' : rec.status === 'idle' ? 'Corrida iniciada.' : 'Corrida retomada.');
   }
 
   async function save() {
@@ -158,6 +175,7 @@ export default function Record() {
         )}
       </View>
       <ErrorText>{saveError}</ErrorText>
+      {!running && <VoiceSetting on={voice} onChange={setVoice} />}
       {rec.status !== 'paused' && (
         <T variant="soft">
           {Platform.OS === 'web'

@@ -36,6 +36,22 @@ export type Competition = {
   me: Totals;
   them: Totals;
 };
+export type GroupMember = Person & { me: boolean; creator: boolean; accepted: boolean; totals: Totals };
+export type Group = {
+  id: string;
+  name: string;
+  metric: Metric;
+  days: number;
+  gpsOnly: boolean;
+  /** Se fui eu que criei. */
+  mine: boolean;
+  status: 'invited' | 'active' | 'finished';
+  startsAt: string;
+  endsAt: string;
+  members: GroupMember[];
+};
+export const MAX_GROUP_FRIENDS = 19;
+
 export type Social = {
   profile: Profile | null;
   friends: Friend[];
@@ -43,6 +59,7 @@ export type Social = {
   incoming: Person[];
   outgoing: Person[];
   competitions: Competition[];
+  groups: Group[];
   blocked: Person[];
   /** Perfil suspenso: não aparece em buscas nem envia pedidos. */
   suspended: boolean;
@@ -62,6 +79,9 @@ export type SocialAction =
   | { action: 'createCompetition'; handle: string; metric: Metric; days: number; silent: boolean; gpsOnly: boolean; startsAt: string }
   | { action: 'answerCompetition'; id: string; accept: boolean; startsAt: string }
   | { action: 'removeCompetition'; id: string }
+  | { action: 'createGroup'; name: string; handles: readonly string[]; metric: Metric; days: number; gpsOnly: boolean; startsAt: string }
+  | { action: 'answerGroup'; id: string; accept: boolean }
+  | { action: 'leaveGroup'; id: string }
   | { action: 'block'; handle: string }
   | { action: 'unblock'; handle: string }
   | { action: 'report'; handle: string; reason: ReportReason; details: string; block: boolean }
@@ -143,6 +163,33 @@ export function standing(metric: Metric, me: Totals, them: Totals): { leader: Le
     leaders.filter((l) => l === 'them').length,
   ];
   return { leader: compare(points[0], points[1]), points };
+}
+
+export type Ranked<M> = M & {
+  /** Null para quem ainda não pontuou. */
+  place: number | null;
+  /** Só na competição geral: um ponto por pessoa superada em cada métrica. */
+  points: number | null;
+};
+
+/** Placar de um grupo, do primeiro ao último. Empatados dividem a colocação. */
+export function rank<M extends { totals: Totals }>(metric: Metric, members: M[]): Ranked<M>[] {
+  const beaten = (single: SingleMetric, m: M) =>
+    members.filter((other) => score(single, m.totals) > score(single, other.totals)).length;
+  const valued = members.map((member) => ({
+    member,
+    value: metric === 'general'
+      ? metricsIn(metric).reduce((sum, single) => sum + beaten(single, member), 0)
+      : score(metric, member.totals),
+    ran: metric === 'general' ? member.totals.distanceM > 0 : score(metric, member.totals) > 0,
+  }));
+  return valued
+    .sort((a, b) => Number(b.ran) - Number(a.ran) || b.value - a.value)
+    .map(({ member, value, ran }) => ({
+      ...member,
+      place: ran ? 1 + valued.filter((other) => other.value > value).length : null,
+      points: metric === 'general' ? value : null,
+    }));
 }
 
 /** Meia-noite de hoje no fuso de quem está usando: corridas de hoje cedo também contam. */

@@ -4,13 +4,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CompetitionRow } from '../components/Competition';
 import { FriendSearch } from '../components/FriendSearch';
+import { GroupRow } from '../components/Group';
 import { ProfileForm } from '../components/ProfileForm';
+import { InviteLink } from '../components/InviteLink';
 import { PushSettings } from '../components/PushSettings';
 import { SafetyLink } from '../components/SafetyLink';
 import { Button, ErrorText, Screen, T } from '../components/ui';
 import { durationLabel, metricLabel, startOfToday, type Social } from '../lib/compete';
-import { formatKm } from '../lib/format';
-import { invitesFor, useAction, useSocial } from '../lib/social';
+import { formatKm, formatPeriod } from '../lib/format';
+import { groupInvites, invitesFor, useAction, useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
 import { colors, fonts } from '../theme';
 
@@ -47,6 +49,8 @@ export default function Friends() {
 function FriendsHome({ social, handle }: { social: Social; handle: string }) {
   const answer = useAction();
   const invites = invitesFor(social);
+  const groupInvitations = groupInvites(social);
+  const groups = social.groups.filter((g) => g.status !== 'invited');
   const others = social.competitions.filter((c) => !invites.includes(c));
 
   return (
@@ -67,7 +71,7 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
         </Link>
       )}
 
-      {(invites.length > 0 || social.incoming.length > 0) && (
+      {(invites.length + groupInvitations.length > 0 || social.incoming.length > 0) && (
         <View style={{ gap: 16 }}>
           {invites.map((c) => (
             <View key={c.id} style={styles.invite}>
@@ -77,6 +81,18 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
                 busy={answer.busy}
                 onAnswer={(accept) => answer.run({ action: 'answerCompetition', id: c.id, accept, startsAt: startOfToday(new Date()) })}
               />
+            </View>
+          ))}
+          {groupInvitations.map((g) => (
+            <View key={g.id} style={styles.invite}>
+              <T style={{ fontFamily: fonts.bodyBold }}>{g.members.find((m) => m.creator)?.name} chamou você para o grupo “{g.name}”</T>
+              <T>
+                {metricLabel(g)}, {durationLabel(g)}{g.gpsOnly ? ', só corridas com GPS' : ''}. {formatPeriod(g.startsAt, g.endsAt)}.
+              </T>
+              <T variant="soft">
+                Convidados: {g.members.filter((m) => !m.me).map((m) => m.name).join(', ')}. Se você aceitar, todos que participam veem seu nome e seus totais nesse período.
+              </T>
+              <Answer busy={answer.busy} onAnswer={(accept) => answer.run({ action: 'answerGroup', id: g.id, accept })} />
             </View>
           ))}
           {social.incoming.map((p) => (
@@ -92,9 +108,10 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
         </View>
       )}
 
-      {others.length > 0 && (
+      {others.length + groups.length > 0 && (
         <View>
           <T variant="heading" style={styles.heading}>Competições</T>
+          {groups.map((g) => <GroupRow key={g.id} group={g} />)}
           {others.map((c) => <CompetitionRow key={c.id} competition={c} />)}
         </View>
       )}
@@ -126,6 +143,12 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
           </View>
         ))}
       </View>
+
+      {social.friends.length > 0 && (
+        <Button label="Criar competição em grupo" onPress={() => router.push('/grupo/novo')} />
+      )}
+
+      {social.profile && <InviteLink profile={social.profile} />}
 
       <PushSettings pushKey={social.pushKey} />
 

@@ -2,47 +2,30 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { CompetitionOptions, DEFAULT_RULES } from '../../components/CompetitionOptions';
 import { NeedsSocial } from '../../components/NeedsSocial';
-import { Button, Choices, ErrorText, Screen, T } from '../../components/ui';
-import { DURATIONS, METRICS, startOfToday, type Metric } from '../../lib/compete';
+import { Button, ErrorText, Screen, T } from '../../components/ui';
+import { startOfToday } from '../../lib/compete';
 import { useAction, useSocial } from '../../lib/social';
 
 export default function NewCompetition() {
   const { handle } = useLocalSearchParams<{ handle: string }>();
   const { social } = useSocial();
   const { run, busy, error } = useAction();
-  const [days, setDays] = useState(7);
-  const [counts, setCounts] = useState<'all' | 'gps'>('all');
-  const [metric, setMetric] = useState<Metric>('general');
+  const [rules, setRules] = useState(DEFAULT_RULES);
   const friend = social?.friends.find((f) => f.handle === handle);
   if (!friend) return <NeedsSocial />;
 
   const create = (silent: boolean) =>
     run(
-      { action: 'createCompetition', handle: friend.handle, metric, days, silent, gpsOnly: counts === 'gps', startsAt: startOfToday(new Date()) },
+      { action: 'createCompetition', handle: friend.handle, ...rules, silent, startsAt: startOfToday(new Date()) },
       () => router.dismissTo('/amigos'),
     );
 
   return (
     <Screen title={`Competir com ${friend.name}`}>
       <T variant="title" accessibilityRole="header">Competir com {friend.name}</T>
-      <Choices label="Quanto tempo vai durar?" options={DURATIONS} value={days} onChange={setDays} />
-      <View style={{ gap: 8 }}>
-        <Choices label="O que vale?" options={METRICS} value={metric} onChange={setMetric} />
-        <T variant="soft" accessibilityLiveRegion="polite">{METRICS.find((m) => m.value === metric)?.detail}</T>
-      </View>
-      <View style={{ gap: 8 }}>
-        <Choices
-          label="Quais corridas contam?"
-          options={[{ value: 'all', label: 'Todas' }, { value: 'gps', label: 'Só com GPS' }]}
-          value={counts} onChange={setCounts}
-        />
-        <T variant="soft" accessibilityLiveRegion="polite">
-          {counts === 'gps'
-            ? 'Corridas digitadas, ou com distância, tempo ou data alterados à mão, não contam.'
-            : 'Contam as gravadas com GPS e as digitadas.'}
-        </T>
-      </View>
+      <CompetitionOptions rules={rules} onChange={setRules} />
       <ErrorText>{error}</ErrorText>
       <View style={{ gap: 8 }}>
         <Button label="Enviar convite" disabled={busy} onPress={() => create(false)} />

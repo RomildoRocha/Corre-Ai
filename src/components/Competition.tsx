@@ -18,7 +18,11 @@ export function timeLeft(c: Competition, now: Date): string {
   if (c.status === 'pending') return c.mine ? 'Esperando resposta' : 'Convite recebido';
   if (c.status === 'declined') return 'Convite recusado';
   if (c.status === 'finished' || !c.endsAt) return 'Terminou';
-  const hours = (Date.parse(c.endsAt) - now.getTime()) / 3_600_000;
+  return timeUntil(c.endsAt, now);
+}
+
+export function timeUntil(endsAt: string, now: Date): string {
+  const hours = (Date.parse(endsAt) - now.getTime()) / 3_600_000;
   if (hours <= 24) return hours <= 1 ? 'Termina em menos de 1 hora' : `Termina em ${Math.ceil(hours)} horas`;
   return `Faltam ${Math.ceil(hours / 24)} dias`;
 }

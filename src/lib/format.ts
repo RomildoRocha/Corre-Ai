@@ -32,6 +32,13 @@ export function formatDay(iso: string): string {
   return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
 
+/** O fim é o instante em que o período acaba, então o último dia é o anterior. */
+export function formatPeriod(startsAt: string, endsAt: string): string {
+  const last = formatDay(new Date(Date.parse(endsAt) - 1).toISOString());
+  const first = formatDay(startsAt);
+  return first === last ? `Vale para ${first}` : `De ${first} a ${last}`;
+}
+
 export function formatFullDate(iso: string): string {
   const d = new Date(iso);
   return `${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}`;

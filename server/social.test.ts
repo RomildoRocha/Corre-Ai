@@ -3,7 +3,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
-import { leaderOf, normalizeHandle, standing, type Person, type Profile, type Social, type SocialAction } from '../src/lib/compete';
+import { leaderOf, normalizeHandle, rank, standing, type Person, type Profile, type Social, type SocialAction } from '../src/lib/compete';
+import { finishedGroupNotes } from './groups';
 import { deliver, parseSubscription, type Note } from './push';
 import { finishedNotes } from './results';
 import { handleSocial } from './social';
@@ -331,4 +332,71 @@ it('denúncia chega só a quem administra, que pode suspender e reativar', async
   expect(await refused(BIA, { action: 'requestFriend', handle: 'caio' })).toBe('suspended');
   await ok(DONA, { action: 'setSuspended', handle: 'bia2', suspended: false });
   expect(await find(CAIO, '@bia2')).toHaveLength(1);
+});
+
+const group = { action: 'createGroup', name: 'Domingo', handles: ['bia', 'caio'], metric: 'distance', days: 3, gpsOnly: false, startsAt: TODAY } as const;
+const befriendAll = async () => {
+  await befriend();
+  await ok(ANA, { action: 'requestFriend', handle: 'caio' });
+  await ok(CAIO, { action: 'answerFriend', handle: 'ana', accept: true });
+};
+
+it('grupo: números só entre quem aceitou, com placar e resultado', async () => {
+  await befriendAll();
+  await addRun(ANA, 'a', '2026-12-27T09:00:00Z', 5000, 1500);
+  await addRun(BIA, 'b', '2026-12-28T09:00:00Z', 8000, 2600);
+  await addRun(CAIO, 'c', '2026-12-28T09:00:00Z', 9000, 2600);
+  notes = [];
+  const [g] = (await ok(ANA, group)).groups;
+  expect(titles()).toEqual(['ANA chamou você para um grupo', 'ANA chamou você para um grupo']);
+  const [invited] = (await ok(BIA, { action: 'state' })).groups;
+  expect(invited.status).toBe('invited');
+  expect(invited.members.map((m) => m.totals.distanceM)).toEqual([0, 0, 0]);
+  notes = [];
+  const [joined] = (await ok(BIA, { action: 'answerGroup', id: g.id, accept: true })).groups;
+  expect(titles()).toEqual(['BIA entrou no grupo']);
+  // Caio ainda não aceitou: ninguém vê os números dele.
+  expect(rank(joined.metric, joined.members).map((m) => [m.handle, m.totals.distanceM, m.place])).toEqual([
+    ['bia', 8000, 1], ['ana', 5000, 2], ['caio', 0, null],
+  ]);
+  const end = new Date('2026-12-30T12:08:00Z');
+  expect(await finishedGroupNotes(query, NOW)).toEqual([]);
+  expect((await finishedGroupNotes(query, end)).map((n) => n.title)).toEqual(['Você ficou em 1º lugar', 'Você ficou em 2º lugar']);
+  expect(await finishedGroupNotes(query, end)).toEqual([]);
+  expect((await ok(CAIO, { action: 'state' }, end)).groups).toEqual([]);
+  await ok(CAIO, { action: 'answerGroup', id: g.id, accept: true }, end);
+  expect((await ok(ANA, { action: 'state' }, end)).groups[0].members.find((m) => m.handle === 'caio')?.accepted).toBe(false);
+});
+
+it('grupo: só chama amigos, e só quem criou apaga', async () => {
+  await befriend();
+  expect(await refused(ANA, group)).toBe('not_friends');
+  expect(await refused(ANA, { ...group, handles: [] })).toBe('invalid_body');
+  expect(await refused(ANA, { ...group, handles: ['bia'], name: ' ' })).toBe('invalid_body');
+  const [g] = (await ok(ANA, { ...group, handles: ['bia', '@BIA'] })).groups;
+  await ok(CAIO, { action: 'answerGroup', id: g.id, accept: true });
+  await ok(CAIO, { action: 'leaveGroup', id: g.id });
+  await ok(BIA, { action: 'leaveGroup', id: g.id });
+  expect((await ok(ANA, { action: 'state' })).groups[0].members.map((m) => m.handle)).toEqual(['ana']);
+  expect((await ok(ANA, { action: 'leaveGroup', id: g.id })).groups).toEqual([]);
+});
+
+it('grupo: quem se bloqueou não vê o nome do outro', async () => {
+  await befriendAll();
+  await ok(BIA, { action: 'requestFriend', handle: 'caio' });
+  const [g] = (await ok(ANA, group)).groups;
+  for (const code of [BIA, CAIO]) await ok(code, { action: 'answerGroup', id: g.id, accept: true });
+  await ok(BIA, { action: 'block', handle: 'caio' });
+  for (const code of [BIA, CAIO]) {
+    const names = (await ok(code, { action: 'state' })).groups[0].members.map((m) => m.name);
+    expect(names).toContain('Participante');
+    expect(names).toContain('ANA');
+  }
+});
+
+it('placar geral soma um ponto por pessoa superada em cada métrica', () => {
+  const run = (distanceM: number, durationS: number) => ({ totals: { distanceM, durationS, count: 1 } });
+  const table = rank('general', [run(5000, 1500), run(10000, 3600), run(0, 0), run(3000, 1500)]);
+  expect(table.map((m) => [m.totals.distanceM, m.points, m.place])).toEqual([[10000, 8, 1], [5000, 6, 2], [3000, 3, 3], [0, 0, null]]);
+  expect(rank('distance', [run(5000, 1), run(5000, 1), run(1000, 1)]).map((m) => m.place)).toEqual([1, 1, 3]);
 });
