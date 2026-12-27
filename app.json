@@ -24,8 +24,7 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.VIBRATE"
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -51,7 +50,15 @@
           "androidForegroundServiceIcon": "./assets/notification-icon.png"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#1D4FA8",
+          "defaultChannel": "avisos"
+        }
+      ]
     ],
     "scheme": "corridas",
     "owner": "romildorochas-team",

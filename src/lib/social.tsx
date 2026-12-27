@@ -62,11 +62,11 @@ export function SocialProvider({ children }: PropsWithChildren) {
     if (!code) void turnOff().catch(() => undefined);
   }, [code]);
 
-  useEffect(() => onMessage(({ type, url }) => {
+  useEffect(() => (code ? onMessage(({ type, url }) => {
     // Busca a novidade antes de abrir a tela dela.
     const updated = act({ action: 'state' }).then(() => url ?? '/amigos', () => '/amigos');
     if (type === 'abrir') void updated.then((to) => router.push(to as Href));
-  }), [act]);
+  }) : undefined), [act, code]);
 
   const value = useMemo(
     () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search, loadReports }),

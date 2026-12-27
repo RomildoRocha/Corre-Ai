@@ -14,7 +14,7 @@ const PRIVACY: Section[] = [
     lines: [
       'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios e denúncias.',
-      'Se você ativar as notificações, guardamos o endereço que o navegador cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple.',
+      'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
       'No aplicativo Android, o GPS continua ligado com a tela apagada só durante uma gravação, e um aviso fixo no celular mostra isso.',
       'Não pedimos e-mail, telefone nem documento.',
     ],

@@ -12,6 +12,8 @@ const GOAL_AT = 'corridas:goal-at';
 /** Corridas apagadas, para que a exclusão chegue aos outros aparelhos: { id: versão }. */
 const DELETED = 'corridas:deleted';
 const VOICE = 'corridas:voice';
+/** O endereço deste aparelho no serviço de avisos, enquanto a pessoa quiser receber. */
+const PUSH_TOKEN = 'corridas:push-token';
 const SYNC_CODE = 'corridas:sync-code';
 const TRACK_PREFIX = 'corridas:track:';
 const trackKey = (id: string) => TRACK_PREFIX + id;
@@ -35,6 +37,10 @@ export async function saveGoal(meters: number): Promise<void> {
 export const loadSyncCode = () => read<string | null>(SYNC_CODE, null);
 export const saveSyncCode = (code: string) => write(SYNC_CODE, code);
 export const clearSyncCode = () => AsyncStorage.removeItem(SYNC_CODE);
+
+export const loadPushToken = () => read<string | null>(PUSH_TOKEN, null);
+export const savePushToken = (token: string) => write(PUSH_TOKEN, token);
+export const clearPushToken = () => AsyncStorage.removeItem(PUSH_TOKEN);
 
 export const loadVoice = () => read<boolean>(VOICE, true);
 export const saveVoice = (on: boolean) => write(VOICE, on);

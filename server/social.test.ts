@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, expect, it } from 'vitest';
 
 import { leaderOf, normalizeHandle, rank, standing, type Person, type Profile, type Social, type SocialAction } from '../src/lib/compete';
 import { finishedGroupNotes } from './groups';
-import { deliver, parseSubscription, type Note } from './push';
+import { deliver, parseSubscription, sendToApp, type Note } from './push';
 import { finishedNotes } from './results';
 import { handleSocial } from './social';
 import { handleSync } from './sync';
@@ -399,4 +399,21 @@ it('placar geral soma um ponto por pessoa superada em cada métrica', () => {
   const table = rank('general', [run(5000, 1500), run(10000, 3600), run(0, 0), run(3000, 1500)]);
   expect(table.map((m) => [m.totals.distanceM, m.points, m.place])).toEqual([[10000, 8, 1], [5000, 6, 2], [3000, 3, 3], [0, 0, null]]);
   expect(rank('distance', [run(5000, 1), run(5000, 1), run(1000, 1)]).map((m) => m.place)).toEqual([1, 1, 3]);
+});
+
+it('avisa também o aplicativo instalado', async () => {
+  const token = 'ExponentPushToken[abcdefghij_KLMNOPQRST]';
+  expect(parseSubscription({ endpoint: token, p256dh: '', auth: '' })).toEqual({ endpoint: token, p256dh: '', auth: '' });
+  expect(parseSubscription({ endpoint: `${token}x`, p256dh: '', auth: '' })).toBeNull();
+  await ok(ANA, { action: 'subscribe', endpoint: token, p256dh: '', auth: '' });
+  const reply = (data: object, status = 200) => async (_url: unknown, init?: RequestInit) => {
+    expect(JSON.parse(String(init?.body))).toMatchObject({ to: token, title: 'Oi', data: { url: '/amigos' }, channelId: 'avisos' });
+    return Response.json({ data }, { status });
+  };
+  const payload = JSON.stringify({ title: 'Oi', body: 'Tudo bem', url: '/amigos', tag: 'a' });
+  expect(await sendToApp(token, payload, reply({ status: 'ok', id: '1' }))).toBe(200);
+  expect(await sendToApp(token, payload, reply({ status: 'error', details: { error: 'DeviceNotRegistered' } }))).toBe(410);
+  expect(await sendToApp(token, payload, reply({ status: 'error', details: { error: 'InvalidCredentials' } }))).toBe(502);
+  expect(await sendToApp(token, payload, reply({}, 503))).toBe(503);
+  await ok(ANA, { action: 'unsubscribe', endpoint: token });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { currentDevice, pushStatus, turnOff, turnOn, type PushStatus } from '../lib/push';
 import { useAction, useSocial } from '../lib/social';
@@ -8,8 +8,9 @@ import { Button, ErrorText, T } from './ui';
 const HELP: Partial<Record<PushStatus, string>> = {
   install:
     'No iPhone, instale o app primeiro: abra o site no Safari, toque em Compartilhar e em "Adicionar à Tela de Início". Depois abra o Corre Aí pelo ícone e volte aqui. Se ele abrir vazio, use o código de sincronização em Ajustes.',
-  blocked:
-    'As notificações do Corre Aí estão bloqueadas neste aparelho. Libere nas configurações do navegador, nas permissões deste site, e abra esta tela de novo.',
+  blocked: Platform.OS === 'web'
+    ? 'As notificações do Corre Aí estão bloqueadas neste aparelho. Libere nas configurações do navegador, nas permissões deste site, e abra esta tela de novo.'
+    : 'As notificações do Corre Aí estão bloqueadas. Libere nas configurações do celular, em Aplicativos, Corre Aí, Notificações, e abra esta tela de novo.',
   unsupported: 'Este navegador não recebe notificações. No Android, use o Chrome.',
   off: 'Receba um aviso quando chegar um pedido de amizade, um convite ou o resultado de uma competição.',
   on: 'Este aparelho recebe pedidos de amizade, convites e resultados, mesmo com o app fechado.',

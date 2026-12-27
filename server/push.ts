@@ -18,6 +18,7 @@ const SERVICES = [
 
 export function parseSubscription(value: Record<string, unknown>): Subscription | null {
   const { endpoint, p256dh, auth } = value;
+  if (typeof endpoint === 'string' && EXPO_TOKEN.test(endpoint)) return { endpoint, p256dh: '', auth: '' };
   if (typeof endpoint !== 'string' || typeof p256dh !== 'string' || typeof auth !== 'string') return null;
   if (endpoint.length > 1000 || !/^[\w-]{80,100}=?$/.test(p256dh) || !/^[\w-]{20,30}={0,2}$/.test(auth)) return null;
   if (!URL.canParse(endpoint)) return null;
@@ -25,6 +26,9 @@ export function parseSubscription(value: Record<string, unknown>): Subscription 
   if (url.protocol !== 'https:' || url.port !== '' || !SERVICES.some((s) => s.test(url.hostname))) return null;
   return { endpoint, p256dh, auth };
 }
+
+/** Aparelhos com o aplicativo instalado são conhecidos por um código do Expo, e não por um endereço. */
+const EXPO_TOKEN = /^Expo(nent)?PushToken\[[\w-]{10,100}\]$/;
 
 type Keys = { public_key: string; private_key: string };
 
@@ -41,7 +45,7 @@ export async function loadKeys(query: Query): Promise<Keys> {
   return (await select()).rows[0] as Keys;
 }
 
-export async function webPushSender(query: Query): Promise<Send> {
+async function webPushSender(query: Query): Promise<Send> {
   const keys = await loadKeys(query);
   return async ({ endpoint, p256dh, auth }, payload) => {
     try {
@@ -55,6 +59,35 @@ export async function webPushSender(query: Query): Promise<Send> {
       return e instanceof WebPushError ? e.statusCode : 0;
     }
   };
+}
+
+type Ticket = { status: 'ok' | 'error'; details?: { error?: string } };
+
+/** Para o aplicativo instalado. Os status imitam os dos navegadores: 410 quer dizer que o aparelho saiu. */
+export async function sendToApp(token: string, payload: string, request: typeof fetch = fetch): Promise<number> {
+  const { title, body, url, tag } = JSON.parse(payload) as Omit<Note, 'to'>;
+  try {
+    const res = await request('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({ to: token, title, body, tag, data: { url }, sound: 'default', channelId: 'avisos', priority: 'high', ttl: DAY_S }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return res.status;
+    const { data } = (await res.json()) as { data: Ticket };
+    if (data.status === 'ok') return 200;
+    console.warn('Expo recusou o aviso', data.details?.error);
+    return data.details?.error === 'DeviceNotRegistered' ? 410 : 502;
+  } catch {
+    return 0;
+  }
+}
+
+/** Escolhe o caminho de cada aparelho: navegador ou aplicativo. */
+export async function sender(query: Query): Promise<Send> {
+  const toBrowser = await webPushSender(query);
+  return (subscription, payload) =>
+    EXPO_TOKEN.test(subscription.endpoint) ? sendToApp(subscription.endpoint, payload) : toBrowser(subscription, payload);
 }
 
 export type Delivery = 'sent' | 'expired' | 'failed';
