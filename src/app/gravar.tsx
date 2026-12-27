@@ -1,4 +1,3 @@
-import { randomUUID } from 'expo-crypto';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useEffect, useReducer, useRef, useState } from 'react';
@@ -22,7 +21,7 @@ const GPS_ERRORS: Record<GpsError, string> = {
 };
 
 export default function Record() {
-  const { saveRun } = useStore();
+  const { addRun } = useStore();
   const [rec, dispatch] = useReducer(recordingReducer, emptyRecording);
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -91,11 +90,9 @@ export default function Record() {
   }
 
   async function save() {
-    const id = randomUUID();
     try {
-      await saveRun(
+      const id = await addRun(
         {
-          id,
           startedAt: new Date(rec.startedAt ?? Date.now()).toISOString(),
           distanceM: Math.round(rec.distanceM),
           durationS: Math.max(1, seconds),

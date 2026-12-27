@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { SyncSettings } from '../components/SyncSettings';
 import { Button, ErrorText, Field, Screen, T } from '../components/ui';
 import { parseBackup } from '../lib/backup';
 import { canUseFiles, downloadText, pickText } from '../lib/files';
@@ -48,24 +49,25 @@ export default function Settings() {
   });
 
   return (
-    <Screen title="Meta e backup">
-      <T variant="title" accessibilityRole="header">Meta e backup</T>
+    <Screen title="Ajustes">
+      <T variant="title" accessibilityRole="header">Ajustes</T>
       <Field label="Meta por semana" suffix="km" value={goal} onChangeText={setGoalText} inputMode="decimal" />
       <Button label="Salvar meta" onPress={saveGoal} />
+      <ErrorText>{error}</ErrorText>
+      {message && <T accessibilityLiveRegion="polite">{message}</T>}
+      <SyncSettings />
       {canUseFiles && (
         <View style={{ gap: 12, marginTop: 16 }}>
           <View>
             <T variant="heading">Backup</T>
             <T variant="soft">
-              As corridas ficam guardadas só neste aparelho. Para levar ao celular ou ao computador, baixe o backup aqui e importe lá. Importar junta as corridas, sem apagar nada.
+              Uma cópia das suas corridas em um arquivo. Importar junta as corridas, sem apagar nada.
             </T>
           </View>
           <Button kind="secondary" label="Baixar backup" disabled={runs.length === 0} onPress={download} />
           <Button kind="secondary" label="Importar backup" onPress={restore} />
         </View>
       )}
-      <ErrorText>{error}</ErrorText>
-      {message && <T accessibilityLiveRegion="polite">{message}</T>}
     </Screen>
   );
 }

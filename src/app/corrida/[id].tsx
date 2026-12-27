@@ -14,7 +14,7 @@ import { colors } from '../../theme';
 
 export default function RunDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { runs, saveRun, removeRun } = useStore();
+  const { runs, sync, saveRun, removeRun } = useStore();
   const [track, setTrack] = useState<Track | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +24,8 @@ export default function RunDetail() {
     let active = true;
     loadTrack(id).then((t) => active && setTrack(t), () => undefined);
     return () => { active = false; };
-  }, [id]);
+    // O trajeto pode chegar depois da corrida, na sincronização.
+  }, [id, sync.lastAt]);
 
   if (!run) return <Redirect href="/" />;
 

@@ -32,7 +32,7 @@ export default function Home() {
     <Screen title="Corre Aí" back={false} wide={wide}>
       <View style={styles.header}>
         <T variant="title" accessibilityRole="header">Corre Aí</T>
-        <Link href="/ajustes" style={styles.link}>Meta e backup</Link>
+        <Link href="/ajustes" style={styles.link}>Ajustes</Link>
       </View>
       <View style={wide ? styles.columns : styles.stack}>
         <View style={[styles.stack, wide && styles.column]}>

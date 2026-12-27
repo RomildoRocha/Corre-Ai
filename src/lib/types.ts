@@ -9,6 +9,8 @@ export type Run = {
   durationS: number;
   note: string;
   source: 'manual' | 'gps';
+  /** Versão para a sincronização, em ms. Corridas antigas não têm. */
+  updatedAt?: number;
 };
 
 export type Track = {

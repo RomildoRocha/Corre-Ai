@@ -56,7 +56,7 @@ export function RunForm({ initial, onSave }: { initial?: Partial<RunInput>; onSa
       </View>
       <T variant="soft">Ritmo: {formatPace(distanceM ?? 0, durationS)} por km</T>
       <Field label="Data" value={date} onChangeText={(t) => setDate(maskDate(t))} inputMode="numeric" placeholder="dd/mm/aaaa" />
-      <Field label="Anotação (opcional)" value={note} onChangeText={setNote} multiline placeholder="Como foi, onde correu, qual tênis" />
+      <Field label="Anotação (opcional)" value={note} onChangeText={setNote} multiline maxLength={2000} placeholder="Como foi, onde correu, qual tênis" />
       <ErrorText>{error}</ErrorText>
       <Button label="Salvar corrida" onPress={save} disabled={saving} />
     </View>

@@ -1,13 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Backup } from './backup';
+import { mergeRecords, nextVersion, type Goal, type RunRecord } from './records';
 import type { Recording } from './recorder';
 import type { Run, Track } from './types';
 
 const RUNS = 'corridas:runs';
 const GOAL = 'corridas:goal';
 const DRAFT = 'corridas:draft';
-const trackKey = (id: string) => `corridas:track:${id}`;
+const GOAL_AT = 'corridas:goal-at';
+/** Corridas apagadas, para que a exclusão chegue aos outros aparelhos: { id: versão }. */
+const DELETED = 'corridas:deleted';
+const SYNC_CODE = 'corridas:sync-code';
+const TRACK_PREFIX = 'corridas:track:';
+const trackKey = (id: string) => TRACK_PREFIX + id;
 
 export const DEFAULT_GOAL_M = 20000;
 
@@ -19,7 +25,15 @@ const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.st
 
 export const loadRuns = () => read<Run[]>(RUNS, []);
 export const loadGoal = () => read<number>(GOAL, DEFAULT_GOAL_M);
-export const saveGoal = (meters: number) => write(GOAL, meters);
+export async function saveGoal(meters: number): Promise<void> {
+  const version = nextVersion(Date.now(), await read(GOAL_AT, 0));
+  await write(GOAL, meters);
+  await write(GOAL_AT, version);
+}
+
+export const loadSyncCode = () => read<string | null>(SYNC_CODE, null);
+export const saveSyncCode = (code: string) => write(SYNC_CODE, code);
+export const clearSyncCode = () => AsyncStorage.removeItem(SYNC_CODE);
 
 export const loadDraft = () => read<Recording | null>(DRAFT, null);
 export const saveDraft = (draft: Recording) => write(DRAFT, draft);
@@ -27,31 +41,92 @@ export const clearDraft = () => AsyncStorage.removeItem(DRAFT);
 
 export const loadTrack = (id: string) => read<Track | null>(trackKey(id), null);
 
+type Deleted = Record<string, number>;
+const loadDeleted = () => read<Deleted>(DELETED, {});
+
 // Uma gravação por vez, sempre a partir do que está salvo: outra aba pode ter mudado a lista.
 let queue: Promise<unknown> = Promise.resolve();
-function updateRuns(change: (runs: Run[]) => Run[]): Promise<Run[]> {
+function updateRuns(change: (runs: Run[], deleted: Deleted) => { runs: Run[]; deleted: Deleted }): Promise<Run[]> {
   const result = queue.then(async () => {
-    const next = change(await loadRuns());
-    await write(RUNS, next);
-    return next;
+    const next = change(await loadRuns(), await loadDeleted());
+    await write(DELETED, next.deleted);
+    await write(RUNS, next.runs);
+    return next.runs;
   });
   queue = result.catch(() => undefined);
   return result;
 }
 
+const without = (deleted: Deleted, ids: Set<string>): Deleted =>
+  Object.fromEntries(Object.entries(deleted).filter(([id]) => !ids.has(id)));
+
 export async function putRun(run: Run, track?: Track): Promise<Run[]> {
-  const runs = await updateRuns((all) => [...all.filter((r) => r.id !== run.id), run]);
-  if (track) {
-    // Sem espaço para o mapa, a corrida em si continua salva.
-    await write(trackKey(run.id), track).catch((e) => console.warn('Mapa não salvo', e));
-  }
+  const runs = await updateRuns((all, deleted) => {
+    const updatedAt = nextVersion(Date.now(), all.find((r) => r.id === run.id)?.updatedAt, deleted[run.id]);
+    return {
+      runs: [...all.filter((r) => r.id !== run.id), { ...run, updatedAt }],
+      deleted: without(deleted, new Set([run.id])),
+    };
+  });
+  // Sem espaço para o mapa, a corrida em si continua salva.
+  if (track) await saveTrack(run.id, track).catch((e) => console.warn('Mapa não salvo', e));
   return runs;
 }
 
 export async function deleteRun(id: string): Promise<Run[]> {
-  const runs = await updateRuns((all) => all.filter((r) => r.id !== id));
+  const runs = await updateRuns((all, deleted) => ({
+    runs: all.filter((r) => r.id !== id),
+    deleted: { ...deleted, [id]: nextVersion(Date.now(), all.find((r) => r.id === id)?.updatedAt, deleted[id]) },
+  }));
   await AsyncStorage.removeItem(trackKey(id));
   return runs;
+}
+
+const toRecords = (runs: Run[], deleted: Deleted): RunRecord[] => [
+  ...runs.map((run) => ({ id: run.id, updatedAt: run.updatedAt ?? 0, run })),
+  ...Object.entries(deleted).map(([id, updatedAt]) => ({ id, updatedAt, run: null })),
+];
+
+export async function loadRecords(): Promise<RunRecord[]> {
+  return toRecords(await loadRuns(), await loadDeleted());
+}
+
+/** Junta o que veio da nuvem com o que está aqui, inclusive o que mudou enquanto a resposta não chegava. */
+export async function applyRecords(remote: RunRecord[]): Promise<Run[]> {
+  const removed: string[] = [];
+  const runs = await updateRuns((all, deleted) => {
+    const merged = mergeRecords(toRecords(all, deleted), remote);
+    const next = {
+      runs: merged.flatMap((r) => (r.run ? [{ ...r.run, updatedAt: r.updatedAt }] : [])),
+      deleted: Object.fromEntries(merged.filter((r) => !r.run).map((r) => [r.id, r.updatedAt])),
+    };
+    removed.push(...all.filter((r) => r.id in next.deleted).map((r) => trackKey(r.id)));
+    return next;
+  });
+  if (removed.length > 0) await AsyncStorage.multiRemove(removed);
+  return runs;
+}
+
+export async function loadSyncGoal(): Promise<Goal | null> {
+  const updatedAt = await read(GOAL_AT, 0);
+  const meters = await loadGoal();
+  // Uma meta escolhida antes da sincronização existir conta, mas perde para qualquer outra.
+  return updatedAt > 0 || meters !== DEFAULT_GOAL_M ? { meters, updatedAt: Math.max(1, updatedAt) } : null;
+}
+
+export async function applyGoal(goal: Goal | null): Promise<number> {
+  if (goal && goal.updatedAt > (await read(GOAL_AT, 0))) {
+    await write(GOAL, goal.meters);
+    await write(GOAL_AT, goal.updatedAt);
+  }
+  return loadGoal();
+}
+
+export const saveTrack = (id: string, track: Track) => write(trackKey(id), track);
+
+export async function listTrackIds(): Promise<string[]> {
+  const keys = await AsyncStorage.getAllKeys();
+  return keys.filter((k) => k.startsWith(TRACK_PREFIX)).map((k) => k.slice(TRACK_PREFIX.length));
 }
 
 export async function createBackup(): Promise<Backup> {
@@ -67,14 +142,17 @@ export async function createBackup(): Promise<Backup> {
 /** Junta o backup ao que já existe. Corridas que já estão aqui não mudam. */
 export async function mergeBackup(backup: Backup): Promise<{ runs: Run[]; added: number }> {
   let added: Run[] = [];
-  const runs = await updateRuns((all) => {
+  const runs = await updateRuns((all, deleted) => {
     const seen = new Set(all.map((r) => r.id));
-    added = backup.runs.filter((r) => !seen.has(r.id) && seen.add(r.id));
-    return [...all, ...added];
+    added = backup.runs
+      .filter((r) => !seen.has(r.id) && seen.add(r.id))
+      // Quem importa uma corrida apagada quer ela de volta, em todos os aparelhos.
+      .map((r) => (r.id in deleted ? { ...r, updatedAt: nextVersion(Date.now(), deleted[r.id]) } : r));
+    return { runs: [...all, ...added], deleted: without(deleted, new Set(added.map((r) => r.id))) };
   });
   for (const run of added) {
     const track = backup.tracks[run.id];
-    if (track) await write(trackKey(run.id), track).catch((e) => console.warn('Mapa não salvo', e));
+    if (track) await saveTrack(run.id, track).catch((e) => console.warn('Mapa não salvo', e));
   }
   return { runs, added: added.length };
 }
