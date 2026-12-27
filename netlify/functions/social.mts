@@ -1,9 +1,9 @@
 import { getDatabase } from '@netlify/database';
 import type { Config, Context } from '@netlify/functions';
 
-import type { Query } from '../../server/http';
+import { fail, type Query } from '../../server/http';
 import { deliver, webPushSender } from '../../server/push';
-import { handleSocial } from '../../server/social';
+import { handleSocial, TEST_TAG } from '../../server/social';
 
 const db = getDatabase();
 const query: Query = (text, params) => db.pool.query(text, params);
@@ -11,7 +11,12 @@ const query: Query = (text, params) => db.pool.query(text, params);
 export default async (req: Request, context: Context) => {
   try {
     const { response, notes } = await handleSocial(req, query);
-    // A resposta não espera pelas notificações.
+    // O teste espera, para dizer à pessoa se funcionou. O resto não segura a resposta.
+    if (notes[0]?.tag === TEST_TAG) {
+      const results = await deliver(notes, query, await webPushSender(query));
+      if (results.includes('sent')) return response;
+      return results.includes('failed') ? fail(502, 'push_failed') : fail(409, 'push_expired');
+    }
     if (notes.length > 0) {
       context.waitUntil(
         webPushSender(query)

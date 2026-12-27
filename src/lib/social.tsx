@@ -79,6 +79,8 @@ const MESSAGES: Record<string, string> = {
   self: 'Esse é o seu próprio @.',
   not_friends: 'Vocês não são mais amigos aqui.',
   silent_off: 'Essa pessoa não permite competição silenciosa. Envie um convite.',
+  push_expired: 'O registro deste aparelho venceu. Desative e ative as notificações de novo.',
+  push_failed: 'O serviço de notificações não aceitou o envio. Tente de novo em alguns minutos.',
   too_many: 'Você chegou ao limite. Remova alguns itens antigos e tente de novo.',
 };
 

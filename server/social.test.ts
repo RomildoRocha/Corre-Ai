@@ -204,7 +204,7 @@ it('entrega nos aparelhos da pessoa e esquece os que saíram', async () => {
   await ok(ANA, { action: 'testPush' });
   const reached: string[] = [];
   const send = async (s: { endpoint: string }) => { reached.push(s.endpoint.slice(-1)); return s.endpoint.endsWith('2') ? 410 : 201; };
-  await deliver(notes, query, send);
+  expect((await deliver(notes, query, send)).sort()).toEqual(['expired', 'sent']);
   expect(reached.sort()).toEqual(['1', '2']);
   reached.length = 0;
   await deliver(notes, query, send);

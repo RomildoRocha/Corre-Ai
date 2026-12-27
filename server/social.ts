@@ -8,6 +8,7 @@ const HOUR = 3_600_000;
 const MAX_FRIENDSHIPS = 300;
 const MAX_COMPETITIONS = 100;
 const MAX_DEVICES = 10;
+export const TEST_TAG = 'teste';
 
 type Me = { id: string; handle: string; name: string; allow_silent: boolean };
 type Row = Record<string, unknown>;
@@ -144,7 +145,7 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
       await query('DELETE FROM push_subscriptions WHERE endpoint = $1 AND profile_id = $2', [String(body.endpoint), me.id]);
       return;
     case 'testPush':
-      notes.push({ to: me.id, title: 'Notificações funcionando', body: 'É assim que o Corre Aí vai avisar você.', url: '/amigos', tag: 'teste' });
+      notes.push({ to: me.id, title: 'Notificações funcionando', body: 'É assim que o Corre Aí vai avisar você.', url: '/amigos', tag: TEST_TAG });
       return;
     default:
       throw new Refused('invalid_body', 400);

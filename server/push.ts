@@ -57,21 +57,26 @@ export async function webPushSender(query: Query): Promise<Send> {
   };
 }
 
-export async function deliver(notes: Note[], query: Query, send: Send): Promise<void> {
-  if (notes.length === 0) return;
+export type Delivery = 'sent' | 'expired' | 'failed';
+
+/** Devolve o que aconteceu em cada aparelho. */
+export async function deliver(notes: Note[], query: Query, send: Send): Promise<Delivery[]> {
+  if (notes.length === 0) return [];
   const { rows } = await query(
     'SELECT endpoint, p256dh, auth, profile_id FROM push_subscriptions WHERE profile_id = ANY($1::uuid[])',
     [[...new Set(notes.map((n) => n.to))]],
   );
-  await Promise.all(notes.flatMap(({ to, ...message }) =>
-    rows.filter((r) => r.profile_id === to).map(async (row) => {
+  return Promise.all(notes.flatMap(({ to, ...message }) =>
+    rows.filter((r) => r.profile_id === to).map(async (row): Promise<Delivery> => {
       const status = await send(row as Subscription, JSON.stringify(message));
       // O aparelho cancelou ou desinstalou.
       if (status === 404 || status === 410) {
         await query('DELETE FROM push_subscriptions WHERE endpoint = $1', [row.endpoint]);
-      } else if (status < 200 || status >= 300) {
-        console.warn('Notificação não entregue', status);
+        return 'expired';
       }
+      if (status >= 200 && status < 300) return 'sent';
+      console.warn('Notificação não entregue', status);
+      return 'failed';
     }),
   ));
 }
