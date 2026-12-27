@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
-/** Sempre a última versão publicada no GitHub. */
-export const APK_URL = 'https://github.com/RomildoRocha/Corre-Ai/releases/latest/download/corre-ai.apk';
+/** Vai junto na publicação do site, fora do git. Veja o README. */
+export const APK_URL = '/corre-ai.apk';
 
 /** Onde o site está aberto. No próprio aplicativo não há o que baixar. */
 export function siteDevice(): 'android' | 'iphone' | 'computer' | null {
