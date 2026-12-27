@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { MedalShelf, TrophyShelf } from '../../components/Awards';
 import { CompetitionRow, metricValue } from '../../components/Competition';
+import { LevelProgress } from '../../components/Level';
 import { ManualSeal } from '../../components/ManualSeal';
 import { NeedsSocial } from '../../components/NeedsSocial';
 import { SafetyLink } from '../../components/SafetyLink';
@@ -52,6 +53,7 @@ export default function PersonScreen() {
         <T variant="soft">@{person.handle}</T>
         {person.place && <T variant="soft">{person.place}</T>}
       </View>
+      {(profile?.person.xp ?? person.xp) !== undefined && <LevelProgress xp={profile?.person.xp ?? person.xp ?? 0} />}
       <TrophyShelf levels={profile?.trophies ?? null} />
       <MedalShelf levels={profile?.medals ?? null} />
       <ErrorText>{loadError ?? error}</ErrorText>

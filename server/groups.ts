@@ -97,7 +97,7 @@ export async function loadGroups(me: Me, query: Query, now: Date): Promise<Group
   const { rows } = await query(
     `SELECT g.id, g.name AS title, g.metric, g.days, g.gps_only, g.starts_at,
        g.starts_at + g.days * interval '24 hours' AS ends_at, g.creator_id = $1 AS mine, mine.accepted AS joined,
-       p.id = $1 AS is_me, m.accepted, p.id = g.creator_id AS is_creator, p.handle, p.name,
+       p.id = $1 AS is_me, m.accepted, p.id = g.creator_id AS is_creator, p.handle, p.name, p.xp,
        ${BLOCKED('$1')} AS hidden, t.m, t.s, t.n, t.x
      FROM group_members mine
      JOIN group_competitions g ON g.id = mine.group_id
@@ -121,6 +121,7 @@ export async function loadGroups(me: Me, query: Query, now: Date): Promise<Group
     // Quem se bloqueou continua no placar do outro, mas sem nome.
     const member: GroupMember = {
       handle: r.hidden ? '' : (r.handle as string), name: r.hidden ? 'Participante' : (r.name as string),
+      ...(!r.hidden && typeof r.xp === 'number' && { xp: r.xp }),
       me: r.is_me as boolean, creator: r.is_creator as boolean, accepted: r.accepted as boolean, totals: totals(r),
     };
     group.members.push(member);

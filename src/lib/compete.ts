@@ -26,6 +26,8 @@ export type Person = {
   name: string;
   /** Cidade e estado, só quando a pessoa deixa você ver. */
   place?: string;
+  /** Falta em quem ainda não abriu o app desde que o XP existe. */
+  xp?: number;
 };
 export type Friend = Person & { allowsSilent: boolean; week: Totals; month: Totals; longestM: number };
 export type Competition = {
@@ -81,6 +83,7 @@ export type Social = {
   inviteCode: string | null;
   /** Quantas pessoas criaram o perfil pelo meu convite, e quantas delas já correram com GPS. */
   invited: { joined: number; ran: number };
+  xp: number;
 };
 
 /** O que aparece no perfil de alguém. Só os níveis, nunca as corridas que os trouxeram. */

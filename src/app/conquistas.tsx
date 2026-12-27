@@ -9,6 +9,7 @@ import { formatFullDate } from '../lib/format';
 import { earnedCount, LEVELS, medals } from '../lib/medals';
 import { useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
+import { medalXp, trophyXp } from '../lib/xp';
 import { colors, fonts } from '../theme';
 
 type Kind = 'particulares' | 'competicao';
@@ -36,7 +37,7 @@ function Personal() {
   const streak = currentStreak(runs, new Date());
   return (
     <>
-      <T variant="soft">{all.filter((a) => a.done).length} de {all.length}. Você não precisa competir com ninguém. Contam só corridas gravadas com GPS.</T>
+      <T variant="soft">{all.filter((a) => a.done).length} de {all.length}. Você não precisa competir com ninguém. Contam só corridas gravadas com GPS. Cada nível dá XP: 1 no primeiro, mais 2 no segundo, e assim por diante.</T>
       <View>
         <T variant="heading">
           {streak === 0 ? 'Comece uma sequência' : streak === 1 ? '1 semana na sequência' : `${streak} semanas seguidas correndo`}
@@ -64,9 +65,9 @@ function Family({ levels }: { levels: Achievement[] }) {
       />
       {open && (
         <View style={styles.levels}>
-          {levels.map((a) => (
+          {levels.map((a, i) => (
             <View key={a.id}>
-              <T style={{ fontFamily: fonts.bodyMedium }}>{a.label}</T>
+              <T style={{ fontFamily: fonts.bodyMedium }}>{a.label}, {trophyXp(i + 1)} XP</T>
               <T variant="soft">{a.detail}{a.run ? ` Conquistada em ${formatFullDate(a.run.startedAt)}.` : ''}</T>
             </View>
           ))}
@@ -88,7 +89,7 @@ function Contests() {
   return (
     <>
       <T variant="soft">
-        {earnedCount(all)} de {all.length * LEVELS.length}. Cada medalha tem bronze, prata e ouro.
+        {earnedCount(all)} de {all.length * LEVELS.length}. Cada medalha tem bronze, prata e ouro, e vale o dobro de XP de um troféu: {[1, 2, 3].map(medalXp).join(', ').replace(/, (\d+)$/, ' e $1')}.
       </T>
       {!social?.profile && (
         <T>Para ganhar estas medalhas, crie seu perfil em Amigos e participe de uma competição.</T>

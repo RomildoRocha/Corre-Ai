@@ -11,6 +11,7 @@ import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } fr
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
 import { VALID } from './valid';
+import { totalXp } from '../src/lib/xp';
 
 const MAX_FRIENDSHIPS = 300;
 const MAX_COMPETITIONS = 100;
@@ -33,7 +34,7 @@ const totals = (r: Row, prefix: string): Totals => ({
 const person = (r: Row, isFriend = false): Person => {
   const place = [r.city, r.state].filter(Boolean).join(', ');
   const visible = place !== '' && (isFriend || r.place_visibility === 'everyone');
-  return { handle: r.handle as string, name: r.name as string, ...(visible && { place }) };
+  return { handle: r.handle as string, name: r.name as string, ...(visible && { place }), ...(typeof r.xp === 'number' && { xp: r.xp }) };
 };
 
 type Result = { response: Response; notes: Note[] };
@@ -301,7 +302,7 @@ async function search(body: Row, key: string, query: Query): Promise<People> {
   const offset = Number.isInteger(body.offset) ? Math.min(Math.max(body.offset as number, 0), 100_000) : 0;
   if (text !== '' && text.replace(/^@/, '').length < MIN_SEARCH) throw new Refused('short_search', 400);
   const { rows } = await query(
-    `SELECT handle, name, city, state, place_visibility FROM profiles p
+    `SELECT handle, name, city, state, place_visibility, xp FROM profiles p
      WHERE id <> $1 AND NOT suspended AND NOT ${BLOCKED('$1')} AND (
        (visibility <> 'private' AND handle = $2)
        OR (visibility = 'public' AND ($3 = '' OR starts_with(handle, $2) OR (NOT $4 AND strpos(${PLAIN('name')}, ${PLAIN('$3::text')}) > 0)))
@@ -380,7 +381,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
   const me = await loadMe(key, query);
   if (!me) throw new Refused('no_profile');
   const other = await findPerson(body.handle, me, query);
-  const [about, runs, results, invited] = await Promise.all([
+  const [about, awards] = await Promise.all([
     query(
       `SELECT handle, name, city, state, place_visibility, key_hash = $2 OR EXISTS (
          SELECT 1 FROM friendships f WHERE f.status = 'accepted'
@@ -388,23 +389,35 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
        ) AS close FROM profiles p WHERE id = $1`,
       [other.id, key, me.id],
     ),
+    loadAwards(other.id, query, now),
+  ]);
+  if (about.rows.length === 0) throw new Refused('unknown_handle', 404);
+  return {
+    person: person({ ...about.rows[0], xp: awards.xp }, about.rows[0].close as boolean),
+    trophies: awards.trophies, medals: awards.medals,
+  };
+}
+
+/** Troféus, medalhas e XP de uma pessoa. O XP fica guardado, para os placares não refazerem a conta de todos. */
+async function loadAwards(id: string, query: Query, now: Date) {
+  const [runs, results, invited] = await Promise.all([
     query(
       `SELECT r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source, r.run->>'fastestKmS' AS km
        FROM sync_runs r JOIN profiles p ON p.key_hash = r.key_hash WHERE p.id = $1 AND NOT r.deleted`,
-      [other.id],
+      [id],
     ),
-    loadResults(other.id, query, now),
-    loadInvited(other.id, query),
+    loadResults(id, query, now),
+    loadInvited(id, query),
   ]);
-  if (about.rows.length === 0) throw new Refused('unknown_handle', 404);
   const list = runs.rows.map((r): Run => ({
     id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s),
     fastestKmS: r.km === null ? undefined : Number(r.km), note: '', source: r.source === 'gps' ? 'gps' : 'manual',
   }));
-  return {
-    person: person(about.rows[0], about.rows[0].close as boolean),
-    trophies: trophyLevels(list, inBrazil(now), invited.ran), medals: medalLevels(results),
-  };
+  const trophies = trophyLevels(list, inBrazil(now), invited.ran);
+  const medals = medalLevels(results);
+  const xp = totalXp(trophies, medals);
+  await query('UPDATE profiles SET xp = $2 WHERE id = $1 AND xp IS DISTINCT FROM $2', [id, xp]);
+  return { trophies, medals, xp, results, invited };
 }
 
 /** Quem entregou o código já disse sim: a amizade vale na hora. Devolve false se o convite não vale. */
@@ -515,17 +528,18 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
   if (!me) {
     return {
       profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
-      openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 },
+      openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0,
     };
   }
 
+  // Antes do resto, para os placares desta resposta já virem com o meu nível de agora.
+  const { results, invited, xp } = await loadAwards(me.id, query, now);
+
   // Só saem daqui somas: nunca trajetos, horários ou anotações.
   const isAdmin = admin !== '' && me.handle === admin;
-  const [keys, groups, results, invited, code, blocked, open, people, contests] = await Promise.all([
+  const [keys, groups, code, blocked, open, people, contests] = await Promise.all([
     loadKeys(query),
     loadGroups(me, query, now),
-    loadResults(me.id, query, now),
-    loadInvited(me.id, query),
     query('SELECT invite_code FROM profiles WHERE id = $1', [me.id]),
     query(
       'SELECT p.handle, p.name FROM blocks b JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = $1 ORDER BY lower(p.name)',
@@ -533,7 +547,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     ),
     isAdmin ? query('SELECT count(*) AS n FROM reports WHERE NOT closed', []) : null,
     query(
-      `SELECT p.handle, p.name, p.city, p.state, p.place_visibility, p.allow_silent, f.status, f.from_id = $1 AS mine, s.*
+      `SELECT p.handle, p.name, p.city, p.state, p.place_visibility, p.xp, p.allow_silent, f.status, f.from_id = $1 AS mine, s.*
        FROM friendships f
        JOIN profiles p ON p.id = CASE WHEN f.from_id = $1 THEN f.to_id ELSE f.from_id END
        LEFT JOIN LATERAL (
@@ -560,7 +574,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     query(
       `SELECT c.id, c.metric, c.days, c.silent, c.gps_only, c.status, c.creator_id = $1 AS mine, c.starts_at,
          c.starts_at + c.days * interval '24 hours' AS ends_at,
-         o.handle, o.name, a.m AS me_m, a.s AS me_s, a.n AS me_n, a.x AS me_x, b.m AS them_m, b.s AS them_s, b.n AS them_n, b.x AS them_x
+         o.handle, o.name, o.xp, a.m AS me_m, a.s AS me_s, a.n AS me_n, a.x AS me_x, b.m AS them_m, b.s AS them_s, b.n AS them_n, b.x AS them_x
        FROM competitions c
        JOIN profiles o ON o.id = CASE WHEN c.creator_id = $1 THEN c.opponent_id ELSE c.creator_id END
        LEFT JOIN LATERAL (
@@ -589,6 +603,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     groups,
     results,
     invited,
+    xp,
     inviteCode: (code.rows[0]?.invite_code as string | undefined) ?? null,
     blocked: blocked.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
     suspended: me.suspended,

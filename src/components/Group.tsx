@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { metricLabel, rank, score, type Group } from '../lib/compete';
 import { colors, fonts } from '../theme';
 import { metricValue, timeUntil } from './Competition';
+import { LevelTag } from './Level';
 import { ManualSeal } from './ManualSeal';
 import { T } from './ui';
 
@@ -38,7 +39,10 @@ export function Ranking({ group: g }: { group: Group }) {
           <T variant="number" style={styles.place}>{m.place === null ? '–' : `${m.place}º`}</T>
           <View style={{ flex: 1, gap: 4 }}>
             <View style={styles.head}>
-              <T style={{ flex: 1, fontFamily: m.me ? fonts.bodyBold : fonts.body }} numberOfLines={1}>{m.me ? 'Você' : m.name}</T>
+              <View style={styles.who}>
+                <T style={{ flexShrink: 1, fontFamily: m.me ? fonts.bodyBold : fonts.body }} numberOfLines={1}>{m.me ? 'Você' : m.name}</T>
+                <LevelTag xp={m.xp} />
+              </View>
               <ManualSeal count={m.totals.manual ?? 0} />
               <T variant="number" style={{ fontSize: 22, lineHeight: 28 }}>
                 {g.metric === 'general' ? `${m.points} ${m.points === 1 ? 'ponto' : 'pontos'}` : metricValue(g.metric, m.totals)}
@@ -68,6 +72,7 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', gap: 12 },
   place: { width: 40, fontSize: 30, lineHeight: 34 },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  who: { flex: 1, flexDirection: 'row', gap: 8 },
   lane: { height: 16, backgroundColor: colors.line, borderRightWidth: 4, borderRightColor: colors.finish },
   runner: { height: 16, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
 });

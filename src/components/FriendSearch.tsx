@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { MIN_SEARCH, type People, type Person, type Social } from '../lib/compete';
 import { errorText, useAction, useSocial } from '../lib/social';
 import { colors, fonts } from '../theme';
+import { LevelTag } from './Level';
 import { SafetyLink } from './SafetyLink';
 import { Button, ErrorText, Field, T } from './ui';
 
@@ -97,7 +98,10 @@ function PersonRow({ person: p, social, busy, onAdd }: { person: Person; social:
       <View style={{ flex: 1 }}>
         <Link href={{ pathname: '/amigo/[handle]', params: { handle: p.handle } }} asChild>
           <Pressable accessibilityLabel={`Ver perfil de ${p.name}`}>
-            <T style={{ fontFamily: fonts.bodyMedium, color: colors.track }}>{p.name}</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <T style={{ flexShrink: 1, fontFamily: fonts.bodyMedium, color: colors.track }}>{p.name}</T>
+              <LevelTag xp={p.xp} />
+            </View>
             <T variant="soft">@{p.handle}</T>
             {p.place && <T variant="soft">{p.place}</T>}
           </Pressable>

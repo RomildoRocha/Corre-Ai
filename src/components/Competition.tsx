@@ -6,6 +6,8 @@ import {
 } from '../lib/compete';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
 import { colors, fonts } from '../theme';
+import { useSocial } from '../lib/social';
+import { LevelTag } from './Level';
 import { ManualSeal } from './ManualSeal';
 import { T } from './ui';
 
@@ -44,9 +46,10 @@ export function CompetitionRow({ competition: c }: { competition: Competition })
 
 /** Uma raia para cada pessoa; quem está na frente chega à linha. */
 export function Race({ competition: c }: { competition: Competition }) {
+  const { social } = useSocial();
   return (
     <View style={{ gap: 24 }}>
-      {metricsIn(c.metric).map((metric) => {
+      {metricsIn(c.metric).map((metric, i) => {
         const best = Math.max(score(metric, c.me), score(metric, c.them));
         const leader = leaderOf(metric, c.me, c.them);
         return (
@@ -56,7 +59,10 @@ export function Race({ competition: c }: { competition: Competition }) {
               ([name, totals, color, who]) => (
                 <View key={who}>
                   <View style={styles.laneText}>
-                    <T style={{ flex: 1, fontFamily: leader === who ? fonts.bodyBold : fonts.body }} numberOfLines={1}>{name}</T>
+                    <View style={styles.who}>
+                      <T style={{ flexShrink: 1, fontFamily: leader === who ? fonts.bodyBold : fonts.body }} numberOfLines={1}>{name}</T>
+                      {i === 0 && <LevelTag xp={who === 'me' ? social?.xp : c.opponent.xp} />}
+                    </View>
                     <ManualSeal count={totals.manual ?? 0} />
                     <T variant="number" style={{ fontSize: 22, lineHeight: 28 }}>{metricValue(metric, totals)}</T>
                   </View>
@@ -76,6 +82,7 @@ export function Race({ competition: c }: { competition: Competition }) {
 const styles = StyleSheet.create({
   row: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
   laneText: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  who: { flex: 1, flexDirection: 'row', gap: 8 },
   lane: { height: 16, backgroundColor: colors.line, borderRightWidth: 4, borderRightColor: colors.finish },
   runner: { height: 16, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
 });

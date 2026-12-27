@@ -6,6 +6,7 @@ import { CompetitionRow } from '../components/Competition';
 import { FriendSearch } from '../components/FriendSearch';
 import { GroupRow } from '../components/Group';
 import { ProfileForm } from '../components/ProfileForm';
+import { LevelTag } from '../components/Level';
 import { InviteLink } from '../components/InviteLink';
 import { PushSettings } from '../components/PushSettings';
 import { SafetyLink } from '../components/SafetyLink';
@@ -124,7 +125,10 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
           <Link key={f.handle} href={{ pathname: '/amigo/[handle]', params: { handle: f.handle } }} asChild>
             <Pressable style={styles.row}>
               <View style={{ flex: 1 }}>
-                <T style={{ fontFamily: fonts.bodyMedium }}>{f.name}</T>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <T style={{ flexShrink: 1, fontFamily: fonts.bodyMedium }}>{f.name}</T>
+                  <LevelTag xp={f.xp} />
+                </View>
                 <T variant="soft">@{f.handle}</T>
               </View>
               <View style={{ alignItems: 'flex-end' }}>

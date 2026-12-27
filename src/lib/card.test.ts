@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 
-import { achievements, achievementsFrom, trophyLevels } from './achievements';
+import { achievements, achievementsFrom, families, trophyLevels } from './achievements';
 import { buildCard, FORMATS, highlights, type CardOptions, type Layout } from './card';
+import { medals } from './medals';
 import { qrPath } from './qr';
 import type { Run } from './types';
+import { levelOf, nextLevelAt, totalXp } from './xp';
 
 const run = (id: string, day: number, distanceM: number, durationS: number, source: Run['source'] = 'gps'): Run =>
   ({ id, startedAt: `2026-12-${String(day).padStart(2, '0')}T10:00:00Z`, distanceM, durationS, note: '', source });
@@ -53,4 +55,13 @@ it('o troféu Pelotão sobe com 1, 10, 100 e 1000 convidados', () => {
   const at = (n: number) => trophyLevels([], new Date(), n)['Pelotão'];
   expect([0, 1, 9, 10, 99, 100, 999, 1000].map(at)).toEqual([0, 1, 1, 2, 2, 3, 3, 4]);
   expect(achievements([]).filter((a) => a.done)).toEqual([]);
+});
+
+it('o XP segue os patamares, com o dobro nas medalhas', () => {
+  expect(totalXp({ 'Pelotão': 4 }, {})).toBe(10);
+  expect(totalXp({}, { duelos: 3 })).toBe(12);
+  const all = Object.fromEntries(families(achievements([])).map((f) => [f[0].family, f.length]));
+  expect(totalXp(all, Object.fromEntries(medals([]).map((m) => [m.id, 3])))).toBe(186);
+  expect([0, 2, 3, 7, 8, 159, 160, 186].map(levelOf)).toEqual([1, 1, 2, 2, 3, 9, 10, 10]);
+  expect([0, 3, 160].map(nextLevelAt)).toEqual([3, 8, null]);
 });

@@ -80,11 +80,11 @@ it('só mostra métricas depois do aceite, e só somas', async () => {
   await addRun(BIA, 'r2', '2026-12-10T10:00:00Z', 8000, 2700);
   const before = await ok(ANA, { action: 'requestFriend', handle: '@Bia' });
   expect(before).toMatchObject({ friends: [], outgoing: [{ handle: 'bia', name: 'BIA' }] });
-  expect((await ok(BIA, { action: 'state' })).incoming).toEqual([{ handle: 'ana', name: 'ANA' }]);
+  expect((await ok(BIA, { action: 'state' })).incoming).toEqual([{ handle: 'ana', name: 'ANA', xp: 0 }]);
   await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
   const after = await ok(ANA, { action: 'state' });
   expect(after.friends).toEqual([{
-    handle: 'bia', name: 'BIA', allowsSilent: true, longestM: 0,
+    handle: 'bia', name: 'BIA', xp: 0, allowsSilent: true, longestM: 0,
     week: { distanceM: 5000, durationS: 1500, count: 1, manual: 1 }, month: { distanceM: 13000, durationS: 4200, count: 2, manual: 2 },
   }]);
   expect(JSON.stringify(after)).not.toMatch(/segredo|2026-12-26/);
@@ -261,8 +261,8 @@ it('a busca respeita quem quer ser encontrado', async () => {
 it('cidade e estado só aparecem para quem a pessoa escolheu', async () => {
   const place = { city: 'Campinas', state: 'SP' };
   await ok(BIA, profile('bia', { ...place, visibility: 'public' }));
-  expect(await find(ANA, 'bia')).toEqual([{ handle: 'bia', name: 'BIA' }]);
-  expect((await ok(ANA, { action: 'requestFriend', handle: 'bia' })).outgoing).toEqual([{ handle: 'bia', name: 'BIA' }]);
+  expect(await find(ANA, 'bia')).toEqual([{ handle: 'bia', name: 'BIA', xp: 0 }]);
+  expect((await ok(ANA, { action: 'requestFriend', handle: 'bia' })).outgoing).toEqual([{ handle: 'bia', name: 'BIA', xp: 0 }]);
   await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
   expect((await ok(ANA, { action: 'state' })).friends[0].place).toBe('Campinas, SP');
   await ok(BIA, profile('bia', { ...place, placeVisibility: 'everyone' }));
@@ -278,7 +278,7 @@ it('salvar sem os campos novos não muda a privacidade', async () => {
 it('a lista de pessoas mostra só quem é público, em páginas', async () => {
   await ok(BIA, profile('bia', { visibility: 'public', city: 'Recife' }));
   await ok(CAIO, profile('caio', { visibility: 'private' }));
-  expect(await find(ANA, '')).toEqual([{ handle: 'bia', name: 'BIA' }]);
+  expect(await find(ANA, '')).toEqual([{ handle: 'bia', name: 'BIA', xp: 0 }]);
   expect(await find(BIA, '')).toEqual([]);
   await db.exec(`INSERT INTO sync_accounts (key_hash) SELECT 'k' || i FROM generate_series(1, 35) i;
     INSERT INTO profiles (key_hash, handle, name, visibility) SELECT 'k' || i, 'pessoa' || i, 'Pessoa', 'public' FROM generate_series(1, 35) i`);
@@ -484,7 +484,7 @@ it('o perfil mostra os níveis a quem pode encontrar a pessoa, e só os níveis'
   await addRun(BIA, 'b', '2026-12-10T10:00:00Z', 5000, 1700, 'gps');
   await ok(BIA, profile('bia', { city: 'Campinas', placeVisibility: 'friends' }));
   const seen = await open(ANA, 'bia');
-  expect(seen.body.person).toEqual({ handle: 'bia', name: 'BIA' });
+  expect(seen.body.person).toEqual({ handle: 'bia', name: 'BIA', xp: 5 });
   expect(seen.body.trophies).toMatchObject({ Passada: 2, 'Fôlego': 0, Estrada: 0, Largada: 1 });
   expect(Object.values(seen.body.medals)).toEqual([0, 0, 0, 0, 0, 0]);
   expect(JSON.stringify(seen.body)).not.toMatch(/2026|segredo|6000/);
@@ -590,4 +590,23 @@ it('convite com código faz a amizade valer na hora, e só quem correu com GPS c
   expect(await refused(BIA, { action: 'acceptInvite', code: fresh })).toBe('bad_invite');
   caio = await ok(CAIO, { action: 'deleteProfile' });
   expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 0, ran: 0 });
+});
+
+it('o XP aparece para amigos e nos placares, e some para quem ainda não abriu o app', async () => {
+  await befriend();
+  await addRun(BIA, 'a', TODAY, 5000, 1700, 'gps');
+  // Passada II, Largada I e Flecha I: 1 + 2 + 1 + 1.
+  await db.exec("UPDATE profiles SET xp = NULL WHERE handle = 'bia'");
+  expect((await ok(ANA, { action: 'state' })).friends[0].xp).toBeUndefined();
+  expect((await ok(BIA, { action: 'state' })).xp).toBe(5);
+  await ok(ANA, { ...invite, silent: true });
+  await ok(ANA, { action: 'createGroup', name: 'Turma', handles: ['bia'], metric: 'distance', days: 3, gpsOnly: false, startsAt: TODAY });
+  const ana = await ok(ANA, { action: 'state' });
+  expect([ana.xp, ana.friends[0].xp, ana.competitions[0].opponent.xp]).toEqual([0, 5, 5]);
+  expect(ana.groups[0].members.map((m) => [m.handle, m.xp])).toEqual([['ana', 0], ['bia', 5]]);
+  // Abrir o perfil refaz a conta na hora: Passada III e Fôlego I.
+  await addRun(BIA, 'b', TODAY, 10100, 3700, 'gps');
+  const res = (await handleSocial(post(ANA, { action: 'person', handle: 'bia' }), query, NOW)).response;
+  expect(((await res.json()) as PersonProfile).person.xp).toBe(9);
+  expect((await ok(ANA, { action: 'state' })).friends[0].xp).toBe(9);
 });
