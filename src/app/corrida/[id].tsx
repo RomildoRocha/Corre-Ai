@@ -6,7 +6,7 @@ import { Predictions, RunComparison } from '../../components/Insights';
 import { RouteMap } from '../../components/RouteMap';
 import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
-import { achievements } from '../../lib/achievements';
+import { achievementsFrom } from '../../lib/achievements';
 import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/format';
 import { loadTrack } from '../../lib/storage';
 import { useStore } from '../../lib/store';
@@ -53,7 +53,7 @@ export default function RunDetail() {
     );
   }
 
-  const medals = achievements(runs).filter((a) => a.run?.id === run.id);
+  const medals = achievementsFrom(runs, run.id);
   const fastest = track ? Math.min(...track.splits) : 0;
   const slowest = track ? Math.max(...track.splits) : 0;
 
