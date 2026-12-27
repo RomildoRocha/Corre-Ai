@@ -1,0 +1,92 @@
+export type Metric = 'distance' | 'time' | 'pace' | 'general';
+export type SingleMetric = Exclude<Metric, 'general'>;
+export type Totals = { distanceM: number; durationS: number; count: number };
+
+export type Profile = { handle: string; name: string; allowSilent: boolean };
+export type Person = { handle: string; name: string };
+export type Friend = Person & { allowsSilent: boolean; week: Totals; month: Totals; longestM: number };
+export type Competition = {
+  id: string;
+  metric: Metric;
+  days: number;
+  silent: boolean;
+  /** Se fui eu que criei. */
+  mine: boolean;
+  status: 'pending' | 'declined' | 'active' | 'finished';
+  opponent: Person;
+  startsAt: string | null;
+  endsAt: string | null;
+  me: Totals;
+  them: Totals;
+};
+export type Social = {
+  profile: Profile | null;
+  friends: Friend[];
+  /** Pedidos de amizade que recebi e que enviei. */
+  incoming: Person[];
+  outgoing: Person[];
+  competitions: Competition[];
+};
+
+export type SocialAction =
+  | { action: 'state' }
+  | { action: 'saveProfile'; handle: string; name: string; allowSilent: boolean }
+  | { action: 'deleteProfile' }
+  | { action: 'requestFriend'; handle: string }
+  | { action: 'answerFriend'; handle: string; accept: boolean }
+  | { action: 'removeFriend'; handle: string }
+  | { action: 'createCompetition'; handle: string; metric: Metric; days: number; silent: boolean; startsAt: string }
+  | { action: 'answerCompetition'; id: string; accept: boolean; startsAt: string }
+  | { action: 'removeCompetition'; id: string };
+
+export const METRICS: { value: Metric; label: string; detail: string }[] = [
+  { value: 'distance', label: 'Distância', detail: 'Vence quem correr mais quilômetros.' },
+  { value: 'time', label: 'Tempo de atividade', detail: 'Vence quem passar mais tempo correndo.' },
+  { value: 'pace', label: 'Ritmo', detail: 'Vence o melhor ritmo médio, a partir de 1 km corrido no período.' },
+  { value: 'general', label: 'Geral', detail: 'Distância, tempo e ritmo valem um ponto cada. Vence quem fizer mais pontos.' },
+];
+export const DURATIONS: { value: number; label: string }[] = [
+  { value: 1, label: 'Só hoje' },
+  { value: 3, label: '3 dias' },
+  { value: 7, label: '1 semana' },
+  { value: 30, label: '1 mês' },
+];
+
+export const MIN_PACE_DISTANCE_M = 1000;
+
+/** Tira o @ e padroniza. Null se não for um @ possível. */
+export function normalizeHandle(text: string): string | null {
+  const handle = text.trim().replace(/^@/, '').toLowerCase();
+  return /^[a-z0-9_.]{3,20}$/.test(handle) ? handle : null;
+}
+
+/** Quanto maior, melhor. No ritmo, é a velocidade; zero se ainda não vale. */
+export function score(metric: SingleMetric, t: Totals): number {
+  if (metric === 'distance') return t.distanceM;
+  if (metric === 'time') return t.durationS;
+  return t.distanceM >= MIN_PACE_DISTANCE_M && t.durationS > 0 ? t.distanceM / t.durationS : 0;
+}
+
+export type Leader = 'me' | 'them' | 'tie';
+const compare = (a: number, b: number): Leader => (a === b ? 'tie' : a > b ? 'me' : 'them');
+
+export function leaderOf(metric: SingleMetric, me: Totals, them: Totals): Leader {
+  return compare(score(metric, me), score(metric, them));
+}
+
+export const metricsIn = (metric: Metric): SingleMetric[] =>
+  metric === 'general' ? ['distance', 'time', 'pace'] : [metric];
+
+export function standing(metric: Metric, me: Totals, them: Totals): { leader: Leader; points: [me: number, them: number] } {
+  const leaders = metricsIn(metric).map((m) => leaderOf(m, me, them));
+  const points: [number, number] = [
+    leaders.filter((l) => l === 'me').length,
+    leaders.filter((l) => l === 'them').length,
+  ];
+  return { leader: compare(points[0], points[1]), points };
+}
+
+/** Meia-noite de hoje no fuso de quem está usando: corridas de hoje cedo também contam. */
+export function startOfToday(now: Date): string {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+}

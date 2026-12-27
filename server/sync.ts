@@ -1,16 +1,8 @@
-/// <reference types="node" />
-import { createHash } from 'node:crypto';
-
 import { isRun, isTrack } from '../src/lib/backup';
-import { mergeRecords, normalizeCode, type Goal, type RunRecord, type SyncResponse } from '../src/lib/records';
+import { mergeRecords, type Goal, type RunRecord, type SyncResponse } from '../src/lib/records';
+import { accountKey, fail, readJson, type Query } from './http';
 
-/** O que o servidor precisa do Postgres; nos testes é o PGlite. */
-export type Query = (text: string, params: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
-
-const MAX_BODY = 3_000_000;
 const MAX_RECORDS = 10_000;
-
-const fail = (status: number, error: string) => Response.json({ error }, { status });
 
 const isVersion = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
@@ -20,7 +12,11 @@ function parseRecord(value: unknown): RunRecord | null {
   if (typeof r.id !== 'string' || r.id === '' || r.id.length > 64) return null;
   if (r.run === null) return { id: r.id, updatedAt: r.updatedAt, run: null };
   if (!isRun(r.run) || r.run.id !== r.id || r.run.note.length > 10_000) return null;
-  const { id, startedAt, distanceM, durationS, note, source } = r.run;
+  const { id, distanceM, durationS, note, source } = r.run;
+  // Num formato só, para o Postgres poder comparar datas.
+  const date = new Date(r.run.startedAt);
+  if (date.getUTCFullYear() < 1970 || date.getUTCFullYear() > 2200) return null;
+  const startedAt = date.toISOString();
   return { id, updatedAt: r.updatedAt, run: { id, startedAt, distanceM, durationS, note, source } };
 }
 
@@ -32,21 +28,9 @@ function parseGoal(value: unknown): Goal | null {
     : null;
 }
 
-async function readJson(req: Request): Promise<unknown> {
-  const text = await req.text();
-  if (text.length > MAX_BODY) return undefined;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 export async function handleSync(req: Request, trackId: string | undefined, query: Query): Promise<Response> {
-  const code = normalizeCode((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''));
-  if (!code) return fail(401, 'invalid_code');
-  // O código em si nunca é guardado.
-  const key = createHash('sha256').update(code).digest('hex');
+  const key = accountKey(req);
+  if (!key) return fail(401, 'invalid_code');
 
   if (trackId !== undefined) return handleTrack(req, trackId, key, query);
 

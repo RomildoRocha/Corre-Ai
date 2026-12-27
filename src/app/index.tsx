@@ -2,6 +2,7 @@ import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { CompetitionRow } from '../components/Competition';
 import { Records } from '../components/Insights';
 import { Button, Screen, T } from '../components/ui';
 import { WeeksChart } from '../components/WeeksChart';
@@ -9,12 +10,14 @@ import { WeekTrack } from '../components/WeekTrack';
 import { formatDay, formatDuration, formatKm, formatKmShort, formatMonth, formatPace } from '../lib/format';
 import { groupByMonth, weeklyTotals } from '../lib/stats';
 import { loadDraft } from '../lib/storage';
+import { invitesFor, useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
 import type { Run } from '../lib/types';
 import { colors, fonts } from '../theme';
 
 export default function Home() {
   const { runs, goalM } = useStore();
+  const { social } = useSocial();
   const wide = useWindowDimensions().width >= 900;
   const [hasDraft, setHasDraft] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -26,13 +29,19 @@ export default function Home() {
     }, []),
   );
 
+  // Pedidos e convites esperando uma resposta minha.
+  const waiting = social ? social.incoming.length + invitesFor(social).length : 0;
+  const playing = social?.competitions.filter((c) => c.status === 'active') ?? [];
   const weeks = weeklyTotals(runs, 12, now);
 
   return (
     <Screen title="Corre Aí" back={false} wide={wide}>
       <View style={styles.header}>
         <T variant="title" accessibilityRole="header">Corre Aí</T>
-        <Link href="/ajustes" style={styles.link}>Ajustes</Link>
+        <View style={styles.links}>
+          <Link href="/amigos" style={styles.link}>{waiting > 0 ? `Amigos (${waiting})` : 'Amigos'}</Link>
+          <Link href="/ajustes" style={styles.link}>Ajustes</Link>
+        </View>
       </View>
       <View style={wide ? styles.columns : styles.stack}>
         <View style={[styles.stack, wide && styles.column]}>
@@ -41,6 +50,12 @@ export default function Home() {
             <Button label={hasDraft ? 'Continuar corrida em andamento' : 'Gravar com GPS'} onPress={() => router.push('/gravar')} />
             <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
           </View>
+          {playing.length > 0 && (
+            <View>
+              <T variant="heading" style={{ paddingBottom: 6 }}>Competições em andamento</T>
+              {playing.map((c) => <CompetitionRow key={c.id} competition={c} />)}
+            </View>
+          )}
           {runs.length > 0 && <WeeksChart weeks={weeks} goalM={goalM} />}
           {runs.length > 0 && <Records runs={runs} />}
         </View>
@@ -84,6 +99,7 @@ function RunRow({ run }: { run: Run }) {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  links: { flexDirection: 'row', gap: 20 },
   link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
   columns: { flexDirection: 'row', gap: 56, alignItems: 'flex-start' },
   column: { flex: 1 },

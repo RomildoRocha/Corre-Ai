@@ -1,0 +1,89 @@
+import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+
+import { api, ApiError } from './api';
+import type { Competition, Social, SocialAction } from './compete';
+import { useStore } from './store';
+
+type SocialStore = {
+  /** Null enquanto carrega, sem sincronização ou sem internet. */
+  social: Social | null;
+  failed: boolean;
+  act: (action: SocialAction) => Promise<Social>;
+};
+
+const SocialContext = createContext<SocialStore | null>(null);
+
+export function SocialProvider({ children }: PropsWithChildren) {
+  const { sync } = useStore();
+  const { code, lastAt } = sync;
+  const [loaded, setLoaded] = useState<{ code: string; social: Social } | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const act = useCallback(async (action: SocialAction) => {
+    if (!code) throw new ApiError('unknown_code');
+    const social = (await api(code, 'POST', '/social', action)) as Social;
+    setLoaded({ code, social });
+    setFailed(false);
+    return social;
+  }, [code]);
+
+  // Atualiza depois de cada sincronização, que é quando os números mudam.
+  useEffect(() => {
+    if (!code || !lastAt) return;
+    let current = true;
+    api(code, 'POST', '/social', { action: 'state' } satisfies SocialAction).then(
+      (social) => {
+        if (!current) return;
+        setLoaded({ code, social: social as Social });
+        setFailed(false);
+      },
+      () => { if (current) setFailed(true); },
+    );
+    return () => { current = false; };
+  }, [code, lastAt]);
+
+  const value = useMemo(
+    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act }),
+    [loaded, code, failed, act],
+  );
+  return <SocialContext value={value}>{children}</SocialContext>;
+}
+
+export function useSocial(): SocialStore {
+  const value = use(SocialContext);
+  if (!value) throw new Error('useSocial precisa estar dentro de SocialProvider');
+  return value;
+}
+
+/** Convites de competição esperando a minha resposta. */
+export const invitesFor = (social: Social): Competition[] =>
+  social.competitions.filter((c) => c.status === 'pending' && !c.mine);
+
+const MESSAGES: Record<string, string> = {
+  handle_taken: 'Esse @ já está em uso. Escolha outro.',
+  invalid_profile: 'O @ precisa ter de 3 a 20 letras sem acento, números, ponto ou sublinhado.',
+  unknown_handle: 'Ninguém usa esse @. Confira com a pessoa.',
+  self: 'Esse é o seu próprio @.',
+  not_friends: 'Vocês não são mais amigos aqui.',
+  silent_off: 'Essa pessoa não permite competição silenciosa. Envie um convite.',
+  too_many: 'Você chegou ao limite. Remova alguns itens antigos e tente de novo.',
+};
+
+/** Controla a espera e a mensagem de erro de uma ação. */
+export function useAction() {
+  const { act } = useSocial();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run(action: SocialAction, onDone?: () => void) {
+    setBusy(true);
+    setError(null);
+    try {
+      await act(action);
+      onDone?.();
+    } catch (e) {
+      setError(MESSAGES[e instanceof ApiError ? e.code : ''] ?? 'Não foi possível falar com a nuvem. Confira a internet e tente de novo.');
+    }
+    setBusy(false);
+  }
+  return { run, busy, error, setError };
+}

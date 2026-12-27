@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { ApiError } from '../lib/api';
 import { formatCode, normalizeCode } from '../lib/records';
 import { useStore, type SyncState } from '../lib/store';
-import { SyncError } from '../lib/sync';
 import { colors } from '../theme';
 import { Button, ConfirmButton, ErrorText, Field, T } from './ui';
 
@@ -30,7 +30,7 @@ export function SyncSettings() {
       await task();
     } catch (e) {
       setError(
-        e instanceof SyncError && e.kind === 'unknown_code'
+        e instanceof ApiError && e.code === 'unknown_code'
           ? 'Nenhuma sincronização com este código. Confira o que aparece no outro aparelho.'
           : 'Não foi possível falar com a nuvem. Confira a internet e tente de novo.',
       );
@@ -50,7 +50,7 @@ export function SyncSettings() {
           <T variant="soft">Digite este código no outro aparelho</T>
           <T variant="number" selectable style={styles.codeText}>{code}</T>
         </View>
-        <T variant="soft">Quem tiver o código vê suas corridas e trajetos. Guarde só para você.</T>
+        <T variant="soft">Quem tiver o código vê suas corridas e trajetos e entra no seu perfil. Guarde só para você.</T>
         {Platform.OS === 'web' && (
           <Button
             label={copied ? 'Código copiado' : 'Copiar código'}
@@ -66,7 +66,7 @@ export function SyncSettings() {
         />
         <ConfirmButton
           label="Apagar da nuvem"
-          question="Apagar suas corridas da nuvem e parar a sincronização em todos os aparelhos? O que já está em cada aparelho continua lá."
+          question="Apagar suas corridas da nuvem e parar a sincronização em todos os aparelhos? Seu perfil, amigos e competições também são apagados. O que já está em cada aparelho continua lá."
           confirm="Apagar"
           onConfirm={() => run(() => stopSync({ deleteCloud: true }))}
         />

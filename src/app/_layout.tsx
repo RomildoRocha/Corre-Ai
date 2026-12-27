@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { SocialProvider } from '../lib/social';
 import { StoreProvider } from '../lib/store';
 import { colors } from '../theme';
 
@@ -31,7 +32,9 @@ export default function RootLayout() {
   return (
     <StoreProvider onError={onError}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+      <SocialProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+      </SocialProvider>
     </StoreProvider>
   );
 }

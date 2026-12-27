@@ -103,6 +103,28 @@ export function Field({ label, suffix, style, ...props }: TextInputProps & { lab
   );
 }
 
+export function Choices<V extends string | number>({ label, options, value, onChange }: {
+  label: string; options: { value: V; label: string }[]; value: V; onChange: (value: V) => void;
+}) {
+  return (
+    <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <T variant="heading">{label}</T>
+      <View style={styles.choices}>
+        {options.map((o) => {
+          const checked = o.value === value;
+          return (
+            <Pressable
+              key={o.value} accessibilityRole="radio" accessibilityState={{ checked }} aria-checked={checked}
+              onPress={() => onChange(o.value)} style={[styles.choice, checked && styles.buttonPrimary]}>
+              <T style={[styles.buttonText, checked && { color: colors.surface }]}>{o.label}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export function ErrorText({ children }: { children: string | null }) {
   return children ? (
     <T accessibilityRole="alert" style={{ color: colors.danger, fontFamily: fonts.bodyMedium }}>{children}</T>
@@ -138,6 +160,11 @@ const styles = StyleSheet.create({
   },
   buttonPrimary: { backgroundColor: colors.track, borderColor: colors.track },
   buttonText: { fontFamily: fonts.bodyBold, color: colors.track, textAlign: 'center' },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: {
+    minHeight: 46, borderRadius: 8, paddingHorizontal: 16, justifyContent: 'center',
+    borderWidth: 1.5, borderColor: colors.trackEmpty, backgroundColor: colors.surface,
+  },
   inputRow: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
     borderWidth: 1.5, borderColor: colors.trackEmpty, borderRadius: 8,

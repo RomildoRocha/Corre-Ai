@@ -1,0 +1,147 @@
+/// <reference types="node" />
+import { PGlite } from '@electric-sql/pglite';
+import { readdirSync, readFileSync } from 'node:fs';
+import { beforeAll, beforeEach, expect, it } from 'vitest';
+
+import { leaderOf, normalizeHandle, standing, type Social, type SocialAction } from '../src/lib/compete';
+import { handleSocial } from './social';
+import { handleSync } from './sync';
+
+const db = new PGlite();
+const query = (text: string, params: unknown[]) => db.query<Record<string, unknown>>(text, params);
+const ANA = 'AAAA1234EFGH5678JKMN';
+const BIA = 'BBBB1234EFGH5678JKMN';
+const CAIO = 'CCCC1234EFGH5678JKMN';
+const NOW = new Date('2026-12-27T15:00:00Z');
+const TODAY = '2026-12-27T03:00:00.000Z';
+
+const post = (code: string, body: unknown) =>
+  new Request('https://x/', { method: 'POST', headers: { authorization: `Bearer ${code}` }, body: JSON.stringify(body) });
+const call = (code: string, action: SocialAction, now = NOW) => handleSocial(post(code, action), query, now);
+const ok = async (code: string, action: SocialAction, now = NOW): Promise<Social> => {
+  const res = await call(code, action, now);
+  expect(res.status, await res.clone().text()).toBe(200);
+  return res.json();
+};
+const refused = async (code: string, action: SocialAction) => (await (await call(code, action)).json()).error;
+const addRun = (code: string, id: string, startedAt: string, distanceM: number, durationS: number) =>
+  handleSync(post(code, {
+    create: true, goal: null,
+    records: [{ id, updatedAt: 1, run: { id, startedAt, distanceM, durationS, note: 'segredo', source: 'manual' } }],
+  }), undefined, query);
+const befriend = async () => {
+  await ok(ANA, { action: 'requestFriend', handle: '@Bia' });
+  await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
+};
+const invite = { action: 'createCompetition', handle: 'bia', metric: 'general', days: 3, silent: false, startsAt: TODAY } as const;
+
+beforeAll(async () => {
+  const dir = 'netlify/database/migrations/';
+  for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(dir + file, 'utf8'));
+}, 30000);
+beforeEach(async () => {
+  await db.exec('DELETE FROM sync_accounts');
+  for (const [code, handle] of [[ANA, 'ana'], [BIA, 'bia'], [CAIO, 'caio']]) {
+    await handleSync(post(code, { create: true, records: [], goal: null }), undefined, query);
+    await ok(code, { action: 'saveProfile', handle, name: handle.toUpperCase(), allowSilent: true });
+  }
+});
+
+it('não deixa repetir @ e aceita trocar o próprio', async () => {
+  expect(await refused(BIA, { action: 'saveProfile', handle: '@ANA', name: 'x', allowSilent: true })).toBe('handle_taken');
+  expect(await refused(BIA, { action: 'saveProfile', handle: 'a b', name: 'x', allowSilent: true })).toBe('invalid_profile');
+  expect((await ok(BIA, { action: 'saveProfile', handle: 'bia.r', name: 'Bia', allowSilent: false })).profile)
+    .toEqual({ handle: 'bia.r', name: 'Bia', allowSilent: false });
+  expect(normalizeHandle(' @Ana_1 ')).toBe('ana_1');
+});
+
+it('só mostra métricas depois do aceite, e só somas', async () => {
+  await addRun(BIA, 'r1', '2026-12-26T10:00:00Z', 5000, 1500);
+  await addRun(BIA, 'r2', '2026-12-10T10:00:00Z', 8000, 2700);
+  const before = await ok(ANA, { action: 'requestFriend', handle: '@Bia' });
+  expect(before).toMatchObject({ friends: [], outgoing: [{ handle: 'bia', name: 'BIA' }] });
+  expect((await ok(BIA, { action: 'state' })).incoming).toEqual([{ handle: 'ana', name: 'ANA' }]);
+  await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
+  const after = await ok(ANA, { action: 'state' });
+  expect(after.friends).toEqual([{
+    handle: 'bia', name: 'BIA', allowsSilent: true, longestM: 8000,
+    week: { distanceM: 5000, durationS: 1500, count: 1 }, month: { distanceM: 13000, durationS: 4200, count: 2 },
+  }]);
+  expect(JSON.stringify(after)).not.toMatch(/segredo|2026-12-26/);
+});
+
+it('ninguém aceita o próprio pedido, e recusa não vira insistência', async () => {
+  await ok(ANA, { action: 'requestFriend', handle: 'bia' });
+  await ok(ANA, { action: 'answerFriend', handle: 'bia', accept: true });
+  expect((await ok(ANA, { action: 'state' })).friends).toEqual([]);
+  await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: false });
+  await ok(ANA, { action: 'removeFriend', handle: 'bia' });
+  expect((await ok(ANA, { action: 'requestFriend', handle: 'bia' })).outgoing).toHaveLength(1);
+  expect((await ok(BIA, { action: 'state' })).incoming).toEqual([]);
+  // Quem recusou pode mudar de ideia.
+  expect((await ok(BIA, { action: 'requestFriend', handle: 'ana' })).friends).toHaveLength(1);
+});
+
+it('recusa @ desconhecido, a si mesmo e competir com quem não é amigo', async () => {
+  expect(await refused(ANA, { action: 'requestFriend', handle: 'ninguem' })).toBe('unknown_handle');
+  expect(await refused(ANA, { action: 'requestFriend', handle: 'ana' })).toBe('self');
+  expect(await refused(ANA, invite)).toBe('not_friends');
+  expect(await refused(ANA, { ...invite, silent: true })).toBe('not_friends');
+});
+
+it('o convite começa quando é aceito e conta só o período', async () => {
+  await befriend();
+  await addRun(ANA, 'cedo', '2026-12-27T09:00:00Z', 5000, 1500);
+  await addRun(ANA, 'ontem', '2026-12-26T09:00:00Z', 9000, 3000);
+  await addRun(BIA, 'fim', '2026-12-30T02:59:59Z', 6000, 2100);
+  await addRun(BIA, 'depois', '2026-12-30T03:00:00Z', 7000, 2100);
+  const [sent] = (await ok(ANA, invite)).competitions;
+  expect(sent).toMatchObject({ status: 'pending', mine: true, endsAt: null });
+  await ok(ANA, { action: 'answerCompetition', id: sent.id, accept: true, startsAt: TODAY });
+  expect((await ok(ANA, { action: 'state' })).competitions[0].status).toBe('pending');
+  const [c] = (await ok(BIA, { action: 'answerCompetition', id: sent.id, accept: true, startsAt: TODAY })).competitions;
+  expect(c).toMatchObject({
+    status: 'active', mine: false, endsAt: '2026-12-30T03:00:00.000Z',
+    me: { distanceM: 6000, durationS: 2100, count: 1 }, them: { distanceM: 5000, durationS: 1500, count: 1 },
+  });
+  const later = await ok(ANA, { action: 'state' }, new Date('2026-12-30T03:00:00Z'));
+  expect(later.competitions[0].status).toBe('finished');
+});
+
+it('a silenciosa só aparece para quem criou e respeita a escolha do amigo', async () => {
+  await befriend();
+  const [c] = (await ok(ANA, { ...invite, silent: true })).competitions;
+  expect(c).toMatchObject({ status: 'active', silent: true });
+  expect((await ok(BIA, { action: 'state' })).competitions).toEqual([]);
+  await ok(BIA, { action: 'removeCompetition', id: c.id });
+  expect((await ok(ANA, { action: 'state' })).competitions).toHaveLength(1);
+  await ok(BIA, { action: 'saveProfile', handle: 'bia', name: 'BIA', allowSilent: false });
+  expect((await ok(ANA, { action: 'state' })).competitions).toEqual([]);
+  expect(await refused(ANA, { ...invite, silent: true })).toBe('silent_off');
+});
+
+it('terceiros não mexem, e desfazer a amizade encerra tudo', async () => {
+  await befriend();
+  const [c] = (await ok(ANA, invite)).competitions;
+  await ok(CAIO, { action: 'removeCompetition', id: c.id });
+  await ok(CAIO, { action: 'answerCompetition', id: c.id, accept: true, startsAt: TODAY });
+  expect((await ok(ANA, { action: 'state' })).competitions[0].status).toBe('pending');
+  const after = await ok(BIA, { action: 'removeFriend', handle: 'ana' });
+  expect(after).toMatchObject({ friends: [], competitions: [] });
+});
+
+it('recusa competição inválida', async () => {
+  await befriend();
+  expect(await refused(ANA, { ...invite, days: 2 })).toBe('invalid_body');
+  expect(await refused(ANA, { ...invite, silent: true, startsAt: '2026-12-01T00:00:00Z' })).toBe('invalid_body');
+});
+
+it('calcula quem está na frente', () => {
+  const a = { distanceM: 10000, durationS: 3600, count: 2 };
+  const b = { distanceM: 5000, durationS: 1500, count: 1 };
+  const none = { distanceM: 0, durationS: 0, count: 0 };
+  expect(standing('general', a, b)).toEqual({ leader: 'me', points: [2, 1] });
+  expect(leaderOf('pace', a, b)).toBe('them');
+  expect(leaderOf('pace', { distanceM: 400, durationS: 60, count: 1 }, b)).toBe('them');
+  expect(standing('distance', none, none).leader).toBe('tie');
+});

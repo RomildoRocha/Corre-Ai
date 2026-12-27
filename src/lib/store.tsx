@@ -4,11 +4,12 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 
+import { ApiError } from './api';
 import type { Backup } from './backup';
 import { coalesce } from './coalesce';
 import { CODE_LENGTH, codeFromBytes } from './records';
 import * as storage from './storage';
-import { deleteCloudData, SyncError, syncOnce, syncTracks } from './sync';
+import { deleteCloudData, syncOnce, syncTracks } from './sync';
 import type { Run, Track } from './types';
 
 export type SyncState = {
@@ -49,7 +50,7 @@ export function StoreProvider({ children, onError }: PropsWithChildren<{ onError
       await syncTracks(code, result.tracks);
       setSync((s) => (s.code === code ? { code, status: 'ok', lastAt: new Date() } : s));
     } catch (e) {
-      if (e instanceof SyncError && e.kind === 'unknown_code') {
+      if (e instanceof ApiError && e.code === 'unknown_code') {
         await storage.clearSyncCode();
         setSync({ code: null, status: 'removed', lastAt: null });
       } else {
