@@ -2,6 +2,7 @@ import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { AndroidDownload } from '../components/AndroidDownload';
 import { CompetitionRow } from '../components/Competition';
 import { GroupRow } from '../components/Group';
 import { Records } from '../components/Insights';
@@ -52,6 +53,7 @@ export default function Home() {
           <View style={styles.actions}>
             <RecordingNow />
             <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
+            <AndroidDownload />
           </View>
           {playing.length + groups.length > 0 && (
             <View>
