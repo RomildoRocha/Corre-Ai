@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { CompetitionRow, metricValue } from '../../components/Competition';
 import { NeedsSocial } from '../../components/NeedsSocial';
+import { SafetyLink } from '../../components/SafetyLink';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
 import type { Totals } from '../../lib/compete';
 import { formatDuration, formatKm } from '../../lib/format';
@@ -43,6 +44,7 @@ export default function FriendScreen() {
         confirm="Desfazer"
         onConfirm={() => run({ action: 'removeFriend', handle: friend.handle })}
       />
+      <SafetyLink person={friend} />
     </Screen>
   );
 }

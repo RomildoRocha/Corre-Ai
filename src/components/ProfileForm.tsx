@@ -8,7 +8,7 @@ import { Button, Choices, ErrorText, Field, T } from './ui';
 export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?: () => void }) {
   const [name, setName] = useState(initial?.name ?? '');
   const [handle, setHandle] = useState(initial ? `@${initial.handle}` : '');
-  const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? 'handle');
+  const [visibility, setVisibility] = useState<Visibility>(initial?.visibility ?? 'public');
   const [city, setCity] = useState(initial?.city ?? '');
   const [state, setState] = useState(initial?.state ?? '');
   const [placeVisibility, setPlaceVisibility] = useState<PlaceVisibility>(initial?.placeVisibility ?? 'friends');

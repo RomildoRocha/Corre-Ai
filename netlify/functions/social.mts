@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { getDatabase } from '@netlify/database';
 import type { Config, Context } from '@netlify/functions';
 
@@ -10,7 +11,7 @@ const query: Query = (text, params) => db.pool.query(text, params);
 
 export default async (req: Request, context: Context) => {
   try {
-    const { response, notes } = await handleSocial(req, query);
+    const { response, notes } = await handleSocial(req, query, new Date(), process.env.ADMIN_HANDLE);
     // O teste espera, para dizer à pessoa se funcionou. O resto não segura a resposta.
     if (notes[0]?.tag === TEST_TAG) {
       const results = await deliver(notes, query, await webPushSender(query));

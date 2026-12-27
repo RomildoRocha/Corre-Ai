@@ -21,7 +21,7 @@ const post = (code: string, body: unknown) =>
   new Request('https://x/', { method: 'POST', headers: { authorization: `Bearer ${code}` }, body: JSON.stringify(body) });
 let notes: Note[] = [];
 const call = async (code: string, action: SocialAction, now = NOW) => {
-  const result = await handleSocial(post(code, action), query, now);
+  const result = await handleSocial(post(code, action), query, now, 'dona');
   notes.push(...result.notes);
   return result.response;
 };
@@ -283,4 +283,52 @@ it('a lista de pessoas mostra só quem é público, em páginas', async () => {
   const second = await find(ANA, '', 30);
   expect([first.length, second.length]).toEqual([30, 6]);
   expect(new Set([...first, ...second].map((p) => p.handle)).size).toBe(36);
+});
+
+it('bloquear corta tudo nos dois sentidos, sem avisar', async () => {
+  await befriend();
+  await ok(ANA, invite);
+  await ok(BIA, { ...invite, handle: 'ana', silent: true });
+  notes = [];
+  const after = await ok(ANA, { action: 'block', handle: 'bia' });
+  expect(after).toMatchObject({ friends: [], competitions: [], blocked: [{ handle: 'bia', name: 'BIA' }] });
+  expect(await ok(BIA, { action: 'state' })).toMatchObject({ friends: [], competitions: [], blocked: [] });
+  expect(notes).toEqual([]);
+  expect(await find(BIA, '@ana')).toEqual([]);
+  expect(await find(ANA, '@bia')).toEqual([]);
+  expect(await refused(BIA, { action: 'requestFriend', handle: 'ana' })).toBe('unknown_handle');
+  await ok(BIA, { action: 'unblock', handle: 'ana' });
+  expect(await find(BIA, '@ana')).toEqual([]);
+  await ok(ANA, { action: 'unblock', handle: 'bia' });
+  expect(await find(BIA, '@ana')).toHaveLength(1);
+});
+
+it('denúncia chega só a quem administra, que pode suspender e reativar', async () => {
+  const report = { action: 'report', handle: 'bia', reason: 'name', details: ' feio ', block: true } as const;
+  const list = async (code: string) => (await handleSocial(post(code, { action: 'reports' }), query, NOW, 'dona')).response;
+  const DONA = 'DDDD1234EFGH5678JKMN';
+  await handleSync(post(DONA, { create: true, records: [], goal: null }), undefined, query);
+  // O @ da administração é reservado: aqui ele já existia antes de ser configurado.
+  expect(await refused(DONA, profile('dona'))).toBe('handle_taken');
+  await handleSocial(post(DONA, profile('dona')), query, NOW);
+  await ok(DONA, profile('dona', { name: 'Dona' }));
+
+  await ok(ANA, report);
+  expect(titles()).toEqual(['Nova denúncia no Corre Aí']);
+  expect((await ok(BIA, { action: 'state' })).openReports).toBeNull();
+  expect((await list(BIA)).status).toBe(403);
+  expect(await refused(BIA, { action: 'setSuspended', handle: 'ana', suspended: true })).toBe('forbidden');
+  expect(await refused(CAIO, { ...report, reason: 'x' as 'name' })).toBe('invalid_body');
+  await ok(BIA, profile('bia2', { name: 'Outro nome' }));
+  expect((await ok(DONA, { action: 'state' })).openReports).toBe(1);
+  expect((await (await list(DONA)).json()).reports).toMatchObject([{
+    details: 'feio', person: { handle: 'bia2' }, seenAs: { handle: 'bia', name: 'BIA' }, reporter: { handle: 'ana' },
+  }]);
+
+  expect((await ok(DONA, { action: 'setSuspended', handle: 'bia2', suspended: true })).openReports).toBe(0);
+  expect(await find(CAIO, '@bia2')).toEqual([]);
+  expect((await ok(BIA, { action: 'state' })).suspended).toBe(true);
+  expect(await refused(BIA, { action: 'requestFriend', handle: 'caio' })).toBe('suspended');
+  await ok(DONA, { action: 'setSuspended', handle: 'bia2', suspended: false });
+  expect(await find(CAIO, '@bia2')).toHaveLength(1);
 });

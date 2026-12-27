@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { api, ApiError } from './api';
-import type { Competition, People, Social, SocialAction } from './compete';
+import type { Competition, People, Reports, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
 import { useStore } from './store';
 
@@ -13,6 +13,7 @@ type SocialStore = {
   act: (action: SocialAction) => Promise<Social>;
   /** Sem texto, traz a lista de perfis públicos. */
   search: (text: string, offset?: number) => Promise<People>;
+  loadReports: () => Promise<Reports>;
 };
 
 const SocialContext = createContext<SocialStore | null>(null);
@@ -34,6 +35,11 @@ export function SocialProvider({ children }: PropsWithChildren) {
   const search = useCallback(async (text: string, offset = 0) => {
     if (!code) throw new ApiError('unknown_code');
     return (await api(code, 'POST', '/social', { action: 'search', text, offset })) as People;
+  }, [code]);
+
+  const loadReports = useCallback(async () => {
+    if (!code) throw new ApiError('unknown_code');
+    return (await api(code, 'POST', '/social', { action: 'reports' })) as Reports;
   }, [code]);
 
   // Atualiza depois de cada sincronização, que é quando os números mudam.
@@ -63,8 +69,8 @@ export function SocialProvider({ children }: PropsWithChildren) {
   }), [act]);
 
   const value = useMemo(
-    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search }),
-    [loaded, code, failed, act, search],
+    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search, loadReports }),
+    [loaded, code, failed, act, search, loadReports],
   );
   return <SocialContext value={value}>{children}</SocialContext>;
 }
@@ -85,6 +91,7 @@ const MESSAGES: Record<string, string> = {
   unknown_handle: 'Não encontramos esse @. Confira com a pessoa.',
   short_search: 'Digite pelo menos 3 letras.',
   self: 'Esse é o seu próprio @.',
+  suspended: 'Seu perfil está suspenso e não pode enviar pedidos de amizade.',
   not_friends: 'Vocês não são mais amigos aqui.',
   silent_off: 'Essa pessoa não permite competição silenciosa. Envie um convite.',
   push_expired: 'O registro deste aparelho venceu. Desative e ative as notificações de novo.',

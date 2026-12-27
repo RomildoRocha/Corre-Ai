@@ -1,6 +1,6 @@
 import {
   DURATIONS, durationLabel, metricLabel, METRICS, normalizeHandle, type Competition,
-  type Friend, type Metric, type People, type Person, type PlaceVisibility, type Social, type Totals, type Visibility, VISIBILITIES, MIN_SEARCH,
+  type Friend, type Metric, type People, type Person, type PlaceVisibility, type Social, type Totals, type Visibility, VISIBILITIES, MIN_SEARCH, REPORT_REASONS, type Reports, type ReportReason,
 } from '../src/lib/compete';
 import { accountKey, fail, readJson, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
@@ -9,11 +9,12 @@ const HOUR = 3_600_000;
 const MAX_FRIENDSHIPS = 300;
 const MAX_COMPETITIONS = 100;
 const MAX_DEVICES = 10;
+const MAX_REPORTS = 50;
 const PAGE = 30;
 export const TEST_TAG = 'teste';
 
 type Me = { id: string; handle: string; name: string; allow_silent: boolean };
-type MyProfile = Me & { visibility: Visibility; city: string; state: string; place_visibility: PlaceVisibility };
+type MyProfile = Me & { suspended: boolean; visibility: Visibility; city: string; state: string; place_visibility: PlaceVisibility };
 type Row = Record<string, unknown>;
 
 /** Erro previsto, com um código que o app traduz. */
@@ -37,14 +38,17 @@ const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{
 
 type Result = { response: Response; notes: Note[] };
 
-/** Devolve a resposta e os avisos que a ação gerou, para enviar depois. */
-export async function handleSocial(req: Request, query: Query, now = new Date()): Promise<Result> {
+/**
+ * Devolve a resposta e os avisos que a ação gerou, para enviar depois.
+ * `admin` é o @ de quem cuida das denúncias; ninguém mais pode usar esse @.
+ */
+export async function handleSocial(req: Request, query: Query, now = new Date(), admin = ''): Promise<Result> {
   const notes: Note[] = [];
-  const response = await respond(req, query, now, notes);
+  const response = await respond(req, query, now, notes, admin);
   return { response, notes: response.ok ? notes : [] };
 }
 
-async function respond(req: Request, query: Query, now: Date, notes: Note[]): Promise<Response> {
+async function respond(req: Request, query: Query, now: Date, notes: Note[], admin: string): Promise<Response> {
   const key = accountKey(req);
   if (!key) return fail(401, 'invalid_code');
   if (req.method !== 'POST') return fail(405, 'method_not_allowed');
@@ -56,8 +60,9 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[]): Pr
 
   try {
     if (body.action === 'search') return Response.json(await search(body, key, query));
-    await act(body, key, query, now, notes);
-    return Response.json(await loadState(key, query, now));
+    if (body.action === 'reports') return Response.json(await loadReports(key, query, admin));
+    await act(body, key, query, now, notes, admin);
+    return Response.json(await loadState(key, query, now, admin));
   } catch (e) {
     if (e instanceof Refused) return fail(e.status, e.code);
     throw e;
@@ -65,13 +70,13 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[]): Pr
 }
 
 async function loadMe(key: string, query: Query): Promise<MyProfile | null> {
-  const { rows } = await query('SELECT id, handle, name, allow_silent, visibility, city, state, place_visibility FROM profiles WHERE key_hash = $1', [key]);
+  const { rows } = await query('SELECT id, handle, name, allow_silent, suspended, visibility, city, state, place_visibility FROM profiles WHERE key_hash = $1', [key]);
   return (rows[0] as MyProfile | undefined) ?? null;
 }
 
-async function act(body: Row, key: string, query: Query, now: Date, notes: Note[]): Promise<void> {
+async function act(body: Row, key: string, query: Query, now: Date, notes: Note[], admin: string): Promise<void> {
   if (body.action === 'state') return;
-  if (body.action === 'saveProfile') return saveProfile(body, key, query);
+  if (body.action === 'saveProfile') return saveProfile(body, key, query, admin);
 
   const me = await loadMe(key, query);
   if (!me) throw new Refused('no_profile');
@@ -80,7 +85,9 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
     case 'deleteProfile':
       await query('DELETE FROM profiles WHERE id = $1', [me.id]);
       return;
-    case 'requestFriend': return requestFriend(me, await findPerson(body.handle, me, query), query, notes);
+    case 'requestFriend':
+      if (me.suspended) throw new Refused('suspended', 403);
+      return requestFriend(me, await findPerson(body.handle, me, query), query, notes);
     case 'answerFriend': {
       const other = await findPerson(body.handle, me, query);
       // A recusa fica guardada: quem foi recusado não consegue insistir.
@@ -94,10 +101,7 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
     }
     case 'removeFriend': {
       const other = await findPerson(body.handle, me, query);
-      await query(
-        `DELETE FROM competitions WHERE (creator_id = $1 AND opponent_id = $2) OR (creator_id = $2 AND opponent_id = $1)`,
-        [me.id, other.id],
-      );
+      await deleteCompetitions(me, other, query);
       // Desistir de um pedido recusado não pode liberar um pedido novo.
       await query(
         `DELETE FROM friendships
@@ -134,6 +138,30 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
         [body.id, me.id],
       );
       return;
+    case 'block': return block(me, await findPerson(body.handle, me, query), query);
+    case 'unblock':
+      await query(
+        'DELETE FROM blocks USING profiles p WHERE blocker_id = $1 AND blocked_id = p.id AND p.handle = $2',
+        [me.id, normalizeHandle(String(body.handle))],
+      );
+      return;
+    case 'report': return report(body, me, query, notes, admin);
+    case 'closeReport':
+      requireAdmin(me, admin);
+      if (!isUuid(body.id)) throw new Refused('invalid_body', 400);
+      await query('UPDATE reports SET closed = TRUE WHERE id = $1', [body.id]);
+      return;
+    case 'setSuspended': {
+      requireAdmin(me, admin);
+      const handle = normalizeHandle(String(body.handle));
+      if (handle === admin) throw new Refused('self');
+      const { rows } = await query(
+        'UPDATE profiles SET suspended = $2 WHERE handle = $1 RETURNING id', [handle, body.suspended === true],
+      );
+      if (rows.length === 0) throw new Refused('unknown_handle', 404);
+      if (body.suspended === true) await query('UPDATE reports SET closed = TRUE WHERE reported_id = $1', [rows[0].id]);
+      return;
+    }
     case 'subscribe': {
       const s = parseSubscription(body);
       if (!s) throw new Refused('invalid_body', 400);
@@ -168,11 +196,89 @@ const friendAccepted = (me: Me, to: string): Note => ({
   url: `/amigo/${me.handle}`, tag: `amigo-${me.handle}`,
 });
 
+function requireAdmin(me: Me, admin: string): void {
+  if (admin === '' || me.handle !== admin) throw new Refused('forbidden', 403);
+}
+
+const deleteCompetitions = (a: Me, b: Me, query: Query) =>
+  query(
+    'DELETE FROM competitions WHERE (creator_id = $1 AND opponent_id = $2) OR (creator_id = $2 AND opponent_id = $1)',
+    [a.id, b.id],
+  );
+
+/** Desfaz qualquer laço. A partir daqui, um não encontra mais o outro. */
+async function block(me: Me, other: Me, query: Query): Promise<void> {
+  if (other.id === me.id) throw new Refused('self');
+  await query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [me.id, other.id]);
+  await deleteCompetitions(me, other, query);
+  await query(
+    'DELETE FROM friendships WHERE (from_id = $1 AND to_id = $2) OR (from_id = $2 AND to_id = $1)',
+    [me.id, other.id],
+  );
+}
+
+async function report(body: Row, me: Me, query: Query, notes: Note[], admin: string): Promise<void> {
+  const details = typeof body.details === 'string' ? body.details.trim() : '';
+  if (!REPORT_REASONS.some((r) => r.value === body.reason) || details.length > 500) throw new Refused('invalid_body', 400);
+  const other = await findPerson(body.handle, me, query);
+  if (other.id === me.id) throw new Refused('self');
+  const { rows } = await query('SELECT count(*) AS n FROM reports WHERE reporter_id = $1', [me.id]);
+  if (Number(rows[0].n) >= MAX_REPORTS) throw new Refused('too_many');
+  // Denunciar de novo a mesma pessoa atualiza e reabre a denúncia.
+  await query(
+    `INSERT INTO reports (reporter_id, reported_id, reported_name, reported_handle, reason, details)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (reporter_id, reported_id) DO UPDATE SET
+       reported_name = excluded.reported_name, reported_handle = excluded.reported_handle,
+       reason = excluded.reason, details = excluded.details, closed = FALSE, created_at = now()`,
+    [me.id, other.id, other.name, other.handle, body.reason, details],
+  );
+  if (body.block === true) await block(me, other, query);
+  const owner = await query('SELECT id FROM profiles WHERE handle = $1', [admin]);
+  if (owner.rows.length > 0) {
+    notes.push({
+      to: owner.rows[0].id as string, title: 'Nova denúncia no Corre Aí', body: `Sobre @${other.handle}. Toque para ver.`,
+      url: '/denuncias', tag: 'denuncia',
+    });
+  }
+}
+
+async function loadReports(key: string, query: Query, admin: string): Promise<Reports> {
+  const me = await loadMe(key, query);
+  if (!me) throw new Refused('no_profile');
+  requireAdmin(me, admin);
+  const [open, suspended] = await Promise.all([
+    query(
+      `SELECT r.id, r.reason, r.details, r.created_at, r.reported_name, r.reported_handle,
+         p.handle, p.name, w.handle AS by_handle, w.name AS by_name
+       FROM reports r JOIN profiles p ON p.id = r.reported_id JOIN profiles w ON w.id = r.reporter_id
+       WHERE NOT r.closed ORDER BY r.created_at DESC LIMIT 100`,
+      [],
+    ),
+    query('SELECT handle, name FROM profiles WHERE suspended ORDER BY lower(name), handle', []),
+  ]);
+  return {
+    reports: open.rows.map((r) => ({
+      id: r.id as string, reason: r.reason as ReportReason, details: r.details as string,
+      createdAt: new Date(r.created_at as string).toISOString(),
+      person: { handle: r.handle as string, name: r.name as string },
+      seenAs: { handle: r.reported_handle as string, name: r.reported_name as string },
+      reporter: { handle: r.by_handle as string, name: r.by_name as string },
+    })),
+    suspended: suspended.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
+  };
+}
+
 function place(value: unknown): string | null {
   if (value === undefined) return null;
   if (typeof value !== 'string' || value.trim().length > 40) throw new Refused('invalid_body', 400);
   return value.trim();
 }
+
+/** Se há bloqueio entre a pessoa e o perfil p, em qualquer direção. */
+const BLOCKED = (me: string) => `EXISTS (
+  SELECT 1 FROM blocks b WHERE (b.blocker_id = ${me} AND b.blocked_id = p.id) OR (b.blocker_id = p.id AND b.blocked_id = ${me})
+)`;
 
 const PLAIN = (column: string) => `translate(lower(${column}), 'áàâãäéèêëíìîïóòôõöúùûüçñ', 'aaaaaeeeeiiiiooooouuuucn')`;
 
@@ -187,8 +293,8 @@ async function search(body: Row, key: string, query: Query): Promise<People> {
   const offset = Number.isInteger(body.offset) ? Math.min(Math.max(body.offset as number, 0), 100_000) : 0;
   if (text !== '' && text.replace(/^@/, '').length < MIN_SEARCH) throw new Refused('short_search', 400);
   const { rows } = await query(
-    `SELECT handle, name, city, state, place_visibility FROM profiles
-     WHERE id <> $1 AND (
+    `SELECT handle, name, city, state, place_visibility FROM profiles p
+     WHERE id <> $1 AND NOT suspended AND NOT ${BLOCKED('$1')} AND (
        (visibility <> 'private' AND handle = $2)
        OR (visibility = 'public' AND ($3 = '' OR starts_with(handle, $2) OR (NOT $4 AND strpos(${PLAIN('name')}, ${PLAIN('$3::text')}) > 0)))
      )
@@ -199,7 +305,7 @@ async function search(body: Row, key: string, query: Query): Promise<People> {
   return { people: rows.slice(0, PAGE).map((r) => person(r)), more: rows.length > PAGE };
 }
 
-async function saveProfile(body: Row, key: string, query: Query): Promise<void> {
+async function saveProfile(body: Row, key: string, query: Query, admin: string): Promise<void> {
   const handle = typeof body.handle === 'string' ? normalizeHandle(body.handle) : null;
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!handle || name === '' || name.length > 40) throw new Refused('invalid_profile', 400);
@@ -214,6 +320,7 @@ async function saveProfile(body: Row, key: string, query: Query): Promise<void> 
     throw new Refused('invalid_body', 400);
   }
 
+  if (handle === admin && (await loadMe(key, query))?.handle !== admin) throw new Refused('handle_taken');
   const taken = await query('SELECT 1 FROM profiles WHERE handle = $1 AND key_hash <> $2', [handle, key]);
   if (taken.rows.length > 0) throw new Refused('handle_taken');
   const saved = await query(
@@ -240,7 +347,7 @@ async function findPerson(value: unknown, me: Me, query: Query): Promise<Me> {
   const handle = typeof value === 'string' ? normalizeHandle(value) : null;
   const { rows } = await query(
     `SELECT id, handle, name, allow_silent FROM profiles p
-     WHERE handle = $1 AND (visibility <> 'private' OR id = $2 OR EXISTS (
+     WHERE handle = $1 AND NOT ${BLOCKED('$2')} AND ((visibility <> 'private' AND NOT suspended) OR id = $2 OR EXISTS (
        SELECT 1 FROM friendships f WHERE (f.from_id = $2 AND f.to_id = p.id) OR (f.from_id = p.id AND f.to_id = $2)
      ))`,
     [handle, me.id],
@@ -312,13 +419,24 @@ async function createCompetition(body: Row, me: Me, query: Query, now: Date, not
   }
 }
 
-async function loadState(key: string, query: Query, now: Date): Promise<Social> {
+async function loadState(key: string, query: Query, now: Date, admin: string): Promise<Social> {
   const me = await loadMe(key, query);
-  if (!me) return { profile: null, friends: [], incoming: [], outgoing: [], competitions: [], pushKey: null };
+  if (!me) {
+    return {
+      profile: null, friends: [], incoming: [], outgoing: [], competitions: [], blocked: [], suspended: false,
+      openReports: null, pushKey: null,
+    };
+  }
 
   // Só saem daqui somas: nunca trajetos, horários ou anotações.
-  const [keys, people, contests] = await Promise.all([
+  const isAdmin = admin !== '' && me.handle === admin;
+  const [keys, blocked, open, people, contests] = await Promise.all([
     loadKeys(query),
+    query(
+      'SELECT p.handle, p.name FROM blocks b JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = $1 ORDER BY lower(p.name)',
+      [me.id],
+    ),
+    isAdmin ? query('SELECT count(*) AS n FROM reports WHERE NOT closed', []) : null,
     query(
       `SELECT p.handle, p.name, p.city, p.state, p.place_visibility, p.allow_silent, f.status, f.from_id = $1 AS mine, s.*
        FROM friendships f
@@ -370,6 +488,9 @@ async function loadState(key: string, query: Query, now: Date): Promise<Social> 
   const accepted = people.rows.filter((r) => r.status === 'accepted');
   return {
     pushKey: keys.public_key,
+    blocked: blocked.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
+    suspended: me.suspended,
+    openReports: open && Number(open.rows[0].n),
     profile: {
       handle: me.handle, name: me.name, allowSilent: me.allow_silent, visibility: me.visibility,
       city: me.city, state: me.state, placeVisibility: me.place_visibility,

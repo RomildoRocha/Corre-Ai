@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { MIN_SEARCH, type People, type Person, type Social } from '../lib/compete';
 import { errorText, useAction, useSocial } from '../lib/social';
 import { colors, fonts } from '../theme';
+import { SafetyLink } from './SafetyLink';
 import { Button, ErrorText, Field, T } from './ui';
 
 export function FriendSearch({ social }: { social: Social }) {
@@ -46,7 +47,9 @@ export function FriendSearch({ social }: { social: Social }) {
     setEveryone({ people: [...shown, ...fresh], more: next.more && fresh.length > 0 });
   });
 
-  const list = found ?? everyone;
+  // Quem já tem algum laço comigo aparece no alto da tela, não precisa se repetir aqui.
+  const known = [...social.friends, ...social.incoming, ...social.outgoing, ...social.blocked];
+  const list = found ?? (everyone && { ...everyone, people: everyone.people.filter((p) => !has(known, p)) });
 
   return (
     <View style={{ gap: 12 }}>
@@ -65,7 +68,7 @@ export function FriendSearch({ social }: { social: Social }) {
             <T variant="soft">
               {found
                 ? 'Ninguém encontrado. A pessoa pode ter escolhido não aparecer pelo nome: peça o @ completo ou que ela envie o pedido para você.'
-                : 'Ninguém deixou o perfil público ainda. Quem escolher aparecer para todos fica nesta lista.'}
+                : 'Ninguém novo por aqui. Quem escolher aparecer para todos fica nesta lista.'}
             </T>
           )}
           {list.people.map((p) => (
@@ -94,6 +97,7 @@ function PersonRow({ person: p, social, busy, onAdd }: { person: Person; social:
         <T style={{ fontFamily: fonts.bodyMedium }}>{p.name}</T>
         <T variant="soft">@{p.handle}</T>
         {p.place && <T variant="soft">{p.place}</T>}
+        <SafetyLink person={p} />
       </View>
       {has(social.friends, p) ? (
         <T variant="soft">Já é amigo</T>

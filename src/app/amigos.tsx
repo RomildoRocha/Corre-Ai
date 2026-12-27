@@ -6,6 +6,7 @@ import { CompetitionRow } from '../components/Competition';
 import { FriendSearch } from '../components/FriendSearch';
 import { ProfileForm } from '../components/ProfileForm';
 import { PushSettings } from '../components/PushSettings';
+import { SafetyLink } from '../components/SafetyLink';
 import { Button, ErrorText, Screen, T } from '../components/ui';
 import { durationLabel, metricLabel, startOfToday, type Social } from '../lib/compete';
 import { formatKm } from '../lib/format';
@@ -55,6 +56,17 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
         <Link href="/perfil" style={styles.link}>Editar perfil</Link>
       </View>
 
+      {social.suspended && (
+        <T accessibilityRole="alert">
+          Seu perfil está suspenso por causa de uma denúncia. Ele não aparece na lista nem na busca e não pode enviar pedidos. Suas corridas e seus amigos continuam aqui.
+        </T>
+      )}
+      {social.openReports !== null && (
+        <Link href="/denuncias" style={styles.link}>
+          {social.openReports > 0 ? `Denúncias (${social.openReports})` : 'Denúncias'}
+        </Link>
+      )}
+
       {(invites.length > 0 || social.incoming.length > 0) && (
         <View style={{ gap: 16 }}>
           {invites.map((c) => (
@@ -73,6 +85,7 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
               {p.place && <T variant="soft">{p.place}</T>}
               <T>@{p.handle} vai ver seus totais de corrida, se você aceitar.</T>
               <Answer busy={answer.busy} onAnswer={(accept) => answer.run({ action: 'answerFriend', handle: p.handle, accept })} />
+              <SafetyLink person={p} />
             </View>
           ))}
           <ErrorText>{answer.error}</ErrorText>

@@ -43,6 +43,11 @@ export type Social = {
   incoming: Person[];
   outgoing: Person[];
   competitions: Competition[];
+  blocked: Person[];
+  /** Perfil suspenso: não aparece em buscas nem envia pedidos. */
+  suspended: boolean;
+  /** Denúncias abertas; null para quem não administra o app. */
+  openReports: number | null;
   /** Chave pública para ativar as notificações. */
   pushKey: string | null;
 };
@@ -57,6 +62,11 @@ export type SocialAction =
   | { action: 'createCompetition'; handle: string; metric: Metric; days: number; silent: boolean; gpsOnly: boolean; startsAt: string }
   | { action: 'answerCompetition'; id: string; accept: boolean; startsAt: string }
   | { action: 'removeCompetition'; id: string }
+  | { action: 'block'; handle: string }
+  | { action: 'unblock'; handle: string }
+  | { action: 'report'; handle: string; reason: ReportReason; details: string; block: boolean }
+  | { action: 'closeReport'; id: string }
+  | { action: 'setSuspended'; handle: string; suspended: boolean }
   | { action: 'subscribe'; endpoint: string; p256dh: string; auth: string }
   | { action: 'unsubscribe'; endpoint: string }
   | { action: 'testPush' };
@@ -82,6 +92,21 @@ export const VISIBILITIES: { value: Visibility; label: string; detail: string }[
   { value: 'handle', label: 'Quem souber meu @', detail: 'Você só aparece para quem digitar seu @ completo. Você fica fora da lista de pessoas.' },
   { value: 'private', label: 'Ninguém', detail: 'Você não aparece na lista nem na busca. Para ter amigos novos, é você quem envia o pedido.' },
 ];
+
+export type ReportReason = 'name' | 'impersonation' | 'harassment' | 'cheating' | 'other';
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: 'name', label: 'Nome ofensivo' },
+  { value: 'impersonation', label: 'Finge ser outra pessoa' },
+  { value: 'harassment', label: 'Assédio ou incômodo' },
+  { value: 'cheating', label: 'Corridas falsas' },
+  { value: 'other', label: 'Outro motivo' },
+];
+export type Report = {
+  id: string; reason: ReportReason; details: string; createdAt: string;
+  /** O perfil denunciado, como está agora e como estava na hora. */
+  person: Person; seenAs: Person; reporter: Person;
+};
+export type Reports = { reports: Report[]; suspended: Person[] };
 
 export const MIN_SEARCH = 3;
 export type People = { people: Person[]; more: boolean };
