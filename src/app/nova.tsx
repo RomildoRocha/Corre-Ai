@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { RunForm } from '../components/RunForm';
 import { Screen, T } from '../components/ui';
-import { clearDraft } from '../lib/storage';
+import { finish } from '../lib/session';
 import { useStore } from '../lib/store';
 
 export default function NewRun() {
@@ -16,7 +16,7 @@ export default function NewRun() {
         initial={{ durationS: Number(segundos) || 0 }}
         onSave={async (input) => {
           await addRun({ ...input, source: 'manual' });
-          if (segundos) await clearDraft();
+          if (segundos) await finish();
           router.dismissTo('/');
         }}
       />

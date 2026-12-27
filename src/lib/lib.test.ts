@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseBackup } from './backup';
 import { formatDuration, formatKmShort, formatPace, parseDateInput, parseKm, startOn } from './format';
 import { buildTrack, computeSplits, distanceBetween } from './geo';
-import { elapsedMs, emptyRecording, fixClock, recordingReducer, type Recording } from './recorder';
+import { elapsedMs, emptyRecording, fixClock, recordingReducer, resumeDraft, toDraft, type Recording } from './recorder';
 import { startOfWeek, weeklyTotals } from './stats';
 import type { Run, TrackPoint } from './types';
 
@@ -116,4 +116,19 @@ it('leituras que chegam em bloco mantêm a hora em que foram feitas', () => {
   let r = recordingReducer(emptyRecording, { type: 'start', now: 5_000 });
   r = recordingReducer(r, { type: 'point', now: 4_000, lat: 1, lon: 1, accuracy: 5 });
   expect(r.segments).toEqual([[]]);
+});
+
+it('a corrida segue quando o app fecha e abre, até a pessoa parar', () => {
+  const S = 1000;
+  let r = recordingReducer(emptyRecording, { type: 'start', now: 0 });
+  r = recordingReducer(r, { type: 'point', now: 10 * S, lat: 1, lon: 1, accuracy: 5 });
+  const draft = toDraft(r, 100 * S);
+  const soon = resumeDraft(draft, 130 * S, true);
+  expect([soon.status, elapsedMs(soon, 130 * S), soon.segments.length]).toEqual(['running', 130 * S, 1]);
+  const later = resumeDraft(draft, 700 * S, true);
+  expect([later.status, elapsedMs(later, 710 * S), later.segments.length]).toEqual(['running', 110 * S, 2]);
+  expect(resumeDraft(draft, 86_400 * S, true).status).toBe('paused');
+  expect(resumeDraft(draft, 130 * S, false).status).toBe('paused');
+  const stopped = recordingReducer(r, { type: 'pause', now: 100 * S });
+  expect(resumeDraft(toDraft(stopped, 100 * S), 101 * S, true)).toEqual(stopped);
 });

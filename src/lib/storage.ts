@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Backup } from './backup';
 import { mergeRecords, nextVersion, type Goal, type RunRecord } from './records';
-import type { Recording } from './recorder';
+import type { Draft } from './recorder';
 import type { Run, Track } from './types';
 
 const RUNS = 'corridas:runs';
@@ -45,8 +45,8 @@ export const clearPushToken = () => AsyncStorage.removeItem(PUSH_TOKEN);
 export const loadVoice = () => read<boolean>(VOICE, true);
 export const saveVoice = (on: boolean) => write(VOICE, on);
 
-export const loadDraft = () => read<Recording | null>(DRAFT, null);
-export const saveDraft = (draft: Recording) => write(DRAFT, draft);
+export const loadDraft = () => read<Draft | null>(DRAFT, null);
+export const saveDraft = (draft: Draft) => write(DRAFT, draft);
 export const clearDraft = () => AsyncStorage.removeItem(DRAFT);
 
 export const loadTrack = (id: string) => read<Track | null>(trackKey(id), null);

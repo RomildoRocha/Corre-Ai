@@ -1,18 +1,29 @@
 import { useSyncExternalStore } from 'react';
 
 import { computeSplits } from './geo';
-import { startBackgroundGps, stopBackgroundGps, type Fix } from './gps';
-import { elapsedMs, emptyRecording, recordingReducer, type Recording, type RecordingAction } from './recorder';
-import { clearDraft, loadDraft, saveDraft } from './storage';
+import { KEEPS_RECORDING, setBackgroundHandler, startBackgroundGps, stopBackgroundGps, watchGps, type Fix, type GpsError } from './gps';
+import {
+  elapsedMs, emptyRecording, recordingReducer, resumeDraft, toDraft, type Recording, type RecordingAction,
+} from './recorder';
+import { clearDraft, loadDraft, loadVoice, saveDraft } from './storage';
 import { kmMessage, say } from './voice';
 
-// A gravação em andamento. Fica fora da tela porque, com o celular bloqueado, as telas não atualizam.
+// A gravação em andamento. Fica fora das telas: só para quando a pessoa toca em Parar,
+// mesmo que ela volte, saia do app ou apague a tela.
 
 const DRAFT_EVERY_MS = 5000;
 
-type Session = { rec: Recording; /** Se a gravação continua com a tela apagada. */ background: boolean };
+type Session = {
+  rec: Recording;
+  /** Se a gravação guardada já foi lida. */
+  ready: boolean;
+  /** Se a gravação continua com a tela apagada. */
+  background: boolean;
+  accuracy: number | null;
+  gpsError: GpsError | null;
+};
 
-let session: Session = { rec: emptyRecording, background: false };
+let session: Session = { rec: emptyRecording, ready: false, background: false, accuracy: null, gpsError: null };
 let voice = true;
 let savedAt = 0;
 const listeners = new Set<() => void>();
@@ -35,12 +46,11 @@ export function setSessionVoice(on: boolean): void {
 // Uma escrita por vez, para um rascunho atrasado não voltar depois de apagado.
 let writes: Promise<unknown> = Promise.resolve();
 
-/** Guarda a gravação como pausada: é assim que ela volta se o app fechar no meio. */
 export function keepDraft(): void {
   const { rec } = session;
   if (rec.status === 'idle') return;
   savedAt = Date.now();
-  const draft = recordingReducer(rec, { type: 'pause', now: savedAt });
+  const draft = toDraft(rec, savedAt);
   writes = writes.then(() => saveDraft(draft)).catch(() => undefined);
 }
 
@@ -53,22 +63,85 @@ function act(action: RecordingAction): void {
   if (action.type === 'point' && voice && km > Math.floor(before.distanceM / 1000)) {
     say(kmMessage(km, computeSplits(rec.segments)[km - 1], elapsedMs(rec, action.now) / 1000));
   }
-  if (action.type !== 'point' || Date.now() - savedAt >= DRAFT_EVERY_MS) keepDraft();
+  if (action.type !== 'point') keepDraft();
 }
 
-export const recordFix = ({ at, lat, lon, accuracy }: Fix): void => act({ type: 'point', now: at, lat, lon, accuracy });
+function recordFix({ at, lat, lon, accuracy }: Fix): void {
+  act({ type: 'point', now: at, lat, lon, accuracy });
+  // Mesmo parado no semáforo, para saber até quando a gravação estava viva.
+  if (session.rec.status === 'running' && Date.now() - savedAt >= DRAFT_EVERY_MS) keepDraft();
+}
+
+const ready: Promise<void> = (async () => {
+  voice = await loadVoice().catch(() => true);
+  const draft = await loadDraft().catch(() => null);
+  if (!draft) return;
+  // No navegador, outra aba pode ser a dona da gravação: aqui ela volta pausada.
+  set({ rec: resumeDraft(draft, Date.now(), KEEPS_RECORDING) });
+})().finally(() => set({ ready: true }));
+
+setBackgroundHandler(async (fixes) => {
+  await ready;
+  // Sem corrida em andamento, o GPS não pode seguir ligado.
+  if (session.rec.status !== 'running') return syncGps();
+  fixes.forEach(recordFix);
+  // O Android pode encerrar o app logo depois desta entrega.
+  await writes;
+});
+
+let screens = 0;
+let unwatch: (() => void) | null = null;
+/** O GPS fica ligado com a tela de gravação aberta ou durante uma corrida. */
+function syncWatch(): void {
+  const wanted = screens > 0 || session.rec.status === 'running';
+  if (wanted && !unwatch) {
+    unwatch = watchGps(
+      (fix) => {
+        set({ gpsError: null, accuracy: fix.accuracy ?? 0 });
+        recordFix(fix);
+      },
+      (gpsError) => set({ gpsError }),
+    );
+  } else if (!wanted && unwatch) {
+    unwatch();
+    unwatch = null;
+    set({ accuracy: null, gpsError: null });
+  }
+}
+
+/** Para a tela de gravação mostrar o sinal antes de começar. Devolve a função que solta. */
+export function openGps(): () => void {
+  screens += 1;
+  // Depois de um erro, abrir a tela de novo tenta outra vez.
+  if (session.gpsError && unwatch) {
+    unwatch();
+    unwatch = null;
+  }
+  syncWatch();
+  return () => {
+    screens -= 1;
+    syncWatch();
+  };
+}
 
 let gps: Promise<unknown> = Promise.resolve();
 /** Liga ou desliga o GPS conforme o estado atual, um pedido por vez. */
 function syncGps(): void {
+  syncWatch();
   gps = gps.then(async () => {
     if (session.rec.status === 'running') {
-      set({ background: await startBackgroundGps(recordFix) });
+      set({ background: await startBackgroundGps() });
     } else {
       await stopBackgroundGps();
       set({ background: false });
     }
   }).catch(() => undefined);
+}
+
+/** O app abriu: assume a corrida que seguia em andamento, ou desliga um GPS que tenha sobrado. */
+export async function attach(): Promise<void> {
+  await ready;
+  syncGps();
 }
 
 export function start(now: number): void {
@@ -77,18 +150,11 @@ export function start(now: number): void {
   syncGps();
 }
 
-export function pause(now: number): void {
+export function stop(now: number): void {
   if (session.rec.status !== 'running') return;
   act({ type: 'pause', now });
   syncGps();
-}
-
-/** Uma gravação interrompida (app fechado, página recarregada) volta pausada. */
-export async function restore(): Promise<void> {
-  if (session.rec.status === 'running') return;
-  await writes;
-  const draft = await loadDraft().catch(() => null);
-  set({ rec: draft ?? emptyRecording });
+  if (voice) say('Corrida parada.');
 }
 
 /** Depois de salvar ou descartar. */

@@ -1,22 +1,18 @@
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../components/ui';
 import { VoiceSetting } from '../components/VoiceSetting';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
 import { buildTrack } from '../lib/geo';
-import { watchGps, type GpsError } from '../lib/gps';
+import type { GpsError } from '../lib/gps';
 import { elapsedMs, MAX_ACCURACY_M } from '../lib/recorder';
-import { finish, keepDraft, pause, recordFix, restore, setSessionVoice, start, useSession } from '../lib/session';
+import { finish, openGps, start, stop, useSession } from '../lib/session';
+import { useClock } from '../lib/useClock';
 import { useStore } from '../lib/store';
 import { useVoice } from '../lib/useVoice';
-import { say } from '../lib/voice';
 import { colors, fonts } from '../theme';
-
-const KEEP_AWAKE = 'gravacao';
-const DRAFT_EVERY_MS = 5000;
 
 const GPS_ERRORS: Record<GpsError, string> = {
   denied: 'O acesso à localização está bloqueado. Libere nas permissões do navegador ou do app e abra esta tela de novo.',
@@ -25,75 +21,16 @@ const GPS_ERRORS: Record<GpsError, string> = {
 
 export default function Record() {
   const { addRun } = useStore();
-  const { rec, background } = useSession();
-  const [ready, setReady] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  const [accuracy, setAccuracy] = useState<number | null>(null);
-  const [gpsError, setGpsError] = useState<GpsError | null>(null);
+  const { rec, ready, background, accuracy, gpsError } = useSession();
+  const running = rec.status === 'running';
+  const now = useClock(running);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [voice, setVoice] = useVoice();
 
-  useEffect(() => setSessionVoice(voice), [voice]);
-
-  useEffect(() => {
-    void restore().then(() => setReady(true));
-    // Sair desta tela pausa a corrida.
-    return () => pause(Date.now());
-  }, []);
-
-  useEffect(
-    () => watchGps(
-      (fix) => {
-        setGpsError(null);
-        setAccuracy(fix.accuracy ?? 0);
-        recordFix(fix);
-      },
-      setGpsError,
-    ),
-    [],
-  );
-
-  const running = rec.status === 'running';
-
-  useEffect(() => {
-    if (!running) return;
-    const clock = setInterval(() => setNow(Date.now()), 1000);
-    const saver = setInterval(keepDraft, DRAFT_EVERY_MS);
-    const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setNow(Date.now());
-      else keepDraft();
-    });
-    return () => {
-      clearInterval(clock);
-      clearInterval(saver);
-      appState.remove();
-    };
-  }, [running]);
-
-  // Se a gravação não continua com a tela apagada, a tela precisa ficar ligada.
-  const stayAwake = running && !background;
-  useEffect(() => {
-    if (!stayAwake) return;
-    const keepAwake = () => { activateKeepAwakeAsync(KEEP_AWAKE).catch(() => undefined); };
-    keepAwake();
-    // O navegador solta o bloqueio de tela quando a página sai de vista.
-    const appState = AppState.addEventListener('change', (state) => { if (state === 'active') keepAwake(); });
-    return () => {
-      appState.remove();
-      deactivateKeepAwake(KEEP_AWAKE).catch(() => undefined);
-    };
-  }, [stayAwake]);
+  useEffect(openGps, []);
 
   const seconds = Math.floor(elapsedMs(rec, Math.max(now, rec.runningSince ?? 0)) / 1000);
   const measured = rec.distanceM >= 50;
-
-  function toggle(type: 'start' | 'pause') {
-    const t = Date.now();
-    setNow(t);
-    if (type === 'start') return start(t);
-    pause(t);
-    if (voice) say('Corrida pausada.');
-  }
 
   async function save() {
     try {
@@ -141,8 +78,8 @@ export default function Record() {
         <Stat label="Ritmo médio" value={formatPace(rec.distanceM, seconds)} unit="/km" />
       </View>
       <View style={{ gap: 12 }}>
-        {rec.status === 'idle' && <Button label="Iniciar corrida" disabled={!ready} onPress={() => toggle('start')} />}
-        {running && <Button label="Pausar" onPress={() => toggle('pause')} />}
+        {rec.status === 'idle' && <Button label="Iniciar corrida" disabled={!ready} onPress={() => start(Date.now())} />}
+        {running && <Button label="Parar" onPress={() => stop(Date.now())} />}
         {rec.status === 'paused' && (
           <>
             {measured ? (
@@ -156,7 +93,7 @@ export default function Record() {
                 />
               </>
             )}
-            <Button kind="secondary" label="Continuar corrida" onPress={() => toggle('start')} />
+            <Button kind="secondary" label="Continuar corrida" onPress={() => start(Date.now())} />
             <ConfirmButton label="Descartar" question="Descartar esta gravação? Não dá para desfazer." confirm="Descartar" onConfirm={discard} />
           </>
         )}
@@ -166,10 +103,10 @@ export default function Record() {
       {rec.status !== 'paused' && (
         <T variant="soft">
           {Platform.OS === 'web'
-            ? 'Mantenha esta página aberta e a tela ligada. Se a tela apagar, o navegador para de receber o GPS.'
+            ? 'Você pode voltar e ver outras telas do Corre Aí, mas mantenha a página aberta e a tela ligada. Se a tela apagar, o navegador para de receber o GPS.'
             : running && !background
               ? 'Este celular não liberou a gravação com a tela apagada. Mantenha o app aberto e a tela ligada.'
-              : 'Pode apagar a tela durante a corrida. Se a gravação parar sozinha, abra as configurações do celular e deixe a bateria do Corre Aí sem restrições.'}
+              : 'Pode apagar a tela, voltar ou usar outros aplicativos: a gravação só para quando você tocar em Parar. Se a gravação parar sozinha, abra as configurações do celular e deixe a bateria do Corre Aí sem restrições.'}
         </T>
       )}
     </Screen>

@@ -5,13 +5,13 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { CompetitionRow } from '../components/Competition';
 import { GroupRow } from '../components/Group';
 import { Records } from '../components/Insights';
+import { RecordingNow } from '../components/RecordingNow';
 import { Button, Screen, T } from '../components/ui';
 import { WeeksChart } from '../components/WeeksChart';
 import { WeekTrack } from '../components/WeekTrack';
 import { achievements, currentStreak } from '../lib/achievements';
 import { formatDay, formatDuration, formatKm, formatKmShort, formatMonth, formatPace } from '../lib/format';
 import { groupByMonth, weeklyTotals } from '../lib/stats';
-import { loadDraft } from '../lib/storage';
 import { useSocial, waitingCount } from '../lib/social';
 import { useStore } from '../lib/store';
 import type { Run } from '../lib/types';
@@ -21,13 +21,11 @@ export default function Home() {
   const { runs, goalM } = useStore();
   const { social } = useSocial();
   const wide = useWindowDimensions().width >= 900;
-  const [hasDraft, setHasDraft] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
   useFocusEffect(
     useCallback(() => {
       setNow(new Date());
-      loadDraft().then((d) => setHasDraft(d !== null), () => setHasDraft(false));
     }, []),
   );
 
@@ -52,7 +50,7 @@ export default function Home() {
         <View style={[styles.stack, wide && styles.column]}>
           <WeekTrack distanceM={weeks[weeks.length - 1].distanceM} goalM={goalM} />
           <View style={styles.actions}>
-            <Button label={hasDraft ? 'Continuar corrida em andamento' : 'Gravar com GPS'} onPress={() => router.push('/gravar')} />
+            <RecordingNow />
             <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
           </View>
           {playing.length + groups.length > 0 && (

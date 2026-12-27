@@ -47,17 +47,22 @@ export function watchGps(onFix: (fix: Fix) => void, onError: (error: GpsError) =
   };
 }
 
-let onBackgroundFix: ((fix: Fix) => void) | null = null;
+/** Se a gravação segue depois que o app sai da tela ou é fechado. */
+export const KEEPS_RECORDING = true;
+
+let onBackgroundFixes: ((fixes: Fix[]) => Promise<void>) | null = null;
+export function setBackgroundHandler(handler: (fixes: Fix[]) => Promise<void>): void {
+  onBackgroundFixes = handler;
+}
 
 // Precisa existir assim que o app abre, fora de qualquer tela.
 TaskManager.defineTask<{ locations?: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
   if (error) return console.warn('GPS em segundo plano', error.message);
-  for (const location of data?.locations ?? []) onBackgroundFix?.(toFix(location));
+  await onBackgroundFixes?.((data?.locations ?? []).map(toFix));
 });
 
 /** Mantém o GPS com a tela apagada, com um aviso fixo no celular. Devolve false se o aparelho não deixar. */
-export async function startBackgroundGps(onFix: (fix: Fix) => void): Promise<boolean> {
-  onBackgroundFix = onFix;
+export async function startBackgroundGps(): Promise<boolean> {
   try {
     await Location.startLocationUpdatesAsync(TASK, {
       ...OPTIONS,
@@ -65,9 +70,9 @@ export async function startBackgroundGps(onFix: (fix: Fix) => void): Promise<boo
       showsBackgroundLocationIndicator: true,
       foregroundService: {
         notificationTitle: 'Gravando sua corrida',
-        notificationBody: 'Pode apagar a tela. Toque para voltar ao Corre Aí.',
+        notificationBody: 'Continua até você tocar em Parar no Corre Aí.',
         notificationColor: colors.track,
-        killServiceOnDestroy: true,
+        killServiceOnDestroy: false,
       },
     });
     return true;
@@ -78,7 +83,6 @@ export async function startBackgroundGps(onFix: (fix: Fix) => void): Promise<boo
 }
 
 export async function stopBackgroundGps(): Promise<void> {
-  onBackgroundFix = null;
   try {
     if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
   } catch (e) {
