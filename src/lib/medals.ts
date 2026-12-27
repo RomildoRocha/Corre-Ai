@@ -56,6 +56,10 @@ export function medals(results: Result[]): Medal[] {
   ];
 }
 
+/** O nível em cada medalha: 0 para nenhum, 3 para ouro. */
+export const medalLevels = (results: Result[]): Record<string, number> =>
+  Object.fromEntries(medals(results).map((m) => [m.id, m.earned.length]));
+
 export const earnedCount = (all: Medal[]): number => all.reduce((sum, m) => sum + m.earned.length, 0);
 
 /** As medalhas que uma competição trouxe, como "Revanche (bronze)". */

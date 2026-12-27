@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
 
+import { Medal, Trophy } from '../components/Awards';
 import { Choices, Screen, T } from '../components/ui';
 import { achievements, currentStreak, families, type Achievement } from '../lib/achievements';
 import { formatFullDate } from '../lib/format';
@@ -16,7 +16,6 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'particulares', label: 'Particulares' },
   { value: 'competicao', label: 'De competição' },
 ];
-const LEVEL_COLORS = [colors.bronze, colors.silver, colors.finish];
 
 export default function Achievements() {
   const { tipo } = useLocalSearchParams<{ tipo?: string }>();
@@ -57,7 +56,7 @@ function Family({ levels }: { levels: Achievement[] }) {
   return (
     <View>
       <Row
-        medal={best ? colors.finish : null} level={best?.level}
+        icon={<Trophy level={best?.level} />}
         label={best ? best.label : levels[0].family}
         detail={next ? `Próxima, ${next.label}: ${next.detail}` : 'Você completou todos os níveis.'}
         progress={next?.progress}
@@ -99,7 +98,7 @@ function Contests() {
           const target = m.steps[level];
           return (
             <Row
-              key={m.id} medal={level > 0 ? LEVEL_COLORS[level - 1] : null}
+              key={m.id} icon={<Medal level={level} />}
               label={level > 0 ? `${m.label}: ${LEVELS[level - 1].toLowerCase()}` : m.label}
               detail={m.detail}
               more={target === undefined
@@ -118,12 +117,12 @@ function Contests() {
   );
 }
 
-type RowProps = { medal: string | null; level?: string; label: string; detail: string; more?: string; progress?: number };
+type RowProps = { icon: ReactNode; label: string; detail: string; more?: string; progress?: number };
 
-function Row({ medal, level, label, detail, more, progress }: RowProps) {
+function Row({ icon, label, detail, more, progress }: RowProps) {
   return (
     <View style={styles.row}>
-      <Medal color={medal} level={level} />
+      {icon}
       <View style={{ flex: 1, gap: 6 }}>
         <View>
           <T style={{ fontFamily: fonts.bodyMedium }}>{label}</T>
@@ -140,20 +139,7 @@ function Row({ medal, level, label, detail, more, progress }: RowProps) {
   );
 }
 
-function Medal({ color, level }: { color: string | null; level?: string }) {
-  return (
-    <View>
-      <Svg width={40} height={48} viewBox="0 0 40 48">
-        <Path d="M10 2h20l-6 18h-8z" fill={color ? colors.track : colors.trackEmpty} />
-        <Circle cx={20} cy={31} r={14} fill={color ?? colors.background} stroke={color ? colors.track : colors.trackEmpty} strokeWidth={3} />
-      </Svg>
-      {level && <T aria-hidden allowFontScaling={false} style={styles.level}>{level}</T>}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  level: { position: 'absolute', top: 21, width: 40, textAlign: 'center', fontFamily: fonts.number, fontSize: 16, lineHeight: 20 },
   levels: { gap: 12, paddingLeft: 54, paddingBottom: 4 },
   toggle: { marginLeft: 54, minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },

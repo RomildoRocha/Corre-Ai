@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { api, ApiError } from './api';
-import type { Competition, Group, People, Reports, Social, SocialAction } from './compete';
+import type { Competition, Group, People, PersonProfile, Reports, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
 import { useStore } from './store';
 
@@ -14,6 +14,7 @@ type SocialStore = {
   /** Sem texto, traz a lista de perfis públicos. */
   search: (text: string, offset?: number) => Promise<People>;
   loadReports: () => Promise<Reports>;
+  loadPerson: (handle: string) => Promise<PersonProfile>;
 };
 
 const SocialContext = createContext<SocialStore | null>(null);
@@ -40,6 +41,11 @@ export function SocialProvider({ children }: PropsWithChildren) {
   const loadReports = useCallback(async () => {
     if (!code) throw new ApiError('unknown_code');
     return (await api(code, 'POST', '/social', { action: 'reports' })) as Reports;
+  }, [code]);
+
+  const loadPerson = useCallback(async (handle: string) => {
+    if (!code) throw new ApiError('unknown_code');
+    return (await api(code, 'POST', '/social', { action: 'person', handle })) as PersonProfile;
   }, [code]);
 
   // Atualiza depois de cada sincronização, que é quando os números mudam.
@@ -69,8 +75,8 @@ export function SocialProvider({ children }: PropsWithChildren) {
   }) : undefined), [act, code]);
 
   const value = useMemo(
-    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search, loadReports }),
-    [loaded, code, failed, act, search, loadReports],
+    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search, loadReports, loadPerson }),
+    [loaded, code, failed, act, search, loadReports, loadPerson],
   );
   return <SocialContext value={value}>{children}</SocialContext>;
 }

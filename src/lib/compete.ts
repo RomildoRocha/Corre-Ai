@@ -73,6 +73,9 @@ export type Social = {
   pushKey: string | null;
 };
 
+/** O que aparece no perfil de alguém. Só os níveis, nunca as corridas que os trouxeram. */
+export type PersonProfile = { person: Person; trophies: Record<string, number>; medals: Record<string, number> };
+
 export type SocialAction =
   | { action: 'state' }
   | ({ action: 'saveProfile' } & Profile)

@@ -1,5 +1,6 @@
+import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MIN_SEARCH, type People, type Person, type Social } from '../lib/compete';
 import { errorText, useAction, useSocial } from '../lib/social';
@@ -94,9 +95,13 @@ function PersonRow({ person: p, social, busy, onAdd }: { person: Person; social:
   return (
     <View style={styles.row}>
       <View style={{ flex: 1 }}>
-        <T style={{ fontFamily: fonts.bodyMedium }}>{p.name}</T>
-        <T variant="soft">@{p.handle}</T>
-        {p.place && <T variant="soft">{p.place}</T>}
+        <Link href={{ pathname: '/amigo/[handle]', params: { handle: p.handle } }} asChild>
+          <Pressable accessibilityLabel={`Ver perfil de ${p.name}`}>
+            <T style={{ fontFamily: fonts.bodyMedium, color: colors.track }}>{p.name}</T>
+            <T variant="soft">@{p.handle}</T>
+            {p.place && <T variant="soft">{p.place}</T>}
+          </Pressable>
+        </Link>
         <SafetyLink person={p} />
       </View>
       {has(social.friends, p) ? (

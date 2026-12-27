@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
-import { leaderOf, normalizeHandle, rank, standing, type Person, type Profile, type Social, type SocialAction } from '../src/lib/compete';
+import { leaderOf, normalizeHandle, rank, standing, type Person, type PersonProfile, type Profile, type Social, type SocialAction } from '../src/lib/compete';
 import { finishedGroupNotes } from './groups';
 import { deliver, parseSubscription, sendToApp, type Note } from './push';
 import { finishedNotes, recordFinished } from './results';
@@ -470,4 +470,30 @@ it('medalhas: revanche e grupo', async () => {
   expect(results).toHaveLength(3);
   expect(results.find((r) => r.contestId === next)).toMatchObject({ outcome: 'won', rematch: true });
   expect(results.find((r) => r.contestId === g.id)).toMatchObject({ duel: false, outcome: 'lost', place: null, people: 2 });
+});
+
+it('o perfil mostra os níveis a quem pode encontrar a pessoa, e só os níveis', async () => {
+  const open = async (code: string, handle: string) => {
+    const res = (await handleSocial(post(code, { action: 'person', handle }), query, NOW)).response;
+    return { status: res.status, body: (await res.json()) as PersonProfile };
+  };
+  // 1h de 1º de dezembro em UTC ainda é 30 de novembro em Brasília.
+  await addRun(BIA, 'a', '2026-12-01T01:00:00Z', 6000, 2400);
+  await addRun(BIA, 'b', '2026-12-10T10:00:00Z', 5000, 1700);
+  await ok(BIA, profile('bia', { city: 'Campinas', placeVisibility: 'friends' }));
+  const seen = await open(ANA, 'bia');
+  expect(seen.body.person).toEqual({ handle: 'bia', name: 'BIA' });
+  expect(seen.body.trophies).toMatchObject({ Passada: 2, 'Fôlego': 0, Estrada: 0, Largada: 1 });
+  expect(Object.values(seen.body.medals)).toEqual([0, 0, 0, 0, 0, 0]);
+  expect(JSON.stringify(seen.body)).not.toMatch(/2026|segredo|6000/);
+  await addRun(BIA, 'c', '2026-12-20T10:00:00Z', 5000, 1700);
+  expect((await open(ANA, 'bia')).body.trophies['Fôlego']).toBe(1);
+
+  await ok(BIA, profile('bia', { visibility: 'private', city: 'Campinas' }));
+  expect((await open(ANA, 'bia')).status).toBe(404);
+  await ok(BIA, { action: 'requestFriend', handle: 'ana' });
+  await ok(ANA, { action: 'answerFriend', handle: 'bia', accept: true });
+  expect((await open(ANA, 'bia')).body.person.place).toBe('Campinas');
+  await ok(BIA, { action: 'block', handle: 'ana' });
+  expect((await open(ANA, 'bia')).status).toBe(404);
 });

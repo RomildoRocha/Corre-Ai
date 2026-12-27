@@ -57,7 +57,7 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
     <>
       <View style={styles.me}>
         <T>Seu @ é <T style={{ fontFamily: fonts.bodyBold }}>@{handle}</T></T>
-        <Link href="/perfil" style={styles.link}>Editar perfil</Link>
+        <Link href="/perfil" style={styles.link}>Ver meu perfil</Link>
       </View>
 
       {social.suspended && (
@@ -100,6 +100,7 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
               <T style={{ fontFamily: fonts.bodyBold }}>{p.name} quer ser seu amigo</T>
               {p.place && <T variant="soft">{p.place}</T>}
               <T>@{p.handle} vai ver seus totais de corrida, se você aceitar.</T>
+              <Link href={{ pathname: '/amigo/[handle]', params: { handle: p.handle } }} style={styles.link}>Ver perfil</Link>
               <Answer busy={answer.busy} onAnswer={(accept) => answer.run({ action: 'answerFriend', handle: p.handle, accept })} />
               <SafetyLink person={p} />
             </View>

@@ -14,7 +14,7 @@ const PRIVACY: Section[] = [
     lines: [
       'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios e denúncias.',
-      'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada. Só você vê suas medalhas.',
+      'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',
       'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
       'No aplicativo Android, o GPS continua ligado com a tela apagada só durante uma gravação, e um aviso fixo no celular mostra isso.',
       'Não pedimos e-mail, telefone nem documento.',
@@ -24,6 +24,7 @@ const PRIVACY: Section[] = [
     title: 'Quem vê o quê',
     lines: [
       'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância.',
+      'Quem pode abrir seu perfil vê seus troféus e medalhas, com o nível de cada um, mas não as corridas nem as datas. São seus amigos e quem você deixa encontrar você em Editar perfil.',
       'Quem participa de uma competição em grupo vê o nome, o @ e os totais de quem aceitou participar, mesmo sem ser amigo.',
       'Um amigo pode competir com seus totais sem avisar você. Dá para desligar isso em Editar perfil.',
       'Trajetos, horários e anotações nunca aparecem para outras pessoas no app.',

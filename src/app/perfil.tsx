@@ -1,44 +1,42 @@
-import { StyleSheet, View } from 'react-native';
+import { Link, router } from 'expo-router';
+import { View } from 'react-native';
 
-import { NeedsSocial } from '../components/NeedsSocial';
-import { ProfileForm } from '../components/ProfileForm';
-import { Button, ConfirmButton, ErrorText, goBack, Screen, T } from '../components/ui';
-import { useAction, useSocial } from '../lib/social';
-import { colors } from '../theme';
+import { MedalShelf, TrophyShelf } from '../components/Awards';
+import { Button, Screen, T } from '../components/ui';
+import { trophyLevels } from '../lib/achievements';
+import { medalLevels } from '../lib/medals';
+import { useSocial } from '../lib/social';
+import { useStore } from '../lib/store';
+import { colors, fonts } from '../theme';
 
-export default function ProfileScreen() {
+export default function MyProfileScreen() {
+  const { runs } = useStore();
   const { social } = useSocial();
-  const remove = useAction();
-  if (!social?.profile) return <NeedsSocial />;
+  const profile = social?.profile;
+  const place = [profile?.city, profile?.state].filter(Boolean).join(', ');
   return (
-    <Screen title="Editar perfil">
-      <T variant="title" accessibilityRole="header">Editar perfil</T>
-      <ProfileForm initial={social.profile} onSaved={goBack} />
-      {social.blocked.length > 0 && (
-        <View>
-          <T variant="heading" style={{ paddingBottom: 6 }}>Pessoas bloqueadas</T>
-          {social.blocked.map((p) => (
-            <View key={p.handle} style={styles.row}>
-              <View style={{ flex: 1 }}>
-                <T>{p.name}</T>
-                <T variant="soft">@{p.handle}</T>
-              </View>
-              <Button kind="secondary" label="Desbloquear" disabled={remove.busy} onPress={() => void remove.run({ action: 'unblock', handle: p.handle })} />
-            </View>
-          ))}
-        </View>
+    <Screen title="Perfil">
+      <View>
+        <T variant="title" accessibilityRole="header">{profile?.name ?? 'Seu perfil'}</T>
+        {profile && <T variant="soft">@{profile.handle}</T>}
+        {place !== '' && <T variant="soft">{place}</T>}
+      </View>
+      <TrophyShelf levels={trophyLevels(runs)} />
+      <MedalShelf levels={medalLevels(social?.results ?? [])} />
+      <Link href="/conquistas" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>
+        Ver o que falta para cada uma
+      </Link>
+      {profile ? (
+        <>
+          <T variant="soft">Seus amigos e quem pode encontrar você também veem estes troféus e medalhas.</T>
+          <Button kind="secondary" label="Editar perfil" onPress={() => router.push('/editar-perfil')} />
+        </>
+      ) : (
+        <>
+          <T>Crie seu perfil em Amigos para outras pessoas verem seus troféus e para competir.</T>
+          <Button label="Ir para Amigos" onPress={() => router.push('/amigos')} />
+        </>
       )}
-      <ErrorText>{remove.error}</ErrorText>
-      <ConfirmButton
-        label="Apagar perfil"
-        question="Apagar seu perfil, seus amigos e suas competições? Suas corridas continuam salvas."
-        confirm="Apagar"
-        onConfirm={() => remove.run({ action: 'deleteProfile' })}
-      />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
-});

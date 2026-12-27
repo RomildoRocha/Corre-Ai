@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-import { achievements, achievementsFrom, currentStreak } from './achievements';
+import { achievements, achievementsFrom, currentStreak, trophyLevels } from './achievements';
 import type { Run } from './types';
 import { kmMessage, spokenDuration } from './voice';
 
@@ -15,7 +15,7 @@ it('dá cada conquista à corrida que a trouxe', () => {
     'Largada-1': 'a', 'Passada-1': 'a', 'Passada-2': 'b', 'Passada-3': 'c', 'Passada-5': 'c', 'Passada-7': 'c',
     'Flecha-1': 'b', 'Rodagem-1': 'c', 'Fôlego-1': 'c', 'Fôlego-3': 'c',
   });
-  expect(achievementsFrom(runs, 'c').map((a) => a.label)).toEqual(['Passada VII', 'Fôlego III', 'Estrada II', 'Rodagem I']);
+  expect(achievementsFrom(runs, 'c').map((a) => a.label)).toEqual(['Passada VII', 'Fôlego IV', 'Estrada II', 'Rodagem I']);
 });
 
 it('por período: soma meses seguidos, atravessa o ano e mostra o andamento de agora', () => {
@@ -42,4 +42,10 @@ it('fala o tempo por extenso', () => {
   expect(spokenDuration(3661)).toBe('1 hora, 1 minuto e 1 segundo');
   expect(kmMessage(1, 330, 330)).toBe('1 quilômetro. Último quilômetro em 5 minutos e 30 segundos. Tempo total: 5 minutos e 30 segundos.');
   expect(kmMessage(2, undefined, 600)).toBe('2 quilômetros. Tempo total: 10 minutos.');
+});
+
+it('um nível traz os anteriores', () => {
+  const runs = [run('a', '2026-01-10T12:00:00', 30000), run('b', '2026-04-10T12:00:00', 30000)];
+  expect(got(runs)).toMatchObject({ 'Estrada-1': 'a', 'Estrada-2': 'b', 'Estrada-3': 'b' });
+  expect(trophyLevels(runs)).toMatchObject({ Estrada: 3, Passada: 6 });
 });

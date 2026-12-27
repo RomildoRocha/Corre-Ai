@@ -1,9 +1,12 @@
 import {
   DURATIONS, durationLabel, metricLabel, METRICS, MIN_SEARCH, normalizeHandle, REPORT_REASONS, VISIBILITIES,
-  type Competition, type Friend, type Metric, type People, type Person, type PlaceVisibility, type ReportReason,
+  type Competition, type Friend, type Metric, type People, type Person, type PersonProfile, type PlaceVisibility, type ReportReason,
   type Reports, type Social, type Totals, type Visibility,
 } from '../src/lib/compete';
+import { trophyLevels } from '../src/lib/achievements';
+import { medalLevels } from '../src/lib/medals';
 import { answerGroup, BLOCKED, createGroup, leaveGroup, loadGroups } from './groups';
+import type { Run } from '../src/lib/types';
 import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
@@ -56,6 +59,7 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
   try {
     if (body.action === 'search') return Response.json(await search(body, key, query));
     if (body.action === 'reports') return Response.json(await loadReports(key, query, admin));
+    if (body.action === 'person') return Response.json(await loadPerson(body, key, query, now));
     await act(body, key, query, now, notes, admin);
     return Response.json(await loadState(key, query, now, admin));
   } catch (e) {
@@ -349,6 +353,42 @@ async function findPerson(value: unknown, me: Me, query: Query): Promise<Me> {
   );
   if (rows.length === 0) throw new Refused('unknown_handle', 404);
   return rows[0] as Me;
+}
+
+/** O servidor roda em UTC. O mês e a semana de uma corrida são os do horário de Brasília. */
+const inBrazil = (at: string | Date): Date => {
+  const time = new Date(at);
+  return new Date(time.getTime() + (time.getTimezoneOffset() - 180) * 60_000);
+};
+
+/** O perfil que outra pessoa abre. Vale para quem ela pode encontrar; a conta é refeita a cada visita. */
+async function loadPerson(body: Row, key: string, query: Query, now: Date): Promise<PersonProfile> {
+  const me = await loadMe(key, query);
+  if (!me) throw new Refused('no_profile');
+  const other = await findPerson(body.handle, me, query);
+  const [about, runs, results] = await Promise.all([
+    query(
+      `SELECT handle, name, city, state, place_visibility, key_hash = $2 OR EXISTS (
+         SELECT 1 FROM friendships f WHERE f.status = 'accepted'
+           AND ((f.from_id = $3 AND f.to_id = p.id) OR (f.from_id = p.id AND f.to_id = $3))
+       ) AS close FROM profiles p WHERE id = $1`,
+      [other.id, key, me.id],
+    ),
+    query(
+      `SELECT r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s
+       FROM sync_runs r JOIN profiles p ON p.key_hash = r.key_hash WHERE p.id = $1 AND NOT r.deleted`,
+      [other.id],
+    ),
+    loadResults(other.id, query, now),
+  ]);
+  if (about.rows.length === 0) throw new Refused('unknown_handle', 404);
+  const list = runs.rows.map((r): Run => ({
+    id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s), note: '', source: 'gps',
+  }));
+  return {
+    person: person(about.rows[0], about.rows[0].close as boolean),
+    trophies: trophyLevels(list, inBrazil(now)), medals: medalLevels(results),
+  };
 }
 
 async function requestFriend(me: Me, other: Me, query: Query, notes: Note[]): Promise<void> {

@@ -50,6 +50,7 @@ export default function Home() {
           <T variant="title" accessibilityRole="header">Corre Aí</T>
         </View>
         <View style={styles.links}>
+          <Link href="/perfil" style={styles.link}>Perfil</Link>
           <Link href="/amigos" style={styles.link}>{waiting > 0 ? `Amigos (${waiting})` : 'Amigos'}</Link>
           <Link href="/ajustes" style={styles.link}>Ajustes</Link>
         </View>
@@ -124,7 +125,7 @@ function RunRow({ run }: { run: Run }) {
 
 const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, justifyContent: 'space-between', alignItems: 'center' },
   links: { flexDirection: 'row', gap: 20 },
   link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
   columns: { flexDirection: 'row', gap: 56, alignItems: 'flex-start' },
