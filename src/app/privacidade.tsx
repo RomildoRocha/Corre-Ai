@@ -14,6 +14,7 @@ const PRIVACY: Section[] = [
     lines: [
       'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios e denúncias.',
+      'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada. Só você vê suas medalhas.',
       'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
       'No aplicativo Android, o GPS continua ligado com a tela apagada só durante uma gravação, e um aviso fixo no celular mostra isso.',
       'Não pedimos e-mail, telefone nem documento.',
@@ -40,7 +41,7 @@ const PRIVACY: Section[] = [
   {
     title: 'Como sair ou apagar',
     lines: [
-      'Em Editar perfil, você apaga o perfil, os amigos e as competições.',
+      'Em Editar perfil, você apaga o perfil, os amigos, as competições e as medalhas de competição.',
       'Em Ajustes, você apaga tudo o que está na nuvem. Cópias de segurança da hospedagem podem levar mais algum tempo para sumir.',
       'Em Ajustes, você também baixa uma cópia das suas corridas.',
       'O código de sincronização é a chave da sua conta. Não conseguimos recuperar se você perder, e quem tiver o código entra na sua conta.',

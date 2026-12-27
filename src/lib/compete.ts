@@ -1,3 +1,5 @@
+import type { Result } from './medals';
+
 export type Metric = 'distance' | 'time' | 'pace' | 'general';
 export type SingleMetric = Exclude<Metric, 'general'>;
 export type Totals = { distanceM: number; durationS: number; count: number };
@@ -60,6 +62,8 @@ export type Social = {
   outgoing: Person[];
   competitions: Competition[];
   groups: Group[];
+  /** Resultados que valem medalha. */
+  results: Result[];
   blocked: Person[];
   /** Perfil suspenso: não aparece em buscas nem envia pedidos. */
   suspended: boolean;

@@ -6,12 +6,14 @@ import {
 import { answerGroup, BLOCKED, createGroup, leaveGroup, loadGroups } from './groups';
 import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
+import { loadResults, recordResults } from './results';
 
 const MAX_FRIENDSHIPS = 300;
 const MAX_COMPETITIONS = 100;
 const MAX_DEVICES = 10;
 const MAX_REPORTS = 50;
 const PAGE = 30;
+const REMOVES_CONTESTS = new Set(['deleteProfile', 'removeFriend', 'removeCompetition', 'leaveGroup', 'block', 'report']);
 export const TEST_TAG = 'teste';
 
 type Me = { id: string; handle: string; name: string; allow_silent: boolean };
@@ -73,6 +75,8 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
 
   const me = await loadMe(key, query);
   if (!me) throw new Refused('no_profile');
+  // Apagar uma competição que já acabou não apaga o resultado de ninguém.
+  if (REMOVES_CONTESTS.has(String(body.action))) await recordResults(query, now, me.id);
 
   switch (body.action) {
     case 'deleteProfile':
@@ -390,8 +394,8 @@ async function createCompetition(body: Row, me: Me, query: Query, now: Date, not
   const { rows } = await query('SELECT count(*) AS n FROM competitions WHERE creator_id = $1', [me.id]);
   if (Number(rows[0].n) >= MAX_COMPETITIONS) throw new Refused('too_many');
   await query(
-    `INSERT INTO competitions (creator_id, opponent_id, metric, days, silent, status, starts_at, gps_only)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8)`,
+    `INSERT INTO competitions (creator_id, opponent_id, metric, days, silent, status, starts_at, gps_only, medals)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8, $8)`,
     [me.id, other.id, body.metric, body.days, silent, silent ? 'active' : 'pending',
       silent ? startDate(body.startsAt, now) : null, body.gpsOnly === true],
   );
@@ -407,16 +411,17 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
   const me = await loadMe(key, query);
   if (!me) {
     return {
-      profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], blocked: [], suspended: false,
+      profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
       openReports: null, pushKey: null,
     };
   }
 
   // Só saem daqui somas: nunca trajetos, horários ou anotações.
   const isAdmin = admin !== '' && me.handle === admin;
-  const [keys, groups, blocked, open, people, contests] = await Promise.all([
+  const [keys, groups, results, blocked, open, people, contests] = await Promise.all([
     loadKeys(query),
     loadGroups(me, query, now),
+    loadResults(me.id, query, now),
     query(
       'SELECT p.handle, p.name FROM blocks b JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = $1 ORDER BY lower(p.name)',
       [me.id],
@@ -474,6 +479,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
   return {
     pushKey: keys.public_key,
     groups,
+    results,
     blocked: blocked.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
     suspended: me.suspended,
     openReports: open && Number(open.rows[0].n),

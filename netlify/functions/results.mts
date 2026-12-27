@@ -4,13 +4,14 @@ import type { Config } from '@netlify/functions';
 import { finishedGroupNotes } from '../../server/groups';
 import type { Query } from '../../server/http';
 import { deliver, sender } from '../../server/push';
-import { finishedNotes } from '../../server/results';
+import { finishedNotes, recordFinished } from '../../server/results';
 
 const db = getDatabase();
 const query: Query = (text, params) => db.pool.query(text, params);
 
 export default async () => {
   const now = new Date();
+  await recordFinished(query, now);
   const notes = [...(await finishedNotes(query, now)), ...(await finishedGroupNotes(query, now))];
   if (notes.length > 0) await deliver(notes, query, await sender(query));
 };

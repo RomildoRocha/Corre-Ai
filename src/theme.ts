@@ -13,6 +13,9 @@ export const colors = {
   trackSoft: '#8FB0FF',
   finish: '#FFC400',
   finishSoft: '#FFEFB8',
+  /** Medalhas; o ouro é o amarelo da chegada. */
+  bronze: '#C27A3E',
+  silver: '#A9B4C9',
   danger: '#B3261E',
 };
 

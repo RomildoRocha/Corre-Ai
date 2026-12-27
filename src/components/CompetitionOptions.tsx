@@ -27,8 +27,8 @@ export function CompetitionOptions({ rules, onChange, group }: { rules: Rules; o
         />
         <T variant="soft" accessibilityLiveRegion="polite">
           {gpsOnly
-            ? 'Corridas digitadas, ou com distância, tempo ou data alterados à mão, não contam.'
-            : 'Contam as gravadas com GPS e as digitadas.'}
+            ? 'Corridas digitadas, ou com distância, tempo ou data alterados à mão, não contam. Vale medalha.'
+            : 'Contam as gravadas com GPS e as digitadas. Não vale medalha.'}
         </T>
       </View>
     </>

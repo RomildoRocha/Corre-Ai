@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { Race, timeLeft } from '../../components/Competition';
+import { ContestMedals } from '../../components/ContestMedals';
 import { NeedsSocial } from '../../components/NeedsSocial';
 import { ConfirmButton, ErrorText, Screen, T } from '../../components/ui';
 import { durationLabel, metricLabel, METRICS, resultText } from '../../lib/compete';
@@ -30,6 +31,7 @@ export default function CompetitionScreen() {
         )}
       </View>
       {started && <Race competition={c} />}
+      <ContestMedals id={c.id} />
       <T variant="soft">
         {METRICS.find((m) => m.value === c.metric)?.detail}
         {c.gpsOnly ? ' Só contam corridas gravadas com GPS.' : ''}

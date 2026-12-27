@@ -16,6 +16,7 @@ import { achievements, currentStreak } from '../lib/achievements';
 import { formatDay, formatDuration, formatKm, formatKmShort, formatMonth, formatPace } from '../lib/format';
 import { groupByMonth, weeklyTotals } from '../lib/stats';
 import { useSocial, waitingCount } from '../lib/social';
+import { earnedCount, medals } from '../lib/medals';
 import { useStore } from '../lib/store';
 import type { Run } from '../lib/types';
 import { colors, fonts } from '../theme';
@@ -37,7 +38,8 @@ export default function Home() {
   const playing = social?.competitions.filter((c) => c.status === 'active') ?? [];
   const groups = social?.groups.filter((g) => g.status === 'active') ?? [];
   const streak = currentStreak(runs, now);
-  const medals = achievements(runs);
+  const personal = achievements(runs);
+  const contestMedals = earnedCount(medals(social?.results ?? []));
   const weeks = weeklyTotals(runs, 12, now);
 
   return (
@@ -73,8 +75,9 @@ export default function Home() {
             <View>
               <T variant="heading">Conquistas</T>
               <T variant="soft">
-                {medals.filter((m) => m.run).length} de {medals.length}
-                {streak > 1 ? `, e ${streak} semanas seguidas correndo` : ''}
+                {personal.filter((a) => a.run).length} de {personal.length} particulares
+                {contestMedals > 0 ? ` e ${contestMedals} de competição` : ''}
+                {streak > 1 ? `. ${streak} semanas seguidas correndo` : ''}
               </T>
               <Link href="/conquistas" style={styles.link}>Ver conquistas</Link>
             </View>

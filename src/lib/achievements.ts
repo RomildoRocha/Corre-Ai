@@ -48,6 +48,10 @@ export function achievements(runs: Run[]): Achievement[] {
     let sum = 0;
     return reach(`total-${km}`, `${km} km somados`, `Some ${km} km em todas as suas corridas.`, km * 1000, (r) => (sum += r.distanceM));
   };
+  const count = (n: number) => {
+    let runs = 0;
+    return reach(`corridas-${n}`, `${n} corridas`, `Registre ${n} corridas.`, n, () => ++runs);
+  };
   const streak = (weeks: number) => {
     let last = -1;
     let length = 0;
@@ -70,6 +74,7 @@ export function achievements(runs: Run[]): Achievement[] {
     single('Maratona', 42195),
     under(30),
     under(25),
+    count(10), count(50), count(100),
     streak(4), streak(12), streak(26), streak(52),
     total(50), total(100), total(500), total(1000),
   ];

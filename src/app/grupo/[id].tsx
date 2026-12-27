@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { GROUP_GENERAL } from '../../components/CompetitionOptions';
+import { ContestMedals } from '../../components/ContestMedals';
 import { groupStanding, groupTime, Ranking } from '../../components/Group';
 import { NeedsSocial } from '../../components/NeedsSocial';
 import { ConfirmButton, ErrorText, Screen, T } from '../../components/ui';
@@ -23,6 +24,7 @@ export default function GroupScreen() {
         <T variant="soft">{groupTime(g)}. {formatPeriod(g.startsAt, g.endsAt)}</T>
       </View>
       <Ranking group={g} />
+      <ContestMedals id={g.id} />
       {g.metric === 'general' && <T variant="soft">{GROUP_GENERAL}</T>}
       <ErrorText>{error}</ErrorText>
       <ConfirmButton

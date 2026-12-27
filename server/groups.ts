@@ -16,7 +16,7 @@ export const BLOCKED = (me: string) => `EXISTS (
 )`;
 
 /** Somas do perfil p no período do grupo g. */
-const SUMS = `
+export const SUMS = `
   SELECT sum((run->>'distanceM')::float8) AS m, sum((run->>'durationS')::float8) AS s, count(*) AS n
   FROM sync_runs WHERE key_hash = p.key_hash AND NOT deleted
     AND (run->>'startedAt')::timestamptz >= g.starts_at
@@ -47,8 +47,8 @@ export async function createGroup(body: Row, me: Me, query: Query, now: Date, no
   const ids = friends.rows.map((r) => r.id as string);
   await query(
     `WITH g AS (
-       INSERT INTO group_competitions (creator_id, name, metric, days, gps_only, starts_at)
-       VALUES ($1, $2, $3, $4, $5, $6::timestamptz) RETURNING id
+       INSERT INTO group_competitions (creator_id, name, metric, days, gps_only, medals, starts_at)
+       VALUES ($1, $2, $3, $4, $5, $5, $6::timestamptz) RETURNING id
      )
      INSERT INTO group_members (group_id, profile_id, accepted)
      SELECT g.id, who.id, who.id = $1 FROM g, unnest($7::uuid[]) AS who (id)`,

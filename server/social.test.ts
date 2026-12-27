@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, expect, it } from 'vitest';
 import { leaderOf, normalizeHandle, rank, standing, type Person, type Profile, type Social, type SocialAction } from '../src/lib/compete';
 import { finishedGroupNotes } from './groups';
 import { deliver, parseSubscription, sendToApp, type Note } from './push';
-import { finishedNotes } from './results';
+import { finishedNotes, recordFinished } from './results';
 import { handleSocial } from './social';
 import { handleSync } from './sync';
 
@@ -416,4 +416,58 @@ it('avisa também o aplicativo instalado', async () => {
   expect(await sendToApp(token, payload, reply({ status: 'error', details: { error: 'InvalidCredentials' } }))).toBe(502);
   expect(await sendToApp(token, payload, reply({}, 503))).toBe(503);
   await ok(ANA, { action: 'unsubscribe', endpoint: token });
+});
+
+const LATER = new Date('2026-12-30T12:08:00Z');
+const duel = async (gpsOnly = true) => {
+  const { competitions } = await ok(ANA, { ...invite, metric: 'distance', gpsOnly });
+  const id = competitions.find((c) => c.status === 'pending')!.id;
+  await ok(BIA, { action: 'answerCompetition', id, accept: true, startsAt: TODAY });
+  return id;
+};
+
+it('medalhas: o resultado sobrevive à competição apagada, e quem perdeu não foge dele', async () => {
+  await befriend();
+  await addRun(ANA, 'a', '2026-12-27T10:00:00Z', 5000, 1500, 'gps');
+  await addRun(BIA, 'b', '2026-12-27T10:00:00Z', 4000, 1500, 'gps');
+  const id = await duel();
+  // Logo depois do fim ainda dá tempo de sincronizar.
+  expect((await ok(ANA, { action: 'state' }, new Date('2026-12-30T04:00:00Z'))).results).toEqual([]);
+  expect((await ok(BIA, { action: 'removeCompetition', id }, new Date('2026-12-30T04:00:00Z'))).results)
+    .toMatchObject([{ contestId: id, duel: true, outcome: 'lost', place: 2, rematch: false }]);
+  const ana = await ok(ANA, { action: 'state' }, LATER);
+  expect(ana.competitions).toEqual([]);
+  expect(ana.results).toMatchObject([{ contestId: id, outcome: 'won', place: 1, people: 2 }]);
+  await ok(BIA, { action: 'deleteProfile' }, LATER);
+  expect((await ok(ANA, { action: 'state' }, LATER)).results).toHaveLength(1);
+});
+
+it('medalhas: silenciosa, sem GPS e em andamento não valem', async () => {
+  await befriend();
+  await addRun(ANA, 'a', '2026-12-27T10:00:00Z', 5000, 1500, 'gps');
+  await duel(false);
+  await ok(ANA, { ...invite, silent: true, gpsOnly: true });
+  const running = await duel();
+  await ok(ANA, { action: 'removeCompetition', id: running });
+  await recordFinished(query, LATER);
+  for (const code of [ANA, BIA]) expect((await ok(code, { action: 'state' }, LATER)).results).toEqual([]);
+});
+
+it('medalhas: revanche e grupo', async () => {
+  await befriend();
+  await addRun(ANA, 'a', '2026-12-27T10:00:00Z', 5000, 1500, 'gps');
+  await duel();
+  await ok(ANA, { action: 'createGroup', name: 'Turma', handles: ['bia'], metric: 'distance', days: 3, gpsOnly: true, startsAt: TODAY });
+  const [g] = (await ok(BIA, { action: 'state' })).groups;
+  await ok(BIA, { action: 'answerGroup', id: g.id, accept: true });
+  await recordFinished(query, LATER);
+  await recordFinished(query, LATER);
+  await addRun(BIA, 'b', '2026-12-31T10:00:00Z', 9000, 3000, 'gps');
+  const { competitions } = await ok(ANA, { ...invite, metric: 'distance', gpsOnly: true }, LATER);
+  const next = competitions.find((c) => c.status === 'pending')!.id;
+  await ok(BIA, { action: 'answerCompetition', id: next, accept: true, startsAt: '2026-12-30T03:00:00.000Z' }, LATER);
+  const { results } = await ok(BIA, { action: 'state' }, new Date('2027-01-02T13:00:00Z'));
+  expect(results).toHaveLength(3);
+  expect(results.find((r) => r.contestId === next)).toMatchObject({ outcome: 'won', rematch: true });
+  expect(results.find((r) => r.contestId === g.id)).toMatchObject({ duel: false, outcome: 'lost', place: null, people: 2 });
 });
