@@ -5,9 +5,10 @@ import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { stopBackgroundGps } from '../lib/gps';
 import { SocialProvider } from '../lib/social';
 import { StoreProvider } from '../lib/store';
 import { colors } from '../theme';
@@ -17,6 +18,8 @@ export default function RootLayout() {
     Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold, BarlowCondensed_600SemiBold,
   });
   const [failed, setFailed] = useState(false);
+  // Se o app fechou no meio de uma corrida, ela volta pausada: o GPS não pode seguir ligado.
+  useEffect(() => { void stopBackgroundGps(); }, []);
   const onError = useCallback(() => setFailed(true), []);
 
   if (failed) {

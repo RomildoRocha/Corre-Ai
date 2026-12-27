@@ -27,6 +27,18 @@ export const emptyRecording: Recording = {
   status: 'idle', startedAt: null, activeMs: 0, runningSince: null, distanceM: 0, segments: [],
 };
 
+/**
+ * Passa a hora da leitura do GPS para o relógio do aparelho. Com a tela apagada as leituras chegam atrasadas e
+ * em blocos, então a hora da chegada não serve. O menor atraso já visto é a diferença entre os dois relógios.
+ */
+export function fixClock(): (timestamp: number, now: number) => number {
+  let offset = Infinity;
+  return (timestamp, now) => {
+    offset = Math.min(offset, now - timestamp);
+    return timestamp + offset;
+  };
+}
+
 export function elapsedMs(r: Recording, now: number): number {
   return r.activeMs + (r.runningSince === null ? 0 : Math.max(0, now - r.runningSince));
 }
@@ -49,6 +61,8 @@ export function recordingReducer(r: Recording, action: RecordingAction): Recordi
       return action.recording;
     case 'point': {
       if (r.status !== 'running') return r;
+      // Leitura antiga, de antes do início ou da retomada.
+      if (r.runningSince !== null && action.now < r.runningSince) return r;
       const accuracy = action.accuracy ?? 0;
       if (accuracy > MAX_ACCURACY_M) return r;
       const point: TrackPoint = [action.lat, action.lon, elapsedMs(r, action.now)];

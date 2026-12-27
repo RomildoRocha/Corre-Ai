@@ -1,18 +1,18 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../components/ui';
 import { VoiceSetting } from '../components/VoiceSetting';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
-import { buildTrack, computeSplits } from '../lib/geo';
+import { buildTrack } from '../lib/geo';
 import { watchGps, type GpsError } from '../lib/gps';
-import { elapsedMs, emptyRecording, MAX_ACCURACY_M, recordingReducer } from '../lib/recorder';
-import { clearDraft, loadDraft, saveDraft } from '../lib/storage';
+import { elapsedMs, MAX_ACCURACY_M } from '../lib/recorder';
+import { finish, keepDraft, pause, recordFix, restore, setSessionVoice, start, useSession } from '../lib/session';
 import { useStore } from '../lib/store';
 import { useVoice } from '../lib/useVoice';
-import { kmMessage, say } from '../lib/voice';
+import { say } from '../lib/voice';
 import { colors, fonts } from '../theme';
 
 const KEEP_AWAKE = 'gravacao';
@@ -25,26 +25,20 @@ const GPS_ERRORS: Record<GpsError, string> = {
 
 export default function Record() {
   const { addRun } = useStore();
-  const [rec, dispatch] = useReducer(recordingReducer, emptyRecording);
+  const { rec, background } = useSession();
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [gpsError, setGpsError] = useState<GpsError | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const latest = useRef(rec);
-  const finished = useRef(false);
-  /** Último quilômetro já falado. */
-  const announced = useRef(0);
   const [voice, setVoice] = useVoice();
 
-  useEffect(() => { latest.current = rec; }, [rec]);
+  useEffect(() => setSessionVoice(voice), [voice]);
 
-  // Uma gravação interrompida (app fechado, página recarregada) volta pausada.
   useEffect(() => {
-    loadDraft()
-      .then((draft) => draft && dispatch({ type: 'restore', recording: draft }))
-      .catch(() => undefined)
-      .finally(() => setReady(true));
+    void restore().then(() => setReady(true));
+    // Sair desta tela pausa a corrida.
+    return () => pause(Date.now());
   }, []);
 
   useEffect(
@@ -52,7 +46,7 @@ export default function Record() {
       (fix) => {
         setGpsError(null);
         setAccuracy(fix.accuracy ?? 0);
-        dispatch({ type: 'point', now: Date.now(), ...fix });
+        recordFix(fix);
       },
       setGpsError,
     ),
@@ -63,37 +57,32 @@ export default function Record() {
 
   useEffect(() => {
     if (!running) return;
-    const store = () => {
-      if (finished.current) return;
-      saveDraft(recordingReducer(latest.current, { type: 'pause', now: Date.now() })).catch(() => undefined);
-    };
-    const keepAwake = () => { activateKeepAwakeAsync(KEEP_AWAKE).catch(() => undefined); };
-    keepAwake();
-    store();
     const clock = setInterval(() => setNow(Date.now()), 1000);
-    const saver = setInterval(store, DRAFT_EVERY_MS);
-    // O navegador solta o bloqueio de tela quando a página sai de vista.
+    const saver = setInterval(keepDraft, DRAFT_EVERY_MS);
     const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') keepAwake();
-      else store();
+      if (state === 'active') setNow(Date.now());
+      else keepDraft();
     });
     return () => {
       clearInterval(clock);
       clearInterval(saver);
       appState.remove();
-      store();
-      deactivateKeepAwake(KEEP_AWAKE).catch(() => undefined);
     };
   }, [running]);
 
-  const kms = Math.floor(rec.distanceM / 1000);
+  // Se a gravação não continua com a tela apagada, a tela precisa ficar ligada.
+  const stayAwake = running && !background;
   useEffect(() => {
-    if (kms <= announced.current) return;
-    announced.current = kms;
-    const r = latest.current;
-    if (!running || !voice) return;
-    say(kmMessage(kms, computeSplits(r.segments)[kms - 1], elapsedMs(r, Date.now()) / 1000));
-  }, [kms, running, voice]);
+    if (!stayAwake) return;
+    const keepAwake = () => { activateKeepAwakeAsync(KEEP_AWAKE).catch(() => undefined); };
+    keepAwake();
+    // O navegador solta o bloqueio de tela quando a página sai de vista.
+    const appState = AppState.addEventListener('change', (state) => { if (state === 'active') keepAwake(); });
+    return () => {
+      appState.remove();
+      deactivateKeepAwake(KEEP_AWAKE).catch(() => undefined);
+    };
+  }, [stayAwake]);
 
   const seconds = Math.floor(elapsedMs(rec, Math.max(now, rec.runningSince ?? 0)) / 1000);
   const measured = rec.distanceM >= 50;
@@ -101,9 +90,9 @@ export default function Record() {
   function toggle(type: 'start' | 'pause') {
     const t = Date.now();
     setNow(t);
-    dispatch({ type, now: t });
-    // Falar já no toque também libera a voz no navegador para os próximos avisos.
-    if (voice) say(type === 'pause' ? 'Corrida pausada.' : rec.status === 'idle' ? 'Corrida iniciada.' : 'Corrida retomada.');
+    if (type === 'start') return start(t);
+    pause(t);
+    if (voice) say('Corrida pausada.');
   }
 
   async function save() {
@@ -118,8 +107,7 @@ export default function Record() {
         },
         buildTrack(rec.segments),
       );
-      finished.current = true;
-      await clearDraft();
+      await finish();
       router.replace({ pathname: '/corrida/[id]', params: { id } });
     } catch {
       setSaveError('Não foi possível salvar. O armazenamento do aparelho pode estar cheio.');
@@ -127,8 +115,7 @@ export default function Record() {
   }
 
   async function discard() {
-    finished.current = true;
-    await clearDraft().catch(() => undefined);
+    await finish();
     router.dismissTo('/');
   }
 
@@ -180,7 +167,9 @@ export default function Record() {
         <T variant="soft">
           {Platform.OS === 'web'
             ? 'Mantenha esta página aberta e a tela ligada. Se a tela apagar, o navegador para de receber o GPS.'
-            : 'Mantenha o app aberto e a tela ligada durante a corrida.'}
+            : running && !background
+              ? 'Este celular não liberou a gravação com a tela apagada. Mantenha o app aberto e a tela ligada.'
+              : 'Pode apagar a tela durante a corrida. Se a gravação parar sozinha, abra as configurações do celular e deixe a bateria do Corre Aí sem restrições.'}
         </T>
       )}
     </Screen>

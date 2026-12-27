@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseBackup } from './backup';
 import { formatDuration, formatKmShort, formatPace, parseDateInput, parseKm, startOn } from './format';
 import { buildTrack, computeSplits, distanceBetween } from './geo';
-import { elapsedMs, emptyRecording, recordingReducer, type Recording } from './recorder';
+import { elapsedMs, emptyRecording, fixClock, recordingReducer, type Recording } from './recorder';
 import { startOfWeek, weeklyTotals } from './stats';
 import type { Run, TrackPoint } from './types';
 
@@ -106,4 +106,14 @@ describe('backup', () => {
       expect(() => parseBackup(bad)).toThrow('não é um backup');
     }
   });
+});
+
+it('leituras que chegam em bloco mantêm a hora em que foram feitas', () => {
+  const clock = fixClock();
+  // O GPS está 60 s adiantado, e as três últimas leituras chegam juntas.
+  expect(clock(61_000, 1_050)).toBe(1_050);
+  expect([62_000, 63_000, 64_000].map((t) => clock(t, 9_000))).toEqual([2_050, 3_050, 4_050]);
+  let r = recordingReducer(emptyRecording, { type: 'start', now: 5_000 });
+  r = recordingReducer(r, { type: 'point', now: 4_000, lat: 1, lon: 1, accuracy: 5 });
+  expect(r.segments).toEqual([[]]);
 });
