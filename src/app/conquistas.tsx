@@ -31,11 +31,12 @@ export default function Achievements() {
 
 function Personal() {
   const { runs } = useStore();
-  const all = achievements(runs);
+  const { social } = useSocial();
+  const all = achievements(runs, undefined, social?.invited.ran);
   const streak = currentStreak(runs, new Date());
   return (
     <>
-      <T variant="soft">{all.filter((a) => a.run).length} de {all.length}. Dependem só das suas corridas, e contam as gravadas com GPS.</T>
+      <T variant="soft">{all.filter((a) => a.done).length} de {all.length}. Você não precisa competir com ninguém. Contam só corridas gravadas com GPS.</T>
       <View>
         <T variant="heading">
           {streak === 0 ? 'Comece uma sequência' : streak === 1 ? '1 semana na sequência' : `${streak} semanas seguidas correndo`}
@@ -51,8 +52,8 @@ function Personal() {
 
 function Family({ levels }: { levels: Achievement[] }) {
   const [open, setOpen] = useState(false);
-  const best = levels.findLast((a) => a.run);
-  const next = levels.find((a) => !a.run);
+  const best = levels.findLast((a) => a.done);
+  const next = levels.find((a) => !a.done);
   return (
     <View>
       <Row

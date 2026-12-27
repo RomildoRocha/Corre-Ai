@@ -13,6 +13,7 @@ export type Achievement = {
   short: string;
   /** A corrida que trouxe a conquista; null se ainda não veio. */
   run: Run | null;
+  done: boolean;
   /** De 0 a 1. */
   progress: number;
 };
@@ -49,7 +50,8 @@ type Goal = {
   current?: number;
 };
 
-export function achievements(runs: Run[], now = new Date()): Achievement[] {
+/** `invited` é quantos convidados já correram. Só o servidor sabe. */
+export function achievements(runs: Run[], now = new Date(), invited = 0): Achievement[] {
   const ordered = runs.filter(isValid).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 
   /** Cada meta é um nível. A conquista vem na primeira corrida em que o valor chega à meta. */
@@ -58,7 +60,7 @@ export function achievements(runs: Run[], now = new Date()): Achievement[] {
       let best = 0;
       const run = ordered.find((r) => (best = Math.max(best, value(r))) >= target) ?? null;
       return {
-        id: `${name}-${i + 1}`, family: name, level: ROMAN[i], label: `${name} ${ROMAN[i]}`, detail, short, run,
+        id: `${name}-${i + 1}`, family: name, level: ROMAN[i], label: `${name} ${ROMAN[i]}`, detail, short, run, done: run !== null,
         progress: run ? 1 : Math.min(1, (current ?? best) / target),
       };
     });
@@ -66,10 +68,18 @@ export function achievements(runs: Run[], now = new Date()): Achievement[] {
     for (let i = levels.length - 2; i >= 0; i--) {
       const above = levels[i + 1].run;
       const { run } = levels[i];
-      if (above && (!run || Date.parse(above.startedAt) < Date.parse(run.startedAt))) levels[i] = { ...levels[i], run: above, progress: 1 };
+      if (above && (!run || Date.parse(above.startedAt) < Date.parse(run.startedAt))) levels[i] = { ...levels[i], run: above, done: true, progress: 1 };
     }
     return levels;
   };
+
+  const invites = (goals: number[]): Achievement[] => goals.map((n, i) => {
+    const people = n === 1 ? '1 convidado' : `${n === 1000 ? '1.000' : n} convidados`;
+    return {
+      id: `Pelotão-${i + 1}`, family: 'Pelotão', level: ROMAN[i], label: `Pelotão ${ROMAN[i]}`, short: people, run: null, done: invited >= n,
+      detail: `Tenha ${people} pelo seu link que já ${n === 1 ? 'gravou' : 'gravaram'} uma corrida com GPS.`, progress: Math.min(1, invited / n),
+    };
+  });
 
   const single = (short: string, meters: number, label = short): Goal =>
     ({ target: meters * SHORTFALL, detail: `Corra ${label} de uma vez.`, short, value: (r) => r.distanceM });
@@ -127,6 +137,7 @@ export function achievements(runs: Run[], now = new Date()): Achievement[] {
     ...family('Rodagem', [total(50), total(100), total(500), total(1000)]),
     ...family('Largada', [count(1), count(10), count(50), count(100)]),
     ...family('Flecha', [under(30), under(25)]),
+    ...invites([1, 10, 100, 1000]),
   ];
 }
 
@@ -135,8 +146,8 @@ export const families = (all: Achievement[]): Achievement[][] => [...new Set(all
 
 /** O nível em cada família de troféus, de 0 a quantos níveis ela tem. */
 export type Levels = Record<string, number>;
-export const trophyLevels = (runs: Run[], now?: Date): Levels =>
-  Object.fromEntries(families(achievements(runs, now)).map((levels) => [levels[0].family, levels.filter((a) => a.run).length]));
+export const trophyLevels = (runs: Run[], now?: Date, invited?: number): Levels =>
+  Object.fromEntries(families(achievements(runs, now, invited)).map((levels) => [levels[0].family, levels.filter((a) => a.done).length]));
 
 /** As conquistas que uma corrida trouxe, só com o nível mais alto de cada família. */
 export const achievementsFrom = (runs: Run[], id: string): Achievement[] =>

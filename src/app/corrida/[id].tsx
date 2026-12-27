@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { Predictions, RunComparison } from '../../components/Insights';
 import { ManualSeal, Seal } from '../../components/ManualSeal';
@@ -12,6 +12,7 @@ import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/
 import { loadTrack } from '../../lib/storage';
 import { useStore } from '../../lib/store';
 import type { Track } from '../../lib/types';
+import { useCover } from '../../lib/useCover';
 import { tooFast } from '../../lib/valid';
 import { colors, fonts } from '../../theme';
 
@@ -21,6 +22,7 @@ export default function RunDetail() {
   const [track, setTrack] = useState<Track | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const photo = useCover(id);
   const run = runs.find((r) => r.id === id);
 
   useEffect(() => {
@@ -61,6 +63,7 @@ export default function RunDetail() {
 
   return (
     <Screen title={`${formatKm(run.distanceM)} km`}>
+      {photo.cover && <Image source={{ uri: photo.cover }} accessibilityLabel="Foto de capa da corrida" style={styles.cover} />}
       <View>
         <T variant="number" accessibilityRole="header" style={{ fontSize: 64, lineHeight: 68 }}>{formatKm(run.distanceM)} km</T>
         <T variant="soft">{formatFullDate(run.startedAt)}</T>
@@ -92,6 +95,15 @@ export default function RunDetail() {
         </T>
       )}
       <Button label="Compartilhar corrida" onPress={() => router.push({ pathname: '/compartilhar/[id]', params: { id: run.id } })} />
+      <View style={{ gap: 8 }}>
+        <ErrorText>{photo.error}</ErrorText>
+        <Button
+          kind="secondary" label={photo.cover ? 'Trocar foto de capa' : 'Adicionar foto de capa'} disabled={photo.busy}
+          onPress={() => void photo.pick()}
+        />
+        {photo.cover && <Button kind="secondary" label="Tirar foto de capa" disabled={photo.busy} onPress={() => void photo.remove()} />}
+        <T variant="soft">A foto fica só neste aparelho e vira o fundo quando você compartilha a corrida.</T>
+      </View>
       {run.note !== '' && <T>{run.note}</T>}
       {track && track.segments.length > 0 && <RouteMap segments={track.segments} />}
       {track && track.splits.length > 0 && (
@@ -133,6 +145,7 @@ export default function RunDetail() {
 }
 
 const styles = StyleSheet.create({
+  cover: { width: '100%', aspectRatio: 4 / 3, borderRadius: 8 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
   split: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   bar: { height: 14, backgroundColor: colors.track, borderTopRightRadius: 4, borderBottomRightRadius: 4 },

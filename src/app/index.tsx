@@ -40,7 +40,7 @@ export default function Home() {
   const playing = social?.competitions.filter((c) => c.status === 'active') ?? [];
   const groups = social?.groups.filter((g) => g.status === 'active') ?? [];
   const streak = currentStreak(runs, now);
-  const personal = achievements(runs);
+  const personal = achievements(runs, now, social?.invited.ran);
   const contestMedals = earnedCount(medals(social?.results ?? []));
   const weeks = weeklyTotals(runs, 12, now);
 
@@ -78,7 +78,7 @@ export default function Home() {
             <View>
               <T variant="heading">Conquistas</T>
               <T variant="soft">
-                {personal.filter((a) => a.run).length} de {personal.length} particulares
+                {personal.filter((a) => a.done).length} de {personal.length} particulares
                 {contestMedals > 0 ? ` e ${contestMedals} de competição` : ''}
                 {streak > 1 ? `. ${streak} semanas seguidas correndo` : ''}
               </T>

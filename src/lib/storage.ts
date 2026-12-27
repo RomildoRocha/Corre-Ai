@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Backup } from './backup';
+import { removeCovers } from './cover';
 import { mergeRecords, nextVersion, type Goal, type RunRecord } from './records';
 import type { Draft } from './recorder';
 import type { Run, Track } from './types';
@@ -15,6 +16,7 @@ const VOICE = 'corridas:voice';
 const AUTO_PAUSE = 'corridas:auto-pause';
 /** O endereço deste aparelho no serviço de avisos, enquanto a pessoa quiser receber. */
 const PUSH_TOKEN = 'corridas:push-token';
+const INVITE = 'corridas:invite';
 const SYNC_CODE = 'corridas:sync-code';
 const TRACK_PREFIX = 'corridas:track:';
 const trackKey = (id: string) => TRACK_PREFIX + id;
@@ -43,6 +45,16 @@ export const loadPushToken = () => read<string | null>(PUSH_TOKEN, null);
 export const savePushToken = (token: string) => write(PUSH_TOKEN, token);
 export const clearPushToken = () => AsyncStorage.removeItem(PUSH_TOKEN);
 
+/** O convite por onde a pessoa chegou, guardado até ela criar o perfil. */
+export type PendingInvite = { handle: string; code: string; at: number };
+const INVITE_LASTS_MS = 30 * 86_400_000;
+export async function loadInvite(): Promise<PendingInvite | null> {
+  const invite = await read<PendingInvite | null>(INVITE, null);
+  return invite && Date.now() - invite.at < INVITE_LASTS_MS ? invite : null;
+}
+export const saveInvite = (handle: string, code: string) => write(INVITE, { handle, code, at: Date.now() } satisfies PendingInvite);
+export const clearInvite = () => AsyncStorage.removeItem(INVITE);
+
 export const loadVoice = () => read<boolean>(VOICE, true);
 export const saveVoice = (on: boolean) => write(VOICE, on);
 export const loadAutoPause = () => read<boolean>(AUTO_PAUSE, false);
@@ -70,6 +82,9 @@ function updateRuns(change: (runs: Run[], deleted: Deleted) => { runs: Run[]; de
   return result;
 }
 
+/** Uma foto que não saiu não pode impedir a corrida de ser apagada. */
+const dropCovers = (ids: string[]) => removeCovers(ids).catch((e) => console.warn('Foto não apagada', e));
+
 const without = (deleted: Deleted, ids: Set<string>): Deleted =>
   Object.fromEntries(Object.entries(deleted).filter(([id]) => !ids.has(id)));
 
@@ -92,6 +107,7 @@ export async function deleteRun(id: string): Promise<Run[]> {
     deleted: { ...deleted, [id]: nextVersion(Date.now(), all.find((r) => r.id === id)?.updatedAt, deleted[id]) },
   }));
   await AsyncStorage.removeItem(trackKey(id));
+  await dropCovers([id]);
   return runs;
 }
 
@@ -113,10 +129,13 @@ export async function applyRecords(remote: RunRecord[]): Promise<Run[]> {
       runs: merged.flatMap((r) => (r.run ? [{ ...r.run, updatedAt: r.updatedAt }] : [])),
       deleted: Object.fromEntries(merged.filter((r) => !r.run).map((r) => [r.id, r.updatedAt])),
     };
-    removed.push(...all.filter((r) => r.id in next.deleted).map((r) => trackKey(r.id)));
+    removed.push(...all.filter((r) => r.id in next.deleted).map((r) => r.id));
     return next;
   });
-  if (removed.length > 0) await AsyncStorage.multiRemove(removed);
+  if (removed.length > 0) {
+    await AsyncStorage.multiRemove(removed.map(trackKey));
+    await dropCovers(removed);
+  }
   return runs;
 }
 

@@ -103,6 +103,7 @@ const MESSAGES: Record<string, string> = {
   unknown_handle: 'Não encontramos esse @. Confira com a pessoa.',
   short_search: 'Digite pelo menos 3 letras.',
   self: 'Esse é o seu próprio @.',
+  bad_invite: 'Este convite não vale mais. Peça um link novo para a pessoa.',
   suspended: 'Seu perfil está suspenso e não pode enviar pedidos de amizade.',
   not_friends: 'Vocês não são mais amigos aqui.',
   silent_off: 'Essa pessoa não permite competição silenciosa. Envie um convite.',

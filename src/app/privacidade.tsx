@@ -7,13 +7,16 @@ type Section = { title: string; lines: string[] };
 const PRIVACY: Section[] = [
   {
     title: 'O que fica só no seu aparelho',
-    lines: ['Sem a sincronização ativada, suas corridas, trajetos e anotações ficam apenas no navegador deste aparelho. Ninguém mais tem acesso.'],
+    lines: [
+      'Sem a sincronização ativada, suas corridas, trajetos e anotações ficam apenas neste aparelho. Ninguém mais tem acesso.',
+      'As fotos de capa das corridas ficam sempre só no aparelho, mesmo com a sincronização. Elas saem dele quando você compartilha ou baixa a imagem.',
+    ],
   },
   {
     title: 'O que vai para a nuvem',
     lines: [
       'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
-      'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios e denúncias.',
+      'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios, denúncias e, se você entrou por um convite, quem convidou.',
       'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',
       'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
       'No aplicativo Android, o GPS continua ligado com a tela apagada só durante uma gravação, e um aviso fixo no celular mostra isso.',
@@ -25,6 +28,7 @@ const PRIVACY: Section[] = [
     lines: [
       'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância. Um selo mostra quantas corridas não vieram do GPS.',
       'Quem pode abrir seu perfil vê seus troféus e medalhas, com o nível de cada um, mas não as corridas nem as datas. São seus amigos e quem você deixa encontrar você em Editar perfil.',
+      'Quem entra pelo seu link ou QR code de convite vira seu amigo na hora e passa a ver seus totais. Você pode trocar o link em Amigos, e o antigo deixa de funcionar.',
       'Quem participa de uma competição em grupo vê o nome, o @ e os totais de quem aceitou participar, mesmo sem ser amigo.',
       'Um amigo pode competir com seus totais sem avisar você. Dá para desligar isso em Editar perfil.',
       'Trajetos, horários e anotações nunca aparecem para outras pessoas no app.',

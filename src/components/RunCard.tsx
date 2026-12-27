@@ -1,55 +1,48 @@
 import type { Ref } from 'react';
-import Svg, { Circle, Path, Rect, Text, TSpan } from 'react-native-svg';
+import Svg, { Circle, Defs, Image, LinearGradient, Path, Rect, Stop, Text, TSpan } from 'react-native-svg';
 
-import { formatDuration, formatFullDate, formatKm, formatPace } from '../lib/format';
-import { projectTrack } from '../lib/geo';
-import type { Run, TrackPoint } from '../lib/types';
-import { colors, fonts } from '../theme';
-import { MarkShape } from './Mark';
+import { FORMATS, type Format, type Shape } from '../lib/card';
 
-export const CARD = { width: 1080, height: 1350 };
-const MARGIN = 84;
-const TOP = 150;
-const HEIGHT = 560;
-const MARK = 530;
+type Props = { shapes: Shape[]; format: Format; photo: string | null; onPhoto: () => void; ref?: Ref<Svg> };
 
-/** O mesmo cartão que `image.web.ts` desenha no navegador. O trajeto só entra se for passado. */
-export function RunCard({ run, segments, ref }: { run: Run; segments: TrackPoint[][] | null; ref?: Ref<Svg> }) {
-  const lines = segments ? projectTrack(segments, CARD.width, HEIGHT, MARGIN) : [];
-  const first = lines[0]?.[0];
-  const last = lines.at(-1)?.at(-1);
-  const stats = [
-    ['Tempo', formatDuration(run.durationS)],
-    ['Ritmo médio', `${formatPace(run.distanceM, run.durationS)}/km`],
-  ];
+/** Desenha no aplicativo as mesmas peças que `image.web.ts` desenha no navegador. */
+export function RunCard({ shapes, format, photo, onPhoto, ref }: Props) {
+  const { width, height } = FORMATS[format];
   return (
-    <Svg ref={ref} width="100%" height="100%" viewBox={`0 0 ${CARD.width} ${CARD.height}`}>
-      <Rect width={CARD.width} height={CARD.height} fill={colors.track} />
-      {first && last ? (
-        <>
-          {lines.map((line, i) => (
-            <Path
-              key={i} fill="none" stroke={colors.surface} strokeWidth={12} strokeLinecap="round" strokeLinejoin="round"
-              d={line.map((p, j) => `${j === 0 ? 'M' : 'L'}${p.x} ${p.y + TOP}`).join('')}
-            />
-          ))}
-          <Circle cx={first.x} cy={first.y + TOP} r={20} fill={colors.surface} />
-          <Circle cx={last.x} cy={last.y + TOP} r={20} fill={colors.finish} />
-        </>
-      ) : (
-        <MarkShape color={colors.surface} x={(CARD.width - MARK) / 2} y={TOP + 20} size={MARK} />
-      )}
-      <MarkShape color={colors.surface} x={MARGIN} y={64} size={70} />
-      <Text x={MARGIN + 88} y={120} fontSize={64} fontFamily={fonts.number} fill={colors.surface}>Corre Aí</Text>
-      <Text x={MARGIN - 6} y={985} fontFamily={fonts.number} fill={colors.surface}>
-        <TSpan fontSize={290}>{formatKm(run.distanceM)}</TSpan>
-        <TSpan fontSize={96} dx={20}>km</TSpan>
-      </Text>
-      {stats.flatMap(([label, value], i) => [
-        <Text key={label} x={MARGIN + i * 440} y={1080} fontSize={38} fontFamily={fonts.bodyMedium} fill={colors.trackEmpty}>{label}</Text>,
-        <Text key={`${label}-valor`} x={MARGIN + i * 440} y={1165} fontSize={88} fontFamily={fonts.number} fill={colors.surface}>{value}</Text>,
-      ])}
-      <Text x={MARGIN} y={1275} fontSize={38} fontFamily={fonts.bodyMedium} fill={colors.trackEmpty}>{formatFullDate(run.startedAt)}{run.source === 'manual' ? ', corrida manual' : ''}</Text>
+    <Svg ref={ref} width="100%" height="100%" viewBox={`0 0 ${width} ${height}`}>
+      <Defs>
+        {shapes.map((s, i) => s.kind === 'gradient' && (
+          <LinearGradient key={i} id={`g${i}`} x1="0" y1="0" x2="0" y2="1">
+            {s.stops.map((stop) => <Stop key={stop.at} offset={stop.at} stopColor={stop.color} stopOpacity={stop.opacity} />)}
+          </LinearGradient>
+        ))}
+      </Defs>
+      {shapes.map((s, i) => {
+        switch (s.kind) {
+          case 'photo':
+            return photo && <Image key={photo} href={{ uri: photo }} width={width} height={height} preserveAspectRatio="xMidYMid slice" onLoad={onPhoto} />;
+          case 'rect':
+            return <Rect key={i} x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r ?? 0} fill={s.fill} fillOpacity={s.opacity ?? 1} />;
+          case 'gradient':
+            return <Rect key={i} x={0} y={s.y} width={width} height={s.h} fill={`url(#g${i})`} />;
+          case 'circle':
+            return <Circle key={i} cx={s.x} cy={s.y} r={s.r} fill={s.fill} />;
+          case 'path':
+            return (
+              <Path
+                key={i} d={s.d} transform={`translate(${s.x ?? 0} ${s.y ?? 0}) scale(${s.scale ?? 1})`}
+                fill={s.fill ?? 'none'} stroke={s.stroke ?? 'none'} strokeWidth={s.width ?? 0}
+                strokeLinecap={s.round ? 'round' : 'butt'} strokeLinejoin={s.round ? 'round' : 'miter'}
+              />
+            );
+          case 'text':
+            return (
+              <Text key={i} x={s.x} y={s.y} fill={s.color} fontFamily={s.parts[0].font} textAnchor={s.anchor ?? 'start'}>
+                {s.parts.map((p, j) => <TSpan key={j} fontSize={p.size} fontFamily={p.font} dx={p.dx ?? 0}>{p.text}</TSpan>)}
+              </Text>
+            );
+        }
+      })}
     </Svg>
   );
 }

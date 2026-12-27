@@ -1,9 +1,10 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { normalizeHandle, VISIBILITIES, type PlaceVisibility, type Profile, type Visibility } from '../lib/compete';
 import { useAction } from '../lib/social';
+import { clearInvite, loadInvite, type PendingInvite } from '../lib/storage';
 import { colors, fonts } from '../theme';
 import { Button, Choices, ErrorText, Field, T } from './ui';
 
@@ -16,6 +17,16 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
   const [placeVisibility, setPlaceVisibility] = useState<PlaceVisibility>(initial?.placeVisibility ?? 'friends');
   const [silent, setSilent] = useState<'sim' | 'nao'>(initial?.allowSilent === false ? 'nao' : 'sim');
   const { run, busy, error, setError } = useAction();
+  const [invite, setInvite] = useState<PendingInvite | null>(null);
+  const isNew = !initial;
+
+  // Quem chegou por um convite pode criar o perfil em outra tela ou em outro dia.
+  useEffect(() => {
+    if (!isNew) return undefined;
+    let current = true;
+    loadInvite().then((found) => { if (current) setInvite(found); }, () => undefined);
+    return () => { current = false; };
+  }, [isNew]);
 
   function save() {
     const clean = normalizeHandle(handle);
@@ -23,8 +34,11 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
     if (!clean) return setError('O @ precisa ter de 3 a 20 letras sem acento, números, ponto ou sublinhado.');
     return run({
       action: 'saveProfile', handle: clean, name: name.trim(), allowSilent: silent === 'sim',
-      visibility, city: city.trim(), state: state.trim(), placeVisibility,
-    }, onSaved);
+      visibility, city: city.trim(), state: state.trim(), placeVisibility, ...(invite && { invite: invite.code }),
+    }, () => {
+      if (invite) void clearInvite().catch(() => undefined);
+      onSaved?.();
+    });
   }
 
   return (
@@ -63,6 +77,7 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
         Só os amigos que você aceitar, e quem entrar em um grupo com você, veem seus totais de distância, tempo, ritmo e número de corridas. Trajetos, horários e anotações nunca aparecem para ninguém.{' '}
         <Link href="/privacidade" style={{ color: colors.track, fontFamily: fonts.bodyBold }}>Privacidade e termos de uso</Link>
       </T>
+      {invite && <T>Você chegou pelo convite de @{invite.handle}. Ao criar o perfil, vocês viram amigos.</T>}
       <ErrorText>{error}</ErrorText>
       <Button label={initial ? 'Salvar perfil' : 'Criar perfil'} disabled={busy} onPress={save} />
     </View>

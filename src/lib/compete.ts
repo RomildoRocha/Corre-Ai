@@ -77,6 +77,10 @@ export type Social = {
   openReports: number | null;
   /** Chave pública para ativar as notificações. */
   pushKey: string | null;
+  /** O código do meu link de convite. Quem entra por ele vira meu amigo na hora. */
+  inviteCode: string | null;
+  /** Quantas pessoas criaram o perfil pelo meu convite, e quantas delas já correram com GPS. */
+  invited: { joined: number; ran: number };
 };
 
 /** O que aparece no perfil de alguém. Só os níveis, nunca as corridas que os trouxeram. */
@@ -84,7 +88,9 @@ export type PersonProfile = { person: Person; trophies: Record<string, number>; 
 
 export type SocialAction =
   | { action: 'state' }
-  | ({ action: 'saveProfile' } & Profile)
+  | ({ action: 'saveProfile'; invite?: string } & Profile)
+  | { action: 'acceptInvite'; code: string }
+  | { action: 'renewInvite' }
   | { action: 'deleteProfile' }
   | { action: 'requestFriend'; handle: string }
   | { action: 'answerFriend'; handle: string; accept: boolean }

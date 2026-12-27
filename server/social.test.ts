@@ -543,3 +543,51 @@ it('o banco e o app concordam sobre o que é rápido demais', async () => {
     }
   }
 });
+
+it('convite com código faz a amizade valer na hora, e só quem correu com GPS conta', async () => {
+  const ana = await ok(ANA, { action: 'state' });
+  const code = ana.inviteCode as string;
+  expect(code).toMatch(/^[0-9a-f]{12}$/);
+  await ok(CAIO, { action: 'deleteProfile' });
+  notes = [];
+  // Perfil novo: vira amigo e conta como convidado. Um código errado não impede o perfil.
+  let caio = await ok(CAIO, { ...profile('caio'), invite: code } as SocialAction);
+  expect(caio.friends.map((f) => f.handle)).toEqual(['ana']);
+  expect(titles()).toEqual(['CAIO entrou pelo seu convite']);
+  expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 1, ran: 0 });
+  // Salvar o perfil de novo, corrida digitada e corrida rápida demais não contam.
+  await ok(CAIO, { ...profile('caio'), invite: code } as SocialAction);
+  await addRun(CAIO, 'm', TODAY, 5000, 1800);
+  await addRun(CAIO, 'r', TODAY, 5000, 300, 'gps');
+  expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 1, ran: 0 });
+  await addRun(CAIO, 'g', TODAY, 5000, 1800, 'gps');
+  expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 1, ran: 1 });
+  const seen = await (await handleSocial(post(CAIO, { action: 'person', handle: 'ana' }), query, NOW)).response.json() as PersonProfile;
+  expect(seen.trophies['Pelotão']).toBe(1);
+
+  // Quem já tinha perfil vira amigo, mas não conta.
+  const bia = await ok(BIA, { action: 'acceptInvite', code });
+  expect(bia.friends.map((f) => f.handle)).toEqual(['ana']);
+  expect((await ok(ANA, { action: 'state' })).invited.joined).toBe(1);
+  expect(await refused(ANA, { action: 'acceptInvite', code })).toBe('bad_invite');
+
+  // Link trocado, bloqueio e perfil privado: o convite deixa de valer.
+  await ok(ANA, { action: 'renewInvite' });
+  await ok(BIA, { action: 'removeFriend', handle: 'ana' });
+  expect(await refused(BIA, { action: 'acceptInvite', code })).toBe('bad_invite');
+  const fresh = (await ok(ANA, { action: 'state' })).inviteCode as string;
+  expect(fresh).not.toBe(code);
+  await ok(ANA, { action: 'block', handle: 'bia' });
+  expect(await refused(BIA, { action: 'acceptInvite', code: fresh })).toBe('bad_invite');
+  await ok(ANA, { action: 'unblock', handle: 'bia' });
+  await ok(ANA, profile('ana', { visibility: 'private' }));
+  expect(await refused(BIA, { action: 'acceptInvite', code: fresh })).toBe('bad_invite');
+
+  // Quem teve o pedido recusado não entra pelo link; apagar o perfil tira da conta.
+  await ok(ANA, profile('ana'));
+  await ok(BIA, { action: 'requestFriend', handle: 'ana' });
+  await ok(ANA, { action: 'answerFriend', handle: 'bia', accept: false });
+  expect(await refused(BIA, { action: 'acceptInvite', code: fresh })).toBe('bad_invite');
+  caio = await ok(CAIO, { action: 'deleteProfile' });
+  expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 0, ran: 0 });
+});

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.correai.corridas",
+      "sha256_cert_fingerprints": ["D4:1A:D3:F8:8B:EE:2C:ED:95:17:F5:95:CB:3E:4D:7B:27:82:64:77:54:9C:A3:86:F0:99:DA:75:66:0B:A0:21"]
+    }
+  }
+]

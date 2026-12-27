@@ -136,6 +136,19 @@ export function Choices<V extends string | number>({ label, options, value, onCh
   );
 }
 
+export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked} accessibilityLabel={label}
+      onPress={() => onChange(!checked)} style={styles.check}>
+      <View style={[styles.box, checked && styles.buttonPrimary]}>
+        {checked && <T style={{ color: colors.surface, fontFamily: fonts.bodyBold, lineHeight: 20 }}>✓</T>}
+      </View>
+      <T style={{ flex: 1 }}>{label}</T>
+    </Pressable>
+  );
+}
+
 export function ErrorText({ children }: { children: string | null }) {
   return children ? (
     <T accessibilityRole="alert" style={{ color: colors.danger, fontFamily: fonts.bodyMedium }}>{children}</T>
@@ -177,6 +190,8 @@ const styles = StyleSheet.create({
     minHeight: 46, borderRadius: 8, paddingHorizontal: 16, justifyContent: 'center',
     borderWidth: 1.5, borderColor: colors.trackEmpty, backgroundColor: colors.surface,
   },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  box: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: colors.track, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   inputRow: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
     borderWidth: 1.5, borderColor: colors.trackEmpty, borderRadius: 8,

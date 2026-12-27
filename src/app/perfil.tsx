@@ -21,7 +21,7 @@ export default function MyProfileScreen() {
         {profile && <T variant="soft">@{profile.handle}</T>}
         {place !== '' && <T variant="soft">{place}</T>}
       </View>
-      <TrophyShelf levels={trophyLevels(runs)} />
+      <TrophyShelf levels={trophyLevels(runs, undefined, social?.invited.ran)} />
       <MedalShelf levels={medalLevels(social?.results ?? [])} />
       <T variant="soft">Troféus e medalhas contam só corridas gravadas com GPS.</T>
       <Link href="/conquistas" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>

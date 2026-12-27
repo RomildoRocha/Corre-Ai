@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import type { Profile } from '../lib/compete';
-import { shareText, siteUrl } from '../lib/share';
-import { Button, ErrorText, T } from './ui';
+import type { Profile, Social } from '../lib/compete';
+import { useAction } from '../lib/social';
+import { inviteUrl, shareText } from '../lib/share';
+import { Button, ConfirmButton, ErrorText, T } from './ui';
 
-export function InviteLink({ profile }: { profile: Profile }) {
+export function InviteLink({ profile, code, invited }: { profile: Profile; code: string; invited: Social['invited'] }) {
+  const renew = useAction();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const text = `Corre comigo no Corre Aí: ${siteUrl()}/convite/${profile.handle}`;
+  const text = `Corre comigo no Corre Aí: ${inviteUrl(profile.handle, code)}`;
 
   function share() {
     setError(null);
@@ -28,17 +30,27 @@ export function InviteLink({ profile }: { profile: Profile }) {
         <T variant="soft">
           {profile.visibility === 'private'
             ? 'Seu perfil não aparece para ninguém, então o link de convite não funciona. Para usar, mude quem pode encontrar você em Editar perfil.'
-            : 'Envie seu link. A pessoa cria um perfil e já pode pedir sua amizade.'}
+            : 'Quem criar o perfil pelo seu link vira seu amigo na hora. Envie só para quem você quer por perto.'}
         </T>
       </View>
       {profile.visibility !== 'private' && (
         <>
+          {invited.joined > 0 && (
+            <T>
+              {invited.joined === 1 ? '1 pessoa entrou' : `${invited.joined} pessoas entraram`} pelo seu convite. {invited.ran === 1 ? '1 já correu' : `${invited.ran} já correram`} com GPS e {invited.ran === 1 ? 'conta' : 'contam'} para o troféu Pelotão.
+            </T>
+          )}
           <Button
             label="Convidar pelo WhatsApp"
             onPress={() => { Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`).catch(() => setError('Não foi possível abrir o WhatsApp.')); }}
           />
           <Button kind="secondary" label={copied ? 'Link copiado' : 'Compartilhar o link de outro jeito'} onPress={share} />
-          <ErrorText>{error}</ErrorText>
+          <ErrorText>{error ?? renew.error}</ErrorText>
+          <ConfirmButton
+            label="Trocar meu link de convite" confirm="Trocar"
+            question="O link e os QR codes que você já enviou deixam de funcionar. Seus amigos continuam. Trocar?"
+            onConfirm={() => void renew.run({ action: 'renewInvite' })}
+          />
         </>
       )}
     </View>

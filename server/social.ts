@@ -77,7 +77,7 @@ async function loadMe(key: string, query: Query): Promise<MyProfile | null> {
 
 async function act(body: Row, key: string, query: Query, now: Date, notes: Note[], admin: string): Promise<void> {
   if (body.action === 'state') return;
-  if (body.action === 'saveProfile') return saveProfile(body, key, query, admin);
+  if (body.action === 'saveProfile') return saveProfile(body, key, query, admin, notes);
 
   const me = await loadMe(key, query);
   if (!me) throw new Refused('no_profile');
@@ -91,6 +91,13 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
     case 'requestFriend':
       if (me.suspended) throw new Refused('suspended', 403);
       return requestFriend(me, await findPerson(body.handle, me, query), query, notes);
+    case 'acceptInvite':
+      if (me.suspended) throw new Refused('suspended', 403);
+      if (!(await acceptInvite(me, body.code, false, query, notes))) throw new Refused('bad_invite', 404);
+      return;
+    case 'renewInvite':
+      await query("UPDATE profiles SET invite_code = substr(replace(gen_random_uuid()::text, '-', ''), 1, 12) WHERE id = $1", [me.id]);
+      return;
     case 'answerFriend': {
       const other = await findPerson(body.handle, me, query);
       // A recusa fica guardada: quem foi recusado não consegue insistir.
@@ -306,7 +313,7 @@ async function search(body: Row, key: string, query: Query): Promise<People> {
   return { people: rows.slice(0, PAGE).map((r) => person(r)), more: rows.length > PAGE };
 }
 
-async function saveProfile(body: Row, key: string, query: Query, admin: string): Promise<void> {
+async function saveProfile(body: Row, key: string, query: Query, admin: string, notes: Note[]): Promise<void> {
   const handle = typeof body.handle === 'string' ? normalizeHandle(body.handle) : null;
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (!handle || name === '' || name.length > 40) throw new Refused('invalid_profile', 400);
@@ -321,7 +328,8 @@ async function saveProfile(body: Row, key: string, query: Query, admin: string):
     throw new Refused('invalid_body', 400);
   }
 
-  if (handle === admin && (await loadMe(key, query))?.handle !== admin) throw new Refused('handle_taken');
+  const before = await loadMe(key, query);
+  if (handle === admin && before?.handle !== admin) throw new Refused('handle_taken');
   const taken = await query('SELECT 1 FROM profiles WHERE handle = $1 AND key_hash <> $2', [handle, key]);
   if (taken.rows.length > 0) throw new Refused('handle_taken');
   const saved = await query(
@@ -340,6 +348,10 @@ async function saveProfile(body: Row, key: string, query: Query, admin: string):
   });
   if (!allowSilent) {
     await query('DELETE FROM competitions WHERE opponent_id = $1 AND silent', [saved.rows[0].id]);
+  }
+  // Um convite que não vale mais não impede ninguém de criar o perfil.
+  if (!before && body.invite !== undefined) {
+    await acceptInvite({ id: saved.rows[0].id as string, handle, name, allow_silent: allowSilent }, body.invite, true, query, notes);
   }
 }
 
@@ -368,7 +380,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
   const me = await loadMe(key, query);
   if (!me) throw new Refused('no_profile');
   const other = await findPerson(body.handle, me, query);
-  const [about, runs, results] = await Promise.all([
+  const [about, runs, results, invited] = await Promise.all([
     query(
       `SELECT handle, name, city, state, place_visibility, key_hash = $2 OR EXISTS (
          SELECT 1 FROM friendships f WHERE f.status = 'accepted'
@@ -382,6 +394,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
       [other.id],
     ),
     loadResults(other.id, query, now),
+    loadInvited(other.id, query),
   ]);
   if (about.rows.length === 0) throw new Refused('unknown_handle', 404);
   const list = runs.rows.map((r): Run => ({
@@ -390,8 +403,55 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
   }));
   return {
     person: person(about.rows[0], about.rows[0].close as boolean),
-    trophies: trophyLevels(list, inBrazil(now)), medals: medalLevels(results),
+    trophies: trophyLevels(list, inBrazil(now), invited.ran), medals: medalLevels(results),
   };
+}
+
+/** Quem entregou o código já disse sim: a amizade vale na hora. Devolve false se o convite não vale. */
+async function acceptInvite(me: Me, code: unknown, isNew: boolean, query: Query, notes: Note[]): Promise<boolean> {
+  if (typeof code !== 'string') return false;
+  const { rows } = await query(
+    `SELECT id, handle, name, allow_silent FROM profiles p
+     WHERE invite_code = $1 AND id <> $2 AND visibility <> 'private' AND NOT suspended AND NOT ${BLOCKED('$2')}`,
+    [code, me.id],
+  );
+  if (rows.length === 0) return false;
+  const inviter = rows[0] as Me;
+  if (isNew) await query('INSERT INTO invites (invited_id, inviter_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [me.id, inviter.id]);
+  // Quem já teve um pedido recusado por essa pessoa não entra pelo link.
+  const { rows: friends } = await query(
+    `INSERT INTO friendships (from_id, to_id, status) VALUES ($1, $2, 'accepted')
+     ON CONFLICT (LEAST(from_id, to_id), GREATEST(from_id, to_id)) DO UPDATE SET status = 'accepted'
+       WHERE friendships.status = 'pending' OR (friendships.status = 'declined' AND friendships.to_id = excluded.from_id)
+     RETURNING 1`,
+    [me.id, inviter.id],
+  );
+  if (friends.length === 0) {
+    const { rows: already } = await query(
+      `SELECT 1 FROM friendships WHERE status = 'accepted' AND ((from_id = $1 AND to_id = $2) OR (from_id = $2 AND to_id = $1))`,
+      [me.id, inviter.id],
+    );
+    return already.length > 0;
+  }
+  notes.push({
+    to: inviter.id, title: `${me.name} ${isNew ? 'entrou pelo' : 'aceitou'} seu convite`, body: 'Vocês já são amigos no Corre Aí.',
+    url: `/amigo/${me.handle}`, tag: `amigo-${me.handle}`,
+  });
+  return true;
+}
+
+/**
+ * Quem criou o perfil pelo convite de alguém, e quantos desses já correram com GPS.
+ * Só os que correram contam para o troféu: criar perfis vazios não adianta.
+ */
+async function loadInvited(id: string, query: Query): Promise<{ joined: number; ran: number }> {
+  const { rows } = await query(
+    `SELECT count(*) AS joined, count(*) FILTER (WHERE EXISTS (
+       SELECT 1 FROM sync_runs r WHERE r.key_hash = p.key_hash AND NOT r.deleted AND ${VALID}
+     )) AS ran FROM invites i JOIN profiles p ON p.id = i.invited_id WHERE i.inviter_id = $1`,
+    [id],
+  );
+  return { joined: Number(rows[0].joined), ran: Number(rows[0].ran) };
 }
 
 async function requestFriend(me: Me, other: Me, query: Query, notes: Note[]): Promise<void> {
@@ -455,16 +515,18 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
   if (!me) {
     return {
       profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
-      openReports: null, pushKey: null,
+      openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 },
     };
   }
 
   // Só saem daqui somas: nunca trajetos, horários ou anotações.
   const isAdmin = admin !== '' && me.handle === admin;
-  const [keys, groups, results, blocked, open, people, contests] = await Promise.all([
+  const [keys, groups, results, invited, code, blocked, open, people, contests] = await Promise.all([
     loadKeys(query),
     loadGroups(me, query, now),
     loadResults(me.id, query, now),
+    loadInvited(me.id, query),
+    query('SELECT invite_code FROM profiles WHERE id = $1', [me.id]),
     query(
       'SELECT p.handle, p.name FROM blocks b JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = $1 ORDER BY lower(p.name)',
       [me.id],
@@ -526,6 +588,8 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     pushKey: keys.public_key,
     groups,
     results,
+    invited,
+    inviteCode: (code.rows[0]?.invite_code as string | undefined) ?? null,
     blocked: blocked.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
     suspended: me.suspended,
     openReports: open && Number(open.rows[0].n),

@@ -149,7 +149,9 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
         <Button label="Criar competição em grupo" onPress={() => router.push('/grupo/novo')} />
       )}
 
-      {social.profile && <InviteLink profile={social.profile} />}
+      {social.profile && social.inviteCode && (
+        <InviteLink key={social.inviteCode} profile={social.profile} code={social.inviteCode} invited={social.invited} />
+      )}
 
       <PushSettings pushKey={social.pushKey} />
 
