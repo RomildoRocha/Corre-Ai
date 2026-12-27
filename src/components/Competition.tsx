@@ -2,15 +2,11 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  DURATIONS, leaderOf, METRICS, metricsIn, score, standing, type Competition, type SingleMetric, type Totals,
+  leaderOf, metricLabel, metricsIn, resultText, score, type Competition, type SingleMetric, type Totals,
 } from '../lib/compete';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
 import { colors, fonts } from '../theme';
 import { T } from './ui';
-
-export const metricLabel = (c: Pick<Competition, 'metric'>) => METRICS.find((m) => m.value === c.metric)?.label ?? '';
-export const durationLabel = (c: Pick<Competition, 'days'>) =>
-  c.days === 1 ? '1 dia' : (DURATIONS.find((d) => d.value === c.days)?.label ?? '');
 
 export function metricValue(metric: SingleMetric, t: Totals): string {
   if (metric === 'distance') return `${formatKm(t.distanceM)} km`;
@@ -25,15 +21,6 @@ export function timeLeft(c: Competition, now: Date): string {
   const hours = (Date.parse(c.endsAt) - now.getTime()) / 3_600_000;
   if (hours <= 24) return hours <= 1 ? 'Termina em menos de 1 hora' : `Termina em ${Math.ceil(hours)} horas`;
   return `Faltam ${Math.ceil(hours / 24)} dias`;
-}
-
-export function resultText(c: Competition): string {
-  const { leader, points } = standing(c.metric, c.me, c.them);
-  const over = c.status === 'finished';
-  const tally = c.metric === 'general' ? ` por ${Math.max(...points)} a ${Math.min(...points)}` : '';
-  if (leader === 'tie') return over ? 'Terminou empatada' : 'Empatados';
-  if (leader === 'me') return `${over ? 'Você venceu' : 'Você está na frente'}${tally}`;
-  return `${c.opponent.name} ${over ? 'venceu' : 'está na frente'}${tally}`;
 }
 
 export function CompetitionRow({ competition: c }: { competition: Competition }) {

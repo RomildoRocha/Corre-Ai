@@ -1,0 +1,77 @@
+import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
+
+import type { Query } from './http';
+
+/** Um aviso para todos os aparelhos de uma pessoa. */
+export type Note = { to: string; title: string; body: string; url: string; tag: string };
+export type Subscription = { endpoint: string; p256dh: string; auth: string };
+/** Envia e devolve o status HTTP do serviço de notificação. */
+export type Send = (subscription: Subscription, payload: string) => Promise<number>;
+
+const SITE = 'https://corre-ai-gdvc.netlify.app';
+const DAY_S = 86_400;
+
+/** O servidor só fala com os serviços dos navegadores, nunca com um endereço qualquer. */
+const SERVICES = [
+  /^fcm\.googleapis\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/,
+];
+
+export function parseSubscription(value: Record<string, unknown>): Subscription | null {
+  const { endpoint, p256dh, auth } = value;
+  if (typeof endpoint !== 'string' || typeof p256dh !== 'string' || typeof auth !== 'string') return null;
+  if (endpoint.length > 1000 || !/^[\w-]{80,100}=?$/.test(p256dh) || !/^[\w-]{20,30}={0,2}$/.test(auth)) return null;
+  if (!URL.canParse(endpoint)) return null;
+  const url = new URL(endpoint);
+  if (url.protocol !== 'https:' || url.port !== '' || !SERVICES.some((s) => s.test(url.hostname))) return null;
+  return { endpoint, p256dh, auth };
+}
+
+type Keys = { public_key: string; private_key: string };
+
+export async function loadKeys(query: Query): Promise<Keys> {
+  const select = () => query('SELECT public_key, private_key FROM push_keys WHERE id = 1', []);
+  const existing = await select();
+  if (existing.rows.length > 0) return existing.rows[0] as Keys;
+  const { publicKey, privateKey } = generateVAPIDKeys();
+  await query(
+    'INSERT INTO push_keys (id, public_key, private_key) VALUES (1, $1, $2) ON CONFLICT DO NOTHING',
+    [publicKey, privateKey],
+  );
+  // Lê de novo: se dois pedidos chegaram juntos, vale a chave de quem gravou primeiro.
+  return (await select()).rows[0] as Keys;
+}
+
+export async function webPushSender(query: Query): Promise<Send> {
+  const keys = await loadKeys(query);
+  return async ({ endpoint, p256dh, auth }, payload) => {
+    try {
+      const res = await sendNotification({ endpoint, keys: { p256dh, auth } }, payload, {
+        vapidDetails: { subject: SITE, publicKey: keys.public_key, privateKey: keys.private_key },
+        TTL: DAY_S,
+        timeout: 10_000,
+      });
+      return res.statusCode;
+    } catch (e) {
+      return e instanceof WebPushError ? e.statusCode : 0;
+    }
+  };
+}
+
+export async function deliver(notes: Note[], query: Query, send: Send): Promise<void> {
+  if (notes.length === 0) return;
+  const { rows } = await query(
+    'SELECT endpoint, p256dh, auth, profile_id FROM push_subscriptions WHERE profile_id = ANY($1::uuid[])',
+    [[...new Set(notes.map((n) => n.to))]],
+  );
+  await Promise.all(notes.flatMap(({ to, ...message }) =>
+    rows.filter((r) => r.profile_id === to).map(async (row) => {
+      const status = await send(row as Subscription, JSON.stringify(message));
+      // O aparelho cancelou ou desinstalou.
+      if (status === 404 || status === 410) {
+        await query('DELETE FROM push_subscriptions WHERE endpoint = $1', [row.endpoint]);
+      } else if (status < 200 || status >= 300) {
+        console.warn('Notificação não entregue', status);
+      }
+    }),
+  ));
+}

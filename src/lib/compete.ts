@@ -26,6 +26,8 @@ export type Social = {
   incoming: Person[];
   outgoing: Person[];
   competitions: Competition[];
+  /** Chave pública para ativar as notificações. */
+  pushKey: string | null;
 };
 
 export type SocialAction =
@@ -37,7 +39,10 @@ export type SocialAction =
   | { action: 'removeFriend'; handle: string }
   | { action: 'createCompetition'; handle: string; metric: Metric; days: number; silent: boolean; startsAt: string }
   | { action: 'answerCompetition'; id: string; accept: boolean; startsAt: string }
-  | { action: 'removeCompetition'; id: string };
+  | { action: 'removeCompetition'; id: string }
+  | { action: 'subscribe'; endpoint: string; p256dh: string; auth: string }
+  | { action: 'unsubscribe'; endpoint: string }
+  | { action: 'testPush' };
 
 export const METRICS: { value: Metric; label: string; detail: string }[] = [
   { value: 'distance', label: 'Distância', detail: 'Vence quem correr mais quilômetros.' },
@@ -89,4 +94,19 @@ export function standing(metric: Metric, me: Totals, them: Totals): { leader: Le
 /** Meia-noite de hoje no fuso de quem está usando: corridas de hoje cedo também contam. */
 export function startOfToday(now: Date): string {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+}
+
+export const metricLabel = (c: Pick<Competition, 'metric'>) => METRICS.find((m) => m.value === c.metric)?.label ?? '';
+export const durationLabel = (c: Pick<Competition, 'days'>) =>
+  c.days === 1 ? '1 dia' : (DURATIONS.find((d) => d.value === c.days)?.label ?? '');
+
+export function resultText(
+  c: Pick<Competition, 'metric' | 'status' | 'me' | 'them'> & { opponent: Pick<Person, 'name'> },
+): string {
+  const { leader, points } = standing(c.metric, c.me, c.them);
+  const over = c.status === 'finished';
+  const tally = c.metric === 'general' ? ` por ${Math.max(...points)} a ${Math.min(...points)}` : '';
+  if (leader === 'tie') return over ? 'Terminou empatada' : 'Empatados';
+  if (leader === 'me') return `${over ? 'Você venceu' : 'Você está na frente'}${tally}`;
+  return `${c.opponent.name} ${over ? 'venceu' : 'está na frente'}${tally}`;
 }

@@ -1,7 +1,8 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { CompetitionRow, metricValue } from '../../components/Competition';
+import { NeedsSocial } from '../../components/NeedsSocial';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
 import type { Totals } from '../../lib/compete';
 import { formatDuration, formatKm } from '../../lib/format';
@@ -12,7 +13,7 @@ export default function FriendScreen() {
   const { social } = useSocial();
   const { run, error } = useAction();
   const friend = social?.friends.find((f) => f.handle === handle);
-  if (!friend) return <Redirect href="/amigos" />;
+  if (!friend) return <NeedsSocial />;
   const between = social?.competitions.filter((c) => c.opponent.handle === handle) ?? [];
 
   return (

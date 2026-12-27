@@ -1,9 +1,10 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
-import { durationLabel, metricLabel, Race, resultText, timeLeft } from '../../components/Competition';
+import { Race, timeLeft } from '../../components/Competition';
+import { NeedsSocial } from '../../components/NeedsSocial';
 import { ConfirmButton, ErrorText, Screen, T } from '../../components/ui';
-import { METRICS } from '../../lib/compete';
+import { durationLabel, metricLabel, METRICS, resultText } from '../../lib/compete';
 import { formatDay } from '../../lib/format';
 import { useAction, useSocial } from '../../lib/social';
 
@@ -12,7 +13,7 @@ export default function CompetitionScreen() {
   const { social } = useSocial();
   const { run, error } = useAction();
   const c = social?.competitions.find((x) => x.id === id);
-  if (!c) return <Redirect href="/amigos" />;
+  if (!c) return <NeedsSocial />;
   const started = c.startsAt && c.endsAt;
 
   return (

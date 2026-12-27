@@ -2,10 +2,11 @@ import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CompetitionRow, durationLabel, metricLabel } from '../components/Competition';
+import { CompetitionRow } from '../components/Competition';
 import { ProfileForm } from '../components/ProfileForm';
+import { PushSettings } from '../components/PushSettings';
 import { Button, ErrorText, Field, Screen, T } from '../components/ui';
-import { normalizeHandle, startOfToday, type Social } from '../lib/compete';
+import { durationLabel, metricLabel, normalizeHandle, startOfToday, type Social } from '../lib/compete';
 import { formatKm } from '../lib/format';
 import { invitesFor, useAction, useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
@@ -127,6 +128,8 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
         <ErrorText>{add.error}</ErrorText>
         <Button label="Enviar pedido de amizade" disabled={add.busy} onPress={requestFriend} />
       </View>
+
+      <PushSettings pushKey={social.pushKey} />
     </>
   );
 }

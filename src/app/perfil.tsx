@@ -1,5 +1,4 @@
-import { Redirect } from 'expo-router';
-
+import { NeedsSocial } from '../components/NeedsSocial';
 import { ProfileForm } from '../components/ProfileForm';
 import { ConfirmButton, ErrorText, goBack, Screen, T } from '../components/ui';
 import { useAction, useSocial } from '../lib/social';
@@ -7,7 +6,7 @@ import { useAction, useSocial } from '../lib/social';
 export default function ProfileScreen() {
   const { social } = useSocial();
   const remove = useAction();
-  if (!social?.profile) return <Redirect href="/amigos" />;
+  if (!social?.profile) return <NeedsSocial />;
   return (
     <Screen title="Editar perfil">
       <T variant="title" accessibilityRole="header">Editar perfil</T>

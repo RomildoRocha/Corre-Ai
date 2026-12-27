@@ -1,7 +1,8 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { NeedsSocial } from '../../components/NeedsSocial';
 import { Button, Choices, ErrorText, Screen, T } from '../../components/ui';
 import { DURATIONS, METRICS, startOfToday, type Metric } from '../../lib/compete';
 import { useAction, useSocial } from '../../lib/social';
@@ -13,7 +14,7 @@ export default function NewCompetition() {
   const [days, setDays] = useState(7);
   const [metric, setMetric] = useState<Metric>('general');
   const friend = social?.friends.find((f) => f.handle === handle);
-  if (!friend) return <Redirect href="/amigos" />;
+  if (!friend) return <NeedsSocial />;
 
   const create = (silent: boolean) =>
     run(

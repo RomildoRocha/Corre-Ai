@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
 import { leaderOf, normalizeHandle, standing, type Social, type SocialAction } from '../src/lib/compete';
+import { deliver, parseSubscription, type Note } from './push';
+import { finishedNotes } from './results';
 import { handleSocial } from './social';
 import { handleSync } from './sync';
 
@@ -17,7 +19,13 @@ const TODAY = '2026-12-27T03:00:00.000Z';
 
 const post = (code: string, body: unknown) =>
   new Request('https://x/', { method: 'POST', headers: { authorization: `Bearer ${code}` }, body: JSON.stringify(body) });
-const call = (code: string, action: SocialAction, now = NOW) => handleSocial(post(code, action), query, now);
+let notes: Note[] = [];
+const call = async (code: string, action: SocialAction, now = NOW) => {
+  const result = await handleSocial(post(code, action), query, now);
+  notes.push(...result.notes);
+  return result.response;
+};
+const titles = () => notes.map((n) => n.title);
 const ok = async (code: string, action: SocialAction, now = NOW): Promise<Social> => {
   const res = await call(code, action, now);
   expect(res.status, await res.clone().text()).toBe(200);
@@ -41,6 +49,7 @@ beforeAll(async () => {
 }, 30000);
 beforeEach(async () => {
   await db.exec('DELETE FROM sync_accounts');
+  notes = [];
   for (const [code, handle] of [[ANA, 'ana'], [BIA, 'bia'], [CAIO, 'caio']]) {
     await handleSync(post(code, { create: true, records: [], goal: null }), undefined, query);
     await ok(code, { action: 'saveProfile', handle, name: handle.toUpperCase(), allowSilent: true });
@@ -144,4 +153,64 @@ it('calcula quem está na frente', () => {
   expect(leaderOf('pace', a, b)).toBe('them');
   expect(leaderOf('pace', { distanceM: 400, durationS: 60, count: 1 }, b)).toBe('them');
   expect(standing('distance', none, none).leader).toBe('tie');
+});
+
+it('avisa a pessoa certa, uma vez só, e nunca sobre a silenciosa', async () => {
+  await ok(ANA, { action: 'requestFriend', handle: 'bia' });
+  await ok(ANA, { action: 'requestFriend', handle: 'bia' });
+  expect(titles()).toEqual(['ANA quer ser seu amigo']);
+  await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
+  await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: true });
+  const [c] = (await ok(ANA, invite)).competitions;
+  await ok(ANA, { ...invite, silent: true });
+  await ok(BIA, { action: 'answerCompetition', id: c.id, accept: true, startsAt: TODAY });
+  expect(titles()).toEqual([
+    'ANA quer ser seu amigo', 'BIA aceitou seu pedido', 'ANA convidou você para competir', 'BIA aceitou seu convite',
+  ]);
+  expect(notes[0].to).toBe(notes[2].to);
+  expect(notes[1].to).toBe(notes[3].to);
+  expect(notes[2].body).toBe('Vale geral, 3 dias. Toque para responder.');
+});
+
+it('quem foi recusado não gera aviso', async () => {
+  await ok(ANA, { action: 'requestFriend', handle: 'bia' });
+  await ok(BIA, { action: 'answerFriend', handle: 'ana', accept: false });
+  await ok(ANA, { action: 'requestFriend', handle: 'bia' });
+  expect(titles()).toEqual(['ANA quer ser seu amigo']);
+});
+
+it('manda o resultado uma vez, e o da silenciosa só para quem criou', async () => {
+  await befriend();
+  await addRun(ANA, 'a', '2026-12-27T09:00:00Z', 5000, 1500);
+  const [c] = (await ok(ANA, { ...invite, metric: 'distance' })).competitions;
+  await ok(BIA, { action: 'answerCompetition', id: c.id, accept: true, startsAt: TODAY });
+  await ok(ANA, { ...invite, metric: 'time', silent: true });
+  expect(await finishedNotes(query, NOW)).toEqual([]);
+  const end = new Date('2026-12-30T12:08:00Z');
+  const sent = await finishedNotes(query, end);
+  expect(sent.map((n) => `${n.title} | ${n.body}`).sort()).toEqual([
+    'ANA venceu | Fim da competição de distância com ANA.',
+    'Você venceu | Fim da competição de distância com BIA.',
+    'Você venceu | Fim da competição de tempo de atividade com BIA.',
+  ]);
+  expect(await finishedNotes(query, end)).toEqual([]);
+});
+
+it('entrega nos aparelhos da pessoa e esquece os que saíram', async () => {
+  const device = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) });
+  await ok(ANA, { action: 'subscribe', ...device(1) });
+  await ok(ANA, { action: 'subscribe', ...device(2) });
+  await ok(BIA, { action: 'subscribe', ...device(3) });
+  await ok(ANA, { action: 'testPush' });
+  const reached: string[] = [];
+  const send = async (s: { endpoint: string }) => { reached.push(s.endpoint.slice(-1)); return s.endpoint.endsWith('2') ? 410 : 201; };
+  await deliver(notes, query, send);
+  expect(reached.sort()).toEqual(['1', '2']);
+  reached.length = 0;
+  await deliver(notes, query, send);
+  expect(reached).toEqual(['1']);
+  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://exemplo.com/x', 'https://fcm.googleapis.com.exemplo.com/x', 'https://127.0.0.1/x']) {
+    expect(parseSubscription({ ...device(1), endpoint })).toBeNull();
+  }
+  expect((await ok(ANA, { action: 'state' })).pushKey).toMatch(/^[\w-]{87}$/);
 });

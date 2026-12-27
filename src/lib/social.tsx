@@ -1,7 +1,9 @@
+import { router, type Href } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { api, ApiError } from './api';
 import type { Competition, Social, SocialAction } from './compete';
+import { onMessage, turnOff } from './push';
 import { useStore } from './store';
 
 type SocialStore = {
@@ -41,6 +43,17 @@ export function SocialProvider({ children }: PropsWithChildren) {
     );
     return () => { current = false; };
   }, [code, lastAt]);
+
+  // Parou de sincronizar aqui: este aparelho também para de receber avisos.
+  useEffect(() => {
+    if (!code) void turnOff().catch(() => undefined);
+  }, [code]);
+
+  useEffect(() => onMessage(({ type, url }) => {
+    // Busca a novidade antes de abrir a tela dela.
+    const updated = act({ action: 'state' }).then(() => url ?? '/amigos', () => '/amigos');
+    if (type === 'abrir') void updated.then((to) => router.push(to as Href));
+  }), [act]);
 
   const value = useMemo(
     () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act }),
