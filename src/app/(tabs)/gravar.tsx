@@ -1,21 +1,21 @@
-import { router } from 'expo-router';
+import { Link, router, useFocusEffect, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { AutoPauseSetting } from '../components/AutoPauseSetting';
-import { Lap } from '../components/Lap';
-import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../components/ui';
-import { VoiceSetting } from '../components/VoiceSetting';
-import { formatDuration, formatKm, formatPace } from '../lib/format';
-import { buildTrack } from '../lib/geo';
-import type { GpsError } from '../lib/gps';
-import { elapsedMs, MAX_ACCURACY_M } from '../lib/recorder';
-import { finish, openGps, start, stop, useSession } from '../lib/session';
-import { useClock } from '../lib/useClock';
-import { useStore } from '../lib/store';
-import { useAutoPause, useVoice } from '../lib/useSetting';
-import { colors, fonts } from '../theme';
+import { Avatar } from '../../components/Avatar';
+import { Lap } from '../../components/Lap';
+import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
+import { ShareRunsQuestion, ShareRunsSetting } from '../../components/ShareRuns';
+import { formatDuration, formatKm, formatPace } from '../../lib/format';
+import { buildTrack } from '../../lib/geo';
+import type { GpsError } from '../../lib/gps';
+import { elapsedMs, MAX_ACCURACY_M } from '../../lib/recorder';
+import { finish, openGps, start, stop, useSession } from '../../lib/session';
+import { useClock } from '../../lib/useClock';
+import { useStore } from '../../lib/store';
+import { useSocial } from '../../lib/social';
+import { colors, fonts } from '../../theme';
 
 const GPS_ERRORS: Record<GpsError, string> = {
   denied: 'O acesso à localização está bloqueado. Libere nas permissões do navegador ou do app e abra esta tela de novo.',
@@ -24,16 +24,22 @@ const GPS_ERRORS: Record<GpsError, string> = {
 
 export default function Record() {
   const { addRun } = useStore();
-  const { rec, ready, background, accuracy, gpsError } = useSession();
+  const { rec, ready, background, accuracy, gpsError, cheers, kmStartMs } = useSession();
+  const { social } = useSocial();
   const running = rec.status === 'running';
   const now = useClock(running);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [voice, setVoice] = useVoice();
-  const [autoPause, setAutoPause] = useAutoPause();
+  // Depois de Pausar, a tela oferece continuar; depois de Parar, salvar.
+  const [resting, setResting] = useState(false);
+  const focused = useIsFocused();
 
-  useEffect(openGps, []);
+  // A tela segue montada nas outras abas: o GPS só fica ligado por ela enquanto está à vista.
+  useFocusEffect(useCallback(() => openGps(), []));
 
-  const seconds = Math.floor(elapsedMs(rec, Math.max(now, rec.runningSince ?? 0)) / 1000);
+  const elapsed = elapsedMs(rec, Math.max(now, rec.runningSince ?? 0));
+  const seconds = Math.floor(elapsed / 1000);
+  const idle = rec.status === 'idle';
+  const go = () => { setResting(false); start(Date.now()); };
   const measured = rec.distanceM >= 50;
 
   async function save() {
@@ -52,7 +58,8 @@ export default function Record() {
         track,
       );
       await finish();
-      router.replace({ pathname: '/corrida/[id]', params: { id } });
+      router.navigate('/');
+      router.push({ pathname: '/corrida/[id]', params: { id } });
     } catch {
       setSaveError('Não foi possível salvar. O armazenamento do aparelho pode estar cheio.');
     }
@@ -60,7 +67,7 @@ export default function Record() {
 
   async function discard() {
     await finish();
-    router.dismissTo('/');
+    router.navigate('/');
   }
 
   const weak = accuracy !== null && accuracy > MAX_ACCURACY_M;
@@ -68,20 +75,23 @@ export default function Record() {
     ? 'Procurando sinal de GPS'
     : weak
       ? `Sinal fraco (margem de ${Math.round(accuracy)} m). A distância só conta com sinal melhor.`
-      : `GPS pronto (margem de ${Math.round(accuracy)} m)`;
+      : running && social?.shareRuns
+        ? 'Gravando. Seus amigos veem que você está correndo.'
+        : `${running ? 'Gravando' : 'GPS pronto'} (margem de ${Math.round(accuracy)} m)`;
 
   const distance = formatKm(rec.distanceM);
   const size = distance.length > 5 ? 74 : distance.length > 4 ? 90 : 108;
   const good = accuracy !== null && !weak && !gpsError;
 
   return (
-    <Screen title="Gravar corrida" onTrack={running}>
-      <StatusBar style={running ? 'light' : 'dark'} />
+    <Screen title="Correr" back={!idle} tab={idle} onTrack={running}>
+      {focused && <StatusBar style={running ? 'light' : 'dark'} />}
+      {idle && <T variant="title" accessibilityRole="header">Correr</T>}
       <View style={styles.signal}>
         <View style={[styles.dot, { backgroundColor: !good ? colors.finish : running ? colors.surface : colors.track }]} />
         <T variant="soft" style={{ flex: 1 }} accessibilityLiveRegion="polite">{gpsError ? GPS_ERRORS[gpsError] : signal}</T>
       </View>
-      <Lap onTrack={running} maxWidth={350} progress={(rec.distanceM % 1000) / 1000} label="Cada volta completa 1 quilômetro">
+      <Lap onTrack={running} maxWidth={idle ? 350 : 300} progress={(rec.distanceM % 1000) / 1000} label="Cada volta completa 1 quilômetro">
         <T variant="number" style={{ fontSize: size, lineHeight: size }}>{distance}</T>
         <T style={{ fontFamily: fonts.bodyMedium }}>quilômetros</T>
       </Lap>
@@ -91,14 +101,40 @@ export default function Record() {
           <T variant="soft">O tempo parou junto com você. Volte a correr e ele continua.</T>
         </View>
       )}
-      <View style={styles.stats}>
+      {!idle && <View style={styles.stats}>
         <Stat label="Tempo" value={formatDuration(seconds)} />
         <Stat label="Ritmo médio" value={formatPace(rec.distanceM, seconds)} unit="/km" />
-      </View>
+        <Stat label="Neste km" value={formatDuration(Math.max(0, elapsed - kmStartMs) / 1000)} />
+      </View>}
+      {cheers.length > 0 && (
+        <View style={styles.cheer} accessibilityLiveRegion="polite">
+          <Avatar name={cheers.at(-1) ?? ''} />
+          <View style={{ flex: 1 }}>
+            <T style={styles.onYellow}>{cheers.at(-1)} incentivou você</T>
+            {cheers.length > 1 && <T style={[styles.onYellow, { fontFamily: fonts.body }]}>E mais {cheers.length - 1} nesta corrida</T>}
+          </View>
+        </View>
+      )}
       <View style={{ gap: 12 }}>
-        {rec.status === 'idle' && <Button label="Iniciar corrida" disabled={!ready} onPress={() => start(Date.now())} />}
-        {running && <Button label="Parar" onPress={() => stop(Date.now())} />}
-        {rec.status === 'paused' && (
+        {idle && (
+          <>
+            <Button label="Iniciar corrida" disabled={!ready} onPress={go} />
+            <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
+          </>
+        )}
+        {running && (
+          <View style={styles.pair}>
+            <View style={{ flex: 1 }}><Button kind="secondary" label="Pausar" onPress={() => { setResting(true); stop(Date.now(), true); }} /></View>
+            <View style={{ flex: 1 }}><Button label="Parar" onPress={() => stop(Date.now())} /></View>
+          </View>
+        )}
+        {rec.status === 'paused' && resting && (
+          <>
+            <Button label="Continuar corrida" onPress={go} />
+            <Button kind="secondary" label="Parar" onPress={() => setResting(false)} />
+          </>
+        )}
+        {rec.status === 'paused' && !resting && (
           <>
             {measured ? (
               <Button label="Salvar corrida" onPress={save} />
@@ -111,14 +147,13 @@ export default function Record() {
                 />
               </>
             )}
-            <Button kind="secondary" label="Continuar corrida" onPress={() => start(Date.now())} />
+            <Button kind="secondary" label="Continuar corrida" onPress={go} />
             <ConfirmButton label="Descartar" question="Descartar esta gravação? Não dá para desfazer." confirm="Descartar" onConfirm={discard} />
           </>
         )}
       </View>
       <ErrorText>{saveError}</ErrorText>
-      {!running && <VoiceSetting on={voice} onChange={setVoice} />}
-      {!running && <AutoPauseSetting on={autoPause} onChange={setAutoPause} />}
+      {idle && <ShareRunsSetting />}
       {rec.status !== 'paused' && (
         <T variant="soft">
           {Platform.OS === 'web'
@@ -128,6 +163,8 @@ export default function Record() {
               : 'Pode apagar a tela, voltar ou usar outros aplicativos: a gravação só para quando você tocar em Parar. Se a gravação parar sozinha, abra as configurações do celular e deixe a bateria do Corre Aí sem restrições.'}
         </T>
       )}
+      {idle && <Link href="/ajustes" style={styles.link}>Voz e pausa automática</Link>}
+      {idle && focused && <ShareRunsQuestion />}
     </Screen>
   );
 }
@@ -135,5 +172,10 @@ export default function Record() {
 const styles = StyleSheet.create({
   signal: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
+  pair: { flexDirection: 'row', gap: 12 },
+  link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
+  cheer: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 12, backgroundColor: colors.finishSoft },
+  // O cartão é claro mesmo com a tela azul.
+  onYellow: { color: colors.ink, fontFamily: fonts.bodyBold },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
 });

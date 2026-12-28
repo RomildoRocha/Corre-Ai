@@ -27,6 +27,8 @@ export function weeklyTotals(runs: Run[], weeks: number, now: Date): Week[] {
   return result;
 }
 
+export const newestFirst = (runs: Run[]): Run[] => [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+
 export type Month = { key: string; date: Date; distanceM: number; runs: Run[] };
 
 export function groupByMonth(runs: Run[]): Month[] {

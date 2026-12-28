@@ -1,3 +1,4 @@
+import { formatKmShort } from './format';
 import { startOfWeek } from './stats';
 import type { Run } from './types';
 import { isValid } from './valid';
@@ -16,6 +17,8 @@ export type Achievement = {
   done: boolean;
   /** De 0 a 1. */
   progress: number;
+  /** Quanto falta, como "8,8 km"; null quando a conta não ajuda. */
+  left: string | null;
 };
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
@@ -48,7 +51,10 @@ type Goal = {
   value: (run: Run) => number;
   /** Quanto já foi, quando não é o melhor valor até hoje. */
   current?: number;
+  left?: (missing: number) => string;
 };
+
+const inKm = (meters: number) => `${formatKmShort(Math.max(100, meters))} km`;
 
 /** `invited` é quantos convidados já correram. Só o servidor sabe. */
 export function achievements(runs: Run[], now = new Date(), invited = 0): Achievement[] {
@@ -56,19 +62,20 @@ export function achievements(runs: Run[], now = new Date(), invited = 0): Achiev
 
   /** Cada meta é um nível. A conquista vem na primeira corrida em que o valor chega à meta. */
   const family = (name: string, goals: Goal[]): Achievement[] => {
-    const levels = goals.map(({ target, detail, short, value, current }, i): Achievement => {
+    const levels = goals.map(({ target, detail, short, value, current, left }, i): Achievement => {
       let best = 0;
       const run = ordered.find((r) => (best = Math.max(best, value(r))) >= target) ?? null;
       return {
         id: `${name}-${i + 1}`, family: name, level: ROMAN[i], label: `${name} ${ROMAN[i]}`, detail, short, run, done: run !== null,
         progress: run ? 1 : Math.min(1, (current ?? best) / target),
+        left: run ? null : left?.(target - (current ?? best)) ?? null,
       };
     });
     // Quem chega a um nível tem os anteriores: 60 km em 4 meses pode vir sem 40 km em 3.
     for (let i = levels.length - 2; i >= 0; i--) {
       const above = levels[i + 1].run;
       const { run } = levels[i];
-      if (above && (!run || Date.parse(above.startedAt) < Date.parse(run.startedAt))) levels[i] = { ...levels[i], run: above, done: true, progress: 1 };
+      if (above && (!run || Date.parse(above.startedAt) < Date.parse(run.startedAt))) levels[i] = { ...levels[i], run: above, done: true, progress: 1, left: null };
     }
     return levels;
   };
@@ -78,11 +85,12 @@ export function achievements(runs: Run[], now = new Date(), invited = 0): Achiev
     return {
       id: `Pelotão-${i + 1}`, family: 'Pelotão', level: ROMAN[i], label: `Pelotão ${ROMAN[i]}`, short: people, run: null, done: invited >= n,
       detail: `Tenha ${people} pelo seu link que já ${n === 1 ? 'gravou' : 'gravaram'} uma corrida com GPS.`, progress: Math.min(1, invited / n),
+      left: invited >= n ? null : `${n - invited} ${n - invited === 1 ? 'convidado' : 'convidados'}`,
     };
   });
 
   const single = (short: string, meters: number, label = short): Goal =>
-    ({ target: meters * SHORTFALL, detail: `Corra ${label} de uma vez.`, short, value: (r) => r.distanceM });
+    ({ target: meters * SHORTFALL, detail: `Corra ${label} de uma vez.`, short, value: (r) => r.distanceM, left: (m) => inKm(m + meters * (1 - SHORTFALL)) });
   /** Meses de calendário seguidos, terminando no mês da corrida. */
   const period = (km: number, months: number): Goal => {
     const sums = new Map<number, number>();
@@ -98,15 +106,15 @@ export function achievements(runs: Run[], now = new Date(), invited = 0): Achiev
       return month >= first && month <= monthNumber(now) ? sum + r.distanceM : sum;
     }, 0);
     const detail = months === 1 ? `Corra ${km} km no mesmo mês.` : `Corra ${km} km em ${months} meses seguidos.`;
-    return { target: km * 1000, detail, short: months === 1 ? `${km} km no mês` : `${km} km em ${months} meses`, value, current };
+    return { target: km * 1000, detail, short: months === 1 ? `${km} km no mês` : `${km} km em ${months} meses`, value, current, left: inKm };
   };
   const total = (km: number): Goal => {
     let sum = 0;
-    return { target: km * 1000, detail: `Some ${km} km em todas as suas corridas.`, short: `${km} km somados`, value: (r) => (sum += r.distanceM) };
+    return { target: km * 1000, detail: `Some ${km} km em todas as suas corridas.`, short: `${km} km somados`, value: (r) => (sum += r.distanceM), left: inKm };
   };
   const count = (n: number): Goal => {
     let registered = 0;
-    return { target: n, detail: n === 1 ? 'Grave sua primeira corrida com GPS.' : `Grave ${n} corridas com GPS.`, short: n === 1 ? '1 corrida' : `${n} corridas`, value: () => ++registered };
+    return { target: n, detail: n === 1 ? 'Grave sua primeira corrida com GPS.' : `Grave ${n} corridas com GPS.`, short: n === 1 ? '1 corrida' : `${n} corridas`, value: () => ++registered, left: (k) => `${k} ${k === 1 ? 'corrida' : 'corridas'}` };
   };
   const streak = (weeks: number): Goal => {
     let last = -1;

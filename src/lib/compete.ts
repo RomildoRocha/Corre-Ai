@@ -62,6 +62,12 @@ export type Group = {
 };
 export const MAX_GROUP_FRIENDS = 19;
 
+/** Um amigo correndo agora. Nunca onde. */
+export type Running = { person: Person; minutes: number; /** Se já incentivei nesta corrida. */ cheered: boolean };
+export type FeedRun = { id: string; person: Person; startedAt: string; distanceM: number; durationS: number; manual: boolean };
+/** Quem me incentivou desde o último aviso. */
+export type LiveReply = { cheers: string[] };
+
 export type Social = {
   profile: Profile | null;
   friends: Friend[];
@@ -84,6 +90,10 @@ export type Social = {
   /** Quantas pessoas criaram o perfil pelo meu convite, e quantas delas já correram com GPS. */
   invited: { joined: number; ran: number };
   xp: number;
+  /** Se meus amigos veem quando corro e minhas corridas recentes; null enquanto não respondi. */
+  shareRuns: boolean | null;
+  running: Running[];
+  feed: FeedRun[];
 };
 
 /** O que aparece no perfil de alguém. Só os níveis, nunca as corridas que os trouxeram. */
@@ -94,6 +104,8 @@ export type SocialAction =
   | ({ action: 'saveProfile'; invite?: string } & Profile)
   | { action: 'acceptInvite'; code: string }
   | { action: 'renewInvite' }
+  | { action: 'shareRuns'; share: boolean }
+  | { action: 'cheer'; handle: string }
   | { action: 'deleteProfile' }
   | { action: 'requestFriend'; handle: string }
   | { action: 'answerFriend'; handle: string; accept: boolean }
@@ -253,4 +265,24 @@ export function resultText(
   if (leader === 'tie') return over ? 'Terminou empatada' : 'Empatados';
   if (leader === 'me') return `${over ? 'Você venceu' : 'Você está na frente'}${tally}`;
   return `${c.opponent.name} ${over ? 'venceu' : 'está na frente'}${tally}`;
+}
+
+/** A diferença entre duas pessoas, de 0, empatadas, a 1. Na competição geral, vale a distância. */
+function gap(metric: Metric, me: Totals, them: Totals): number {
+  const by = metric === 'general' ? 'distance' : metric;
+  const best = Math.max(score(by, me), score(by, them));
+  return best > 0 ? Math.abs(score(by, me) - score(by, them)) / best : 1;
+}
+
+/** A competição em andamento com a menor diferença entre mim e outra pessoa. No empate, a que acaba antes. */
+export function closestContest({ competitions, groups }: Pick<Social, 'competitions' | 'groups'>): { duel?: Competition; group?: Group } | null {
+  const all = [
+    ...competitions.filter((c) => c.status === 'active').map((duel) => ({ duel, gap: gap(duel.metric, duel.me, duel.them), endsAt: duel.endsAt ?? '' })),
+    ...groups.filter((g) => g.status === 'active').map((group) => {
+      const me = group.members.find((m) => m.me);
+      const rivals = group.members.filter((m) => !m.me && m.accepted);
+      return { group, gap: me ? Math.min(1, ...rivals.map((m) => gap(group.metric, me.totals, m.totals))) : 1, endsAt: group.endsAt };
+    }),
+  ];
+  return all.sort((a, b) => a.gap - b.gap || (a.endsAt < b.endsAt ? -1 : 1))[0] ?? null;
 }

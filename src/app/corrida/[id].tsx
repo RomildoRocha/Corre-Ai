@@ -1,12 +1,15 @@
+import { StatusBar } from 'expo-status-bar';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Predictions, RunComparison } from '../../components/Insights';
 import { ManualSeal, Seal } from '../../components/ManualSeal';
-import { RouteMap } from '../../components/RouteMap';
+import { RouteLine, RouteMap } from '../../components/RouteMap';
 import { RunForm } from '../../components/RunForm';
-import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
+import { Button, ConfirmButton, ErrorText, goBack, Screen, Stat, T } from '../../components/ui';
 import { achievementsFrom } from '../../lib/achievements';
 import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/format';
 import { loadTrack } from '../../lib/storage';
@@ -61,13 +64,16 @@ export default function RunDetail() {
   const fastest = track ? Math.min(...track.splits) : 0;
   const slowest = track ? Math.max(...track.splits) : 0;
 
+  const route = (track?.segments ?? []).some((s) => s.length > 1);
+  const hero = (
+    <Hero
+      title={`${formatKm(run.distanceM)} km`} date={formatFullDate(run.startedAt)} cover={photo.cover}
+      track={route ? track : null} busy={photo.busy} onPhoto={() => void photo.pick()}
+    />
+  );
   return (
-    <Screen title={`${formatKm(run.distanceM)} km`}>
-      {photo.cover && <Image source={{ uri: photo.cover }} accessibilityLabel="Foto de capa da corrida" style={styles.cover} />}
-      <View>
-        <T variant="number" accessibilityRole="header" style={{ fontSize: 64, lineHeight: 68 }}>{formatKm(run.distanceM)} km</T>
-        <T variant="soft">{formatFullDate(run.startedAt)}</T>
-      </View>
+    <Screen title={`${formatKm(run.distanceM)} km`} hero={hero}>
+      <ErrorText>{photo.error}</ErrorText>
       {run.source === 'manual' && (
         <View style={{ gap: 6, alignItems: 'flex-start' }}>
           <View><ManualSeal /></View>
@@ -95,17 +101,13 @@ export default function RunDetail() {
         </T>
       )}
       <Button label="Compartilhar corrida" onPress={() => router.push({ pathname: '/compartilhar/[id]', params: { id: run.id } })} />
-      <View style={{ gap: 8 }}>
-        <ErrorText>{photo.error}</ErrorText>
-        <Button
-          kind="secondary" label={photo.cover ? 'Trocar foto de capa' : 'Adicionar foto de capa'} disabled={photo.busy}
-          onPress={() => void photo.pick()}
-        />
-        {photo.cover && <Button kind="secondary" label="Tirar foto de capa" disabled={photo.busy} onPress={() => void photo.remove()} />}
-        <T variant="soft">A foto fica só neste aparelho e vira o fundo quando você compartilha a corrida.</T>
-      </View>
       {run.note !== '' && <T>{run.note}</T>}
-      {track && track.segments.length > 0 && <RouteMap segments={track.segments} />}
+      {photo.cover && track && route && (
+        <View style={{ gap: 8 }}>
+          <T variant="heading">Trajeto</T>
+          <RouteMap segments={track.segments} />
+        </View>
+      )}
       {track && track.splits.length > 0 && (
         <View style={{ gap: 8 }}>
           <T variant="heading">Ritmo em cada quilômetro</T>
@@ -113,7 +115,7 @@ export default function RunDetail() {
             <View key={i} style={styles.split}>
               <T variant="soft" style={{ width: 44 }}>km {i + 1}</T>
               <View style={{ flex: 1 }}>
-                <View style={[styles.bar, { width: `${(s / slowest) * 100}%` }]} />
+                <View style={[styles.pace, { width: `${(s / slowest) * 100}%` }]} />
               </View>
               <T variant="number" style={{ fontSize: 20 }}>{formatDuration(Math.round(s))}</T>
               <T variant="soft" style={{ width: 84 }}>{s === fastest && track.splits.length > 1 ? 'mais rápido' : ''}</T>
@@ -125,6 +127,8 @@ export default function RunDetail() {
       <Predictions run={run} />
       <ErrorText>{error}</ErrorText>
       <View style={{ gap: 12 }}>
+        {photo.cover && <Button kind="secondary" label="Tirar foto de capa" disabled={photo.busy} onPress={() => void photo.remove()} />}
+        <T variant="soft">A foto de capa fica só neste aparelho e vira o fundo quando você compartilha a corrida.</T>
         <Button kind="secondary" label="Editar corrida" onPress={() => setEditing(true)} />
         <ConfirmButton
           label="Apagar corrida"
@@ -144,9 +148,52 @@ export default function RunDetail() {
   );
 }
 
+type HeroProps = { title: string; date: string; cover: string | null; track: Track | null; busy: boolean; onPhoto: () => void };
+
+/** O topo da corrida: a foto de capa ou, sem ela, o trajeto sobre a pista azul. */
+function Hero({ title, date, cover, track, busy, onPhoto }: HeroProps) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.hero, { paddingTop: insets.top + 12, minHeight: insets.top + (cover ? 340 : 170) }]}>
+      <StatusBar style="light" />
+      {cover && (
+        <>
+          <Image source={{ uri: cover }} accessibilityLabel="Foto de capa da corrida" resizeMode="cover" style={StyleSheet.absoluteFill} />
+          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
+            <Defs>
+              <LinearGradient id="sombra-da-capa" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={colors.ink} stopOpacity={0.6} />
+                <Stop offset="0.35" stopColor={colors.ink} stopOpacity={0.1} />
+                <Stop offset="1" stopColor={colors.ink} stopOpacity={0.85} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#sombra-da-capa)" />
+          </Svg>
+        </>
+      )}
+      <View style={styles.bar}>
+        <Pressable accessibilityRole="button" onPress={goBack} style={styles.tap}><T style={[styles.white, { fontFamily: fonts.bodyBold }]}>Voltar</T></Pressable>
+        <Pressable
+          accessibilityRole="button" accessibilityLabel={cover ? 'Trocar foto de capa' : 'Adicionar foto de capa'}
+          disabled={busy} onPress={onPhoto} style={[styles.tap, busy && { opacity: 0.6 }]}>
+          <T style={[styles.white, { fontFamily: fonts.bodyBold }]}>{cover ? 'Trocar foto' : 'Adicionar foto'}</T>
+        </Pressable>
+      </View>
+      {!cover && track && <RouteLine segments={track.segments} color={colors.surface} width={320} height={170} stroke={5} />}
+      <View>
+        <T variant="number" accessibilityRole="header" style={[styles.white, { fontSize: 64, lineHeight: 68 }]}>{title}</T>
+        <T style={styles.white}>{date}</T>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  cover: { width: '100%', aspectRatio: 4 / 3, borderRadius: 8 },
+  hero: { overflow: 'hidden', backgroundColor: colors.track, paddingHorizontal: 20, paddingBottom: 18, justifyContent: 'space-between', gap: 12 },
+  bar: { flexDirection: 'row', justifyContent: 'space-between' },
+  tap: { minHeight: 44, justifyContent: 'center' },
+  white: { color: colors.surface },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 24 },
   split: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  bar: { height: 14, backgroundColor: colors.track, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
+  pace: { height: 14, backgroundColor: colors.track, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
 });

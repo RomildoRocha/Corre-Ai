@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import Head from 'expo-router/head';
-import { createContext, use, useState, type PropsWithChildren } from 'react';
+import { createContext, use, useState, type PropsWithChildren, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-  type TextInputProps, type TextProps,
+  type TextInputProps, type TextProps, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,11 +22,26 @@ export function T({ variant = 'body', style, ...props }: TextProps & { variant?:
 // Na web, a Netlify mostra um selo fixo no canto: sobra espaço para ele não cobrir os últimos botões.
 const END_SPACE = Platform.OS === 'web' ? 96 : 40;
 
-export function Screen({ title, back = true, wide, onTrack = false, children }: PropsWithChildren<{ title: string; back?: boolean; wide?: boolean; onTrack?: boolean }>) {
+// No navegador, uma aba fora de vista continua na página, atrás da atual: sem isto, o teclado e o leitor de tela passariam por ela.
+const BEHIND = Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : undefined;
+
+type ScreenProps = PropsWithChildren<{
+  title: string;
+  back?: boolean;
+  wide?: boolean;
+  onTrack?: boolean;
+  /** Uma das telas do menu fixo, que já cuida do espaço embaixo. */
+  tab?: boolean;
+  /** Ocupa o topo de ponta a ponta e traz o próprio botão Voltar. */
+  hero?: ReactNode;
+}>;
+
+export function Screen({ title, back = true, wide, onTrack = false, tab = false, hero, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
   return (
     <OnTrack value={onTrack}>
-      <KeyboardAvoidingView style={[styles.fill, onTrack && { backgroundColor: colors.track }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={[styles.fill, onTrack && { backgroundColor: colors.track }, tab && !focused && BEHIND]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {Platform.OS === 'web' && (
           <Head>
             <title>{title}</title>
@@ -37,9 +52,10 @@ export function Screen({ title, back = true, wide, onTrack = false, children }: 
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.content,
-            { maxWidth: wide ? 1040 : 520, paddingTop: insets.top + 20, paddingBottom: insets.bottom + END_SPACE },
+            { maxWidth: wide ? 1040 : 520, paddingTop: hero ? 0 : insets.top + 20, paddingBottom: tab ? 56 : insets.bottom + END_SPACE },
           ]}>
-          {back && (
+          {hero && <View style={styles.hero}>{hero}</View>}
+          {back && !hero && !tab && (
             <Pressable accessibilityRole="button" onPress={goBack} style={styles.back}>
               <T style={[styles.link, onTrack && styles.textOnTrack]}>Voltar</T>
             </Pressable>
@@ -171,6 +187,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   row: { flexDirection: 'row', gap: 12 },
   content: { width: '100%', alignSelf: 'center', paddingHorizontal: 20, gap: 24, flexGrow: 1 },
+  hero: { marginHorizontal: -20 },
   back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingRight: 16 },
   link: { color: colors.track, fontFamily: fonts.bodyBold },
   textOnTrack: { color: colors.surface },

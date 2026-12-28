@@ -14,6 +14,8 @@ const GOAL_AT = 'corridas:goal-at';
 const DELETED = 'corridas:deleted';
 const VOICE = 'corridas:voice';
 const AUTO_PAUSE = 'corridas:auto-pause';
+/** Cópia da escolha guardada na nuvem, para a gravação consultar sem abrir as telas. */
+const SHARE_RUNS = 'corridas:share-runs';
 /** O endereço deste aparelho no serviço de avisos, enquanto a pessoa quiser receber. */
 const PUSH_TOKEN = 'corridas:push-token';
 const INVITE = 'corridas:invite';
@@ -59,6 +61,9 @@ export const loadVoice = () => read<boolean>(VOICE, true);
 export const saveVoice = (on: boolean) => write(VOICE, on);
 export const loadAutoPause = () => read<boolean>(AUTO_PAUSE, false);
 export const saveAutoPause = (on: boolean) => write(AUTO_PAUSE, on);
+
+export const loadShareRuns = () => read<boolean>(SHARE_RUNS, false);
+export const saveShareRuns = (on: boolean) => write(SHARE_RUNS, on);
 
 export const loadDraft = () => read<Draft | null>(DRAFT, null);
 export const saveDraft = (draft: Draft) => write(DRAFT, draft);

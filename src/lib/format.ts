@@ -32,6 +32,15 @@ export function formatDay(iso: string): string {
   return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
 
+/** Hoje, ontem ou o dia, com a hora. */
+export function formatWhen(iso: string, now: Date): string {
+  const d = new Date(iso);
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const ago = (day(now) - day(d)) / 86_400_000;
+  return `${ago === 0 ? 'Hoje' : ago === 1 ? 'Ontem' : formatDay(iso)}, ${time}`;
+}
+
 /** O fim é o instante em que o período acaba, então o último dia é o anterior. */
 export function formatPeriod(startsAt: string, endsAt: string): string {
   const last = formatDay(new Date(Date.parse(endsAt) - 1).toISOString());

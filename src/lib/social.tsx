@@ -4,6 +4,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Pro
 import { api, ApiError } from './api';
 import type { Competition, Group, People, PersonProfile, Reports, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
+import { saveShareRuns } from './storage';
 import { useStore } from './store';
 
 type SocialStore = {
@@ -63,6 +64,13 @@ export function SocialProvider({ children }: PropsWithChildren) {
     return () => { current = false; };
   }, [code, lastAt]);
 
+  // A gravação consulta esta escolha mesmo com as telas fechadas.
+  const share = loaded && loaded.code === code ? loaded.social.shareRuns === true : null;
+  useEffect(() => {
+    if (!code) void saveShareRuns(false).catch(() => undefined);
+    else if (share !== null) void saveShareRuns(share).catch(() => undefined);
+  }, [code, share]);
+
   // Parou de sincronizar aqui: este aparelho também para de receber avisos.
   useEffect(() => {
     if (!code) void turnOff().catch(() => undefined);
@@ -109,6 +117,7 @@ const MESSAGES: Record<string, string> = {
   silent_off: 'Essa pessoa não permite competição silenciosa. Envie um convite.',
   push_expired: 'O registro deste aparelho venceu. Desative e ative as notificações de novo.',
   push_failed: 'O serviço de notificações não aceitou o envio. Tente de novo em alguns minutos.',
+  not_running: 'Essa corrida já terminou.',
   too_many: 'Você chegou ao limite. Remova alguns itens antigos e tente de novo.',
 };
 

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { computeSplits } from './geo';
+import { pulse } from './live';
 import { KEEPS_RECORDING, setBackgroundHandler, startBackgroundGps, stopBackgroundGps, watchGps, type Fix, type GpsError } from './gps';
 import {
   elapsedMs, emptyRecording, recordingReducer, resumeDraft, toDraft, type Recording, type RecordingAction,
@@ -21,9 +22,13 @@ type Session = {
   background: boolean;
   accuracy: number | null;
   gpsError: GpsError | null;
+  /** Quem incentivou nesta corrida, do primeiro ao mais recente. */
+  cheers: string[];
+  /** O tempo de corrida em que o quilômetro atual começou. */
+  kmStartMs: number;
 };
 
-let session: Session = { rec: emptyRecording, ready: false, background: false, accuracy: null, gpsError: null };
+let session: Session = { rec: emptyRecording, ready: false, background: false, accuracy: null, gpsError: null, cheers: [], kmStartMs: 0 };
 let voice = true;
 let autoPause = false;
 let savedAt = 0;
@@ -58,13 +63,26 @@ export function keepDraft(): void {
   writes = writes.then(() => saveDraft(draft)).catch(() => undefined);
 }
 
+function cheered(names: string[]): void {
+  if (session.rec.status === 'idle') return;
+  set({ cheers: [...session.cheers, ...names] });
+  if (voice) say(names.length === 1 ? `${names[0]} está torcendo por você!` : `${names.slice(0, -1).join(', ')} e ${names.at(-1)} estão torcendo por você!`);
+}
+
+/** Atualiza o que os amigos veem. Na hora em que muda, ou de tempos em tempos enquanto corre. */
+export function shareNow(force = true): void {
+  pulse(session.rec.status === 'running', session.rec.startedAt, cheered, force);
+}
+
 function act(action: RecordingAction): void {
   const before = session.rec;
   const rec = recordingReducer(before, action);
   if (rec === before) return;
   set({ rec });
   const km = Math.floor(rec.distanceM / 1000);
-  if (action.type === 'point' && voice && km > Math.floor(before.distanceM / 1000)) {
+  const newKm = action.type === 'point' && km > Math.floor(before.distanceM / 1000);
+  if (newKm) set({ kmStartMs: elapsedMs(rec, action.now) });
+  if (newKm && voice) {
     say(kmMessage(km, computeSplits(rec.segments)[km - 1], elapsedMs(rec, action.now) / 1000));
   }
   if (voice && action.type === 'point' && !before.still !== !rec.still) say(rec.still ? 'Corrida pausada.' : 'Corrida retomada.');
@@ -74,7 +92,9 @@ function act(action: RecordingAction): void {
 function recordFix({ at, lat, lon, accuracy }: Fix): void {
   act({ type: 'point', now: at, lat, lon, accuracy, autoPause });
   // Mesmo parado no semáforo, para saber até quando a gravação estava viva.
-  if (session.rec.status === 'running' && Date.now() - savedAt >= DRAFT_EVERY_MS) keepDraft();
+  if (session.rec.status !== 'running') return;
+  if (Date.now() - savedAt >= DRAFT_EVERY_MS) keepDraft();
+  shareNow(false);
 }
 
 const ready: Promise<void> = (async () => {
@@ -83,7 +103,8 @@ const ready: Promise<void> = (async () => {
   const draft = await loadDraft().catch(() => null);
   if (!draft) return;
   // No navegador, outra aba pode ser a dona da gravação: aqui ela volta pausada.
-  set({ rec: resumeDraft(draft, Date.now(), KEEPS_RECORDING) });
+  const rec = resumeDraft(draft, Date.now(), KEEPS_RECORDING);
+  set({ rec, kmStartMs: computeSplits(rec.segments).reduce((a, b) => a + b, 0) * 1000 });
 })().finally(() => set({ ready: true }));
 
 setBackgroundHandler(async (fixes) => {
@@ -154,18 +175,22 @@ export function start(now: number): void {
   if (voice) say(session.rec.status === 'idle' ? 'Corrida iniciada.' : 'Corrida retomada.');
   act({ type: 'start', now });
   syncGps();
+  shareNow();
 }
 
-export function stop(now: number): void {
+/** Pausar e Parar fazem o mesmo com a gravação; muda só o que a tela oferece depois. */
+export function stop(now: number, pause = false): void {
   if (session.rec.status !== 'running') return;
   act({ type: 'pause', now });
   syncGps();
-  if (voice) say('Corrida parada.');
+  shareNow();
+  if (voice) say(pause ? 'Corrida pausada.' : 'Corrida parada.');
 }
 
 /** Depois de salvar ou descartar. */
 export async function finish(): Promise<void> {
-  set({ rec: emptyRecording });
+  shareNow();
+  set({ rec: emptyRecording, cheers: [], kmStartMs: 0 });
   syncGps();
   writes = writes.then(clearDraft).catch(() => undefined);
   await writes;

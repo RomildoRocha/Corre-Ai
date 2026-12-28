@@ -18,6 +18,7 @@ const PRIVACY: Section[] = [
       'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios, denúncias e, se você entrou por um convite, quem convidou.',
       'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',
+      'Se você escolher aparecer para os amigos, o app avisa a nuvem, a cada 2 minutos, que a corrida continua. Esse aviso leva só a hora em que ela começou, nunca o lugar, e é apagado quando a corrida para ou, se o sinal cair, em até 3 dias. Quem incentivou quem também é apagado em até 3 dias.',
       'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
       'No aplicativo Android, o GPS continua ligado com a tela apagada só durante uma gravação, e um aviso fixo no celular mostra isso.',
       'Não pedimos e-mail, telefone nem documento.',
@@ -27,11 +28,12 @@ const PRIVACY: Section[] = [
     title: 'Quem vê o quê',
     lines: [
       'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância. Um selo mostra quantas corridas não vieram do GPS.',
+      'Se você escolher aparecer, na tela Correr, seus amigos veem que você está correndo e há quanto tempo, e também a distância, o tempo, o ritmo, o dia e a hora das corridas dos últimos 14 dias. Começa desligado, e você desliga quando quiser.',
       'Quem pode abrir seu perfil vê seu nível, seu XP, seus troféus e suas medalhas, mas não as corridas nem as datas. São seus amigos e quem você deixa encontrar você em Editar perfil.',
       'Quem entra pelo seu link ou QR code de convite vira seu amigo na hora e passa a ver seus totais. Você pode trocar o link em Amigos, e o antigo deixa de funcionar.',
       'Quem participa de uma competição em grupo vê o nome, o @, o nível e os totais de quem aceitou participar, mesmo sem ser amigo.',
       'Um amigo pode competir com seus totais sem avisar você. Dá para desligar isso em Editar perfil.',
-      'Trajetos, horários e anotações nunca aparecem para outras pessoas no app.',
+      'Trajetos, lugares, fotos e anotações nunca aparecem para outras pessoas no app. Os horários, só se você escolher aparecer.',
       'Seu nome, seu @, sua cidade e seu estado aparecem para quem você escolher em Editar perfil.',
       'Quem administra o app vê as denúncias e quem enviou, e tem acesso técnico ao banco de dados. Esse acesso serve só para manter o app funcionando e cuidar de abusos.',
     ],
@@ -81,7 +83,7 @@ export default function Privacy() {
     <Screen title="Privacidade e termos">
       <View>
         <T variant="title" accessibilityRole="header">Privacidade e termos de uso</T>
-        <T variant="soft">Atualizado em 27 de dezembro de 2026</T>
+        <T variant="soft">Atualizado em 28 de dezembro de 2026</T>
       </View>
       {[...PRIVACY, ...TERMS].map((s) => (
         <View key={s.title} style={{ gap: 8 }}>

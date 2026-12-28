@@ -8,13 +8,13 @@ import { useClock } from '../lib/useClock';
 import { colors } from '../theme';
 import { Button, T } from './ui';
 
-/** Na tela inicial: a corrida em andamento, ou o botão para começar uma. */
+/** Na tela inicial: a corrida em andamento, se houver. */
 export function RecordingNow() {
   const { rec } = useSession();
   const running = rec.status === 'running';
   const now = useClock(running);
   const open = () => router.push('/gravar');
-  if (rec.status === 'idle') return <Button label="Gravar com GPS" onPress={open} />;
+  if (rec.status === 'idle') return null;
   const seconds = elapsedMs(rec, Math.max(now, rec.runningSince ?? 0)) / 1000;
   return (
     <View style={styles.card}>

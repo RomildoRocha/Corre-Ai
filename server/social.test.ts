@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, expect, it } from 'vitest';
 import { leaderOf, metersToLead, normalizeHandle, rank, resultText, standing, type Person, type PersonProfile, type Profile, type Social, type SocialAction } from '../src/lib/compete';
 import { isValid, PACE_LIMITS } from '../src/lib/valid';
 import { finishedGroupNotes } from './groups';
+import { cleanLive } from './live';
 import { deliver, parseSubscription, sendToApp, type Note } from './push';
 import { finishedNotes, recordFinished, recordResults } from './results';
 import { handleSocial } from './social';
@@ -646,4 +647,69 @@ it('empate técnico: ninguém vence o duelo, e no grupo os dois dividem o primei
     { duel: false, outcome: 'won', place: 1 }, { duel: false, outcome: 'won', place: 1 },
     { duel: true, outcome: 'tied', place: 1 }, { duel: true, outcome: 'tied', place: 1 },
   ]);
+});
+
+const live = async (code: string, running: boolean, now: Date, startedAt = '2026-12-27T14:42:00.000Z') =>
+  (await handleSocial(post(code, { action: 'live', startedAt, running }), query, now)).response.json() as Promise<{ cheers: string[] }>;
+const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+
+it('amigos só veem quem corre, e as corridas dele, se a pessoa deixar', async () => {
+  await befriend();
+  await ok(CAIO, profile('caio'));
+  await addRun(BIA, 'a', TODAY, 5000, 1700, 'gps');
+  expect((await ok(BIA, { action: 'state' })).shareRuns).toBeNull();
+  await live(BIA, true, NOW);
+  const hidden = await ok(ANA, { action: 'state' });
+  expect([hidden.running, hidden.feed]).toEqual([[], []]);
+
+  expect((await ok(BIA, { action: 'shareRuns', share: true })).shareRuns).toBe(true);
+  await live(BIA, true, NOW);
+  const seen = await ok(ANA, { action: 'state' });
+  expect(seen.running).toEqual([{ person: { handle: 'bia', name: 'BIA', xp: 5 }, minutes: 18, cheered: false }]);
+  expect(seen.feed).toEqual([{ id: 'bia/a', person: { handle: 'bia', name: 'BIA', xp: 5 }, startedAt: TODAY, distanceM: 5000, durationS: 1700, manual: false }]);
+  expect(JSON.stringify(seen)).not.toContain('segredo');
+  // Quem não é amigo não vê, nem quem corre se vê na própria lista.
+  for (const code of [CAIO, BIA]) expect((await ok(code, { action: 'state' })).running).toEqual([]);
+
+  // Sem sinal, some sozinha; e some na hora em que para ou desliga a opção.
+  expect((await ok(ANA, { action: 'state' }, later(8))).running).toEqual([]);
+  await live(BIA, true, later(9));
+  expect((await ok(ANA, { action: 'state' }, later(9))).running).toHaveLength(1);
+  await live(BIA, false, later(10));
+  expect((await ok(ANA, { action: 'state' }, later(10))).running).toEqual([]);
+  await live(BIA, true, later(11));
+  await ok(BIA, { action: 'shareRuns', share: false });
+  const off = await ok(ANA, { action: 'state' }, later(11));
+  expect([off.running, off.feed]).toEqual([[], []]);
+  // Um horário inventado não vale.
+  expect((await handleSocial(post(BIA, { action: 'live', startedAt: '2020-01-01T00:00:00Z', running: true }), query, NOW)).response.status).toBe(400);
+});
+
+it('um incentivo por amigo em cada corrida, mesmo parando e voltando', async () => {
+  await befriend();
+  await ok(CAIO, profile('caio'));
+  await ok(BIA, { action: 'shareRuns', share: true });
+  expect(await refused(ANA, { action: 'cheer', handle: 'bia' })).toBe('not_running');
+  await live(BIA, true, NOW);
+  expect((await ok(ANA, { action: 'cheer', handle: 'bia' })).running[0].cheered).toBe(true);
+  await ok(ANA, { action: 'cheer', handle: 'bia' });
+  expect(await refused(CAIO, { action: 'cheer', handle: 'bia' })).toBe('not_running');
+  expect((await live(BIA, true, later(2))).cheers).toEqual(['ANA']);
+  expect((await live(BIA, false, later(3))).cheers).toEqual([]);
+  // A mesma corrida, retomada: o incentivo já foi usado.
+  await live(BIA, true, later(4));
+  expect((await ok(ANA, { action: 'cheer', handle: 'bia' })).running[0].cheered).toBe(true);
+  expect((await live(BIA, true, later(5))).cheers).toEqual([]);
+  // Outra corrida.
+  await live(BIA, true, later(6), '2026-12-27T15:05:00.000Z');
+  expect((await ok(ANA, { action: 'state' }, later(6))).running[0].cheered).toBe(false);
+  await ok(ANA, { action: 'cheer', handle: 'bia' }, later(6));
+  expect((await live(BIA, true, later(7), '2026-12-27T15:05:00.000Z')).cheers).toEqual(['ANA']);
+  await cleanLive(query, later(8));
+  expect((await query('SELECT 1 FROM cheers', [])).rows).toHaveLength(2);
+  await cleanLive(query, later(3 * 24 * 60));
+  for (const table of ['cheers', 'live_runs']) expect((await query(`SELECT 1 FROM ${table}`, [])).rows).toEqual([]);
+  await live(BIA, true, later(9), '2026-12-27T15:05:00.000Z');
+  await ok(ANA, { action: 'block', handle: 'bia' });
+  expect((await ok(ANA, { action: 'state' }, later(9))).running).toEqual([]);
 });

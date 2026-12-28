@@ -10,6 +10,7 @@ import type { Run } from '../src/lib/types';
 import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
+import { cheer, loadFeed, pulse, shareRuns } from './live';
 import { VALID } from './valid';
 import { totalXp } from '../src/lib/xp';
 
@@ -22,7 +23,7 @@ const REMOVES_CONTESTS = new Set(['deleteProfile', 'removeFriend', 'removeCompet
 export const TEST_TAG = 'teste';
 
 type Me = { id: string; handle: string; name: string; allow_silent: boolean };
-type MyProfile = Me & { suspended: boolean; visibility: Visibility; city: string; state: string; place_visibility: PlaceVisibility };
+type MyProfile = Me & { suspended: boolean; visibility: Visibility; city: string; state: string; place_visibility: PlaceVisibility; share_runs: boolean | null };
 type Row = Record<string, unknown>;
 
 const totals = (r: Row, prefix: string): Totals => ({
@@ -63,6 +64,11 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
     if (body.action === 'search') return Response.json(await search(body, key, query));
     if (body.action === 'reports') return Response.json(await loadReports(key, query, admin));
     if (body.action === 'person') return Response.json(await loadPerson(body, key, query, now));
+    if (body.action === 'live') {
+      const me = await loadMe(key, query);
+      if (!me) throw new Refused('no_profile');
+      return Response.json(await pulse(body, me, query, now));
+    }
     await act(body, key, query, now, notes, admin);
     return Response.json(await loadState(key, query, now, admin));
   } catch (e) {
@@ -72,7 +78,7 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
 }
 
 async function loadMe(key: string, query: Query): Promise<MyProfile | null> {
-  const { rows } = await query('SELECT id, handle, name, allow_silent, suspended, visibility, city, state, place_visibility FROM profiles WHERE key_hash = $1', [key]);
+  const { rows } = await query('SELECT id, handle, name, allow_silent, suspended, visibility, city, state, place_visibility, share_runs FROM profiles WHERE key_hash = $1', [key]);
   return (rows[0] as MyProfile | undefined) ?? null;
 }
 
@@ -99,6 +105,8 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
     case 'renewInvite':
       await query("UPDATE profiles SET invite_code = substr(replace(gen_random_uuid()::text, '-', ''), 1, 12) WHERE id = $1", [me.id]);
       return;
+    case 'shareRuns': return shareRuns(body, me, query);
+    case 'cheer': return cheer(me, await findPerson(body.handle, me, query), query, now);
     case 'answerFriend': {
       const other = await findPerson(body.handle, me, query);
       // A recusa fica guardada: quem foi recusado não consegue insistir.
@@ -529,15 +537,17 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     return {
       profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
       openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0,
+      shareRuns: null, running: [], feed: [],
     };
   }
 
   // Antes do resto, para os placares desta resposta já virem com o meu nível de agora.
   const { results, invited, xp } = await loadAwards(me.id, query, now);
 
-  // Só saem daqui somas: nunca trajetos, horários ou anotações.
+  // Dos outros, só saem somas e, de quem escolheu mostrar, as corridas recentes: nunca trajetos ou anotações.
   const isAdmin = admin !== '' && me.handle === admin;
-  const [keys, groups, code, blocked, open, people, contests] = await Promise.all([
+  const [live, keys, groups, code, blocked, open, people, contests] = await Promise.all([
+    loadFeed(me, query, now),
     loadKeys(query),
     loadGroups(me, query, now),
     query('SELECT invite_code FROM profiles WHERE id = $1', [me.id]),
@@ -604,6 +614,8 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     results,
     invited,
     xp,
+    shareRuns: me.share_runs,
+    ...live,
     inviteCode: (code.rows[0]?.invite_code as string | undefined) ?? null,
     blocked: blocked.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
     suspended: me.suspended,

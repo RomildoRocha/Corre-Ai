@@ -1,31 +1,44 @@
 import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
-import { CompetitionRow } from '../components/Competition';
-import { FriendSearch } from '../components/FriendSearch';
-import { GroupRow } from '../components/Group';
-import { ProfileForm } from '../components/ProfileForm';
-import { LevelTag } from '../components/Level';
-import { InviteLink } from '../components/InviteLink';
-import { PushSettings } from '../components/PushSettings';
-import { SafetyLink } from '../components/SafetyLink';
-import { Button, ErrorText, Screen, T } from '../components/ui';
-import { durationLabel, metricLabel, startOfToday, type Social } from '../lib/compete';
-import { formatKm, formatPeriod } from '../lib/format';
-import { groupInvites, invitesFor, useAction, useSocial } from '../lib/social';
-import { useStore } from '../lib/store';
-import { colors, fonts } from '../theme';
+import { CompetitionRow } from '../../components/Competition';
+import { RecentRuns, RunningNow } from '../../components/Feed';
+import { GroupRow } from '../../components/Group';
+import { ProfileForm } from '../../components/ProfileForm';
+import { LevelTag } from '../../components/Level';
+import { PushSettings } from '../../components/PushSettings';
+import { SafetyLink } from '../../components/SafetyLink';
+import { Button, ErrorText, Screen, T } from '../../components/ui';
+import { durationLabel, metricLabel, startOfToday, type Social } from '../../lib/compete';
+import { formatKm, formatPeriod } from '../../lib/format';
+import { groupInvites, invitesFor, useAction, useSocial } from '../../lib/social';
+import { useStore } from '../../lib/store';
+import { colors, fonts } from '../../theme';
+
+const REFRESH_MS = 2 * 60_000;
 
 export default function Friends() {
   const { sync, syncNow } = useStore();
-  const { social, failed } = useSocial();
+  const { social, failed, act } = useSocial();
   // Traz pedidos, convites e placares novos sempre que a tela abre.
   useFocusEffect(useCallback(() => { void syncNow(); }, [syncNow]));
+  // Com a tela aberta, confere de tempos em tempos quem está correndo.
+  const known = Boolean(social?.friends.length);
+  useFocusEffect(useCallback(() => {
+    if (!known) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') act({ action: 'state' }).catch(() => undefined);
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [known, act]));
   const offline = failed || sync.status === 'offline';
   return (
-    <Screen title="Amigos">
-      <T variant="title" accessibilityRole="header">Amigos</T>
+    <Screen title="Amigos" back={false} tab>
+      <View style={styles.head}>
+        <T variant="title" accessibilityRole="header">Amigos</T>
+        {social?.profile && <Link href="/adicionar" style={styles.link}>Adicionar</Link>}
+      </View>
       {!sync.code ? (
         <>
           <T>Para adicionar amigos e competir, suas corridas precisam estar na nuvem. Ative a sincronização e volte aqui.</T>
@@ -41,13 +54,13 @@ export default function Friends() {
           <ProfileForm />
         </>
       ) : (
-        <FriendsHome social={social} handle={social.profile.handle} />
+        <FriendsHome social={social} />
       )}
     </Screen>
   );
 }
 
-function FriendsHome({ social, handle }: { social: Social; handle: string }) {
+function FriendsHome({ social }: { social: Social }) {
   const answer = useAction();
   const invites = invitesFor(social);
   const groupInvitations = groupInvites(social);
@@ -56,11 +69,6 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
 
   return (
     <>
-      <View style={styles.me}>
-        <T>Seu @ é <T style={{ fontFamily: fonts.bodyBold }}>@{handle}</T></T>
-        <Link href="/perfil" style={styles.link}>Ver meu perfil</Link>
-      </View>
-
       {social.suspended && (
         <T accessibilityRole="alert">
           Seu perfil está suspenso por causa de uma denúncia. Ele não aparece na lista nem na busca e não pode enviar pedidos. Suas corridas e seus amigos continuam aqui.
@@ -110,17 +118,27 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
         </View>
       )}
 
-      {others.length + groups.length > 0 && (
+      <RunningNow running={social.running} />
+      <RecentRuns social={social} />
+
+      {social.friends.length > 0 && (
         <View>
           <T variant="heading" style={styles.heading}>Competições</T>
           {groups.map((g) => <GroupRow key={g.id} group={g} />)}
           {others.map((c) => <CompetitionRow key={c.id} competition={c} />)}
+          {others.length + groups.length === 0 && <T variant="soft">Nenhuma ainda. Abra um amigo na lista abaixo para competir com ele, ou crie um grupo.</T>}
+          <View style={{ paddingTop: 12 }}><Button kind="secondary" label="Criar competição em grupo" onPress={() => router.push('/grupo/novo')} /></View>
         </View>
       )}
 
       <View>
         <T variant="heading" style={styles.heading}>Seus amigos</T>
-        {social.friends.length === 0 && <T variant="soft">Nenhum amigo ainda. Encontre alguém na lista de pessoas ou busque pelo @.</T>}
+        {social.friends.length === 0 && (
+          <View style={{ gap: 12 }}>
+            <T variant="soft">Nenhum amigo ainda. Mande seu convite ou busque alguém pelo nome ou pelo @.</T>
+            <Button label="Adicionar amigos" onPress={() => router.push('/adicionar')} />
+          </View>
+        )}
         {social.friends.map((f) => (
           <Link key={f.handle} href={{ pathname: '/amigo/[handle]', params: { handle: f.handle } }} asChild>
             <Pressable style={styles.row}>
@@ -138,28 +156,9 @@ function FriendsHome({ social, handle }: { social: Social; handle: string }) {
             </Pressable>
           </Link>
         ))}
-        {social.outgoing.map((p) => (
-          <View key={p.handle} style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <T style={{ fontFamily: fonts.bodyMedium }}>{p.name}</T>
-              <T variant="soft">@{p.handle}</T>
-            </View>
-            <T variant="soft">Pedido enviado</T>
-          </View>
-        ))}
       </View>
 
-      {social.friends.length > 0 && (
-        <Button label="Criar competição em grupo" onPress={() => router.push('/grupo/novo')} />
-      )}
-
-      {social.profile && social.inviteCode && (
-        <InviteLink key={social.inviteCode} profile={social.profile} code={social.inviteCode} invited={social.invited} />
-      )}
-
       <PushSettings pushKey={social.pushKey} />
-
-      <FriendSearch social={social} />
     </>
   );
 }
@@ -174,7 +173,7 @@ function Answer({ busy, onAnswer }: { busy: boolean; onAnswer: (accept: boolean)
 }
 
 const styles = StyleSheet.create({
-  me: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 16 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16 },
   link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
   heading: { paddingBottom: 6 },
   invite: { padding: 16, gap: 8, borderRadius: 8, backgroundColor: colors.finishSoft },
