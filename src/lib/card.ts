@@ -20,7 +20,7 @@ export type Shape =
 export type Format = 'feed' | 'story';
 export type Background = 'photo' | 'pista' | 'chegada' | 'amanhecer' | 'praia' | 'parque' | 'noite' | 'none';
 export type Layout =
-  | 'grande' | 'topo' | 'centro' | 'lateral' | 'volta' | 'faixa' | 'placar' | 'moldura' | 'discreto' | 'destaque'
+  | 'grande' | 'topo' | 'centro' | 'lateral' | 'blocos' | 'faixa' | 'placar' | 'moldura' | 'discreto' | 'destaque'
   | 'trajeto' | 'canto' | 'contorno' | 'ficha';
 
 export const FORMATS: Record<Format, { width: number; height: number; top: number; bottom: number }> = {
@@ -30,7 +30,7 @@ export const FORMATS: Record<Format, { width: number; height: number; top: numbe
 };
 export const LAYOUTS: { value: Layout; label: string }[] = [
   { value: 'grande', label: 'Número grande' }, { value: 'topo', label: 'No topo' }, { value: 'centro', label: 'No centro' },
-  { value: 'lateral', label: 'Coluna' }, { value: 'volta', label: 'Volta na pista' }, { value: 'faixa', label: 'Faixa' },
+  { value: 'lateral', label: 'Coluna' }, { value: 'blocos', label: 'Blocos' }, { value: 'faixa', label: 'Faixa' },
   { value: 'placar', label: 'Placar' }, { value: 'moldura', label: 'Moldura' }, { value: 'discreto', label: 'Discreto' },
   { value: 'destaque', label: 'Conquista' }, { value: 'trajeto', label: 'Trajeto grande' }, { value: 'canto', label: 'Trajeto no canto' },
   { value: 'contorno', label: 'Trajeto ao fundo' }, { value: 'ficha', label: 'Ficha com trajeto' },
@@ -38,7 +38,7 @@ export const LAYOUTS: { value: Layout; label: string }[] = [
 /** Modelos que mostram o desenho do trajeto. */
 export const WITH_ROUTE: Layout[] = ['trajeto', 'canto', 'contorno', 'ficha'];
 /** Modelos com as letras sobre o meio da cena, que é a parte mais clara. */
-const OVER_SCENE: Layout[] = ['centro', 'destaque', 'trajeto', 'topo', 'lateral', 'volta', 'contorno'];
+const OVER_SCENE: Layout[] = ['centro', 'destaque', 'trajeto', 'topo', 'lateral', 'contorno'];
 /** Modelos com os números em um quadro próprio: a foto não precisa escurecer tanto. */
 const ON_PANEL: Layout[] = ['faixa', 'placar', 'moldura', 'ficha'];
 
@@ -215,21 +215,19 @@ export function buildCard(o: CardOptions): Shape[] {
       text(pace, MARGIN + 50, bottom - 75, 130);
       label(date, MARGIN + 50, bottom);
       break;
-    case 'volta': {
-      const y = Math.max(top + 528, (top + bottom) / 2 - 80);
-      const color = o.background === 'pista' ? colors.surface : colors.track;
-      for (const r of [240, 285, 330]) out.push({ kind: 'path', d: `M${W / 2} ${y - r}A${r} ${r} 0 1 1 ${W / 2 - 0.1} ${y - r}`, stroke: color, width: 36 });
-      out.push({ kind: 'rect', x: W / 2 - 12, y: y - 352, w: 24, h: 134, fill: colors.finish });
-      if (highlight) {
-        award(out, highlight, W / 2 - 50, y - 190, 100, main);
-        text(highlight.title, W / 2, y + 415, 56, { anchor: 'middle' });
-      }
-      distance(W / 2, y + (highlight ? 70 : 50), 190, 330, 'middle');
-      [['Tempo', formatDuration(run.durationS)], ['Ritmo médio', pace]].forEach(([name, value], i) => {
-        text(value, W / 2 - 210 + i * 420, bottom - 70, 88, { anchor: 'middle' });
-        label(name, W / 2 - 210 + i * 420, bottom - 150, 'middle');
-      });
-      label(date, W / 2, bottom, 'middle');
+    case 'blocos': {
+      // Blocos retos, um por número: nada que lembre o desenho de um percurso.
+      const y = bottom - 640;
+      if (highlight) badge(highlight, MARGIN, y - 40);
+      out.push({ kind: 'rect', x: 0, y, w: 860, h: 250, fill: o.background === 'pista' ? colors.ink : colors.track });
+      label('Distância', MARGIN, y + 60, undefined, colors.trackEmpty);
+      distance(MARGIN - 4, y + 210, 190, 640, undefined, colors.surface);
+      out.push({ kind: 'rect', x: 0, y: y + 250, w: 700, h: 160, fill: colors.surface });
+      onPanel('Tempo', formatDuration(run.durationS), MARGIN, y + 385, 88);
+      out.push({ kind: 'rect', x: 0, y: y + 410, w: 580, h: 160, fill: colors.finish });
+      label('Ritmo médio', MARGIN, y + 457, undefined, colors.ink);
+      text(pace, MARGIN, y + 545, 88, { color: colors.ink });
+      label(date, MARGIN, bottom);
       break;
     }
     case 'placar': {
@@ -379,11 +377,14 @@ function background(kind: Background, format: Format, strength: number): Shape[]
         ...shade(H, strength),
       ];
     }
-    case 'pista': {
-      const scale = 4.4;
-      const at = { x: W * 0.22, y: H * 0.5 - (MARK_SIZE * scale) / 2 - 60, scale };
-      return [full(colors.track), ...LANES.map((d): Shape => ({ kind: 'path', d, ...at, stroke: colors.trackEmptyOnTrack, width: LANE_WIDTH }))];
-    }
+    // Raias retas que atravessam a imagem. Em curva, pareceriam o trajeto da corrida.
+    case 'pista': return [
+      full(colors.track),
+      ...[0, 1, 2, 3].map((n): Shape => {
+        const x = W * 0.42 + n * 260;
+        return { kind: 'path', d: `M${x} ${H}L${x + H * 0.42} 0h130L${x + 130} ${H}z`, fill: colors.trackEmptyOnTrack };
+      }),
+    ];
     case 'amanhecer': return [
       {
         kind: 'gradient', y: 0, h: H, stops: [

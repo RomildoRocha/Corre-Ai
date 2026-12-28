@@ -20,7 +20,7 @@ const FORMAT_OPTIONS: { value: Format; label: string }[] = [
   { value: 'feed', label: 'Feed' }, { value: 'story', label: 'Story e status' },
 ];
 const BACKGROUNDS: { value: Background; label: string }[] = [
-  { value: 'photo', label: 'Minha foto' }, { value: 'pista', label: 'Pista' }, { value: 'chegada', label: 'Chegada' },
+  { value: 'photo', label: 'Minha foto' }, { value: 'pista', label: 'Raias' }, { value: 'chegada', label: 'Chegada' },
   { value: 'amanhecer', label: 'Amanhecer' }, { value: 'praia', label: 'Praia' }, { value: 'parque', label: 'Parque' }, { value: 'noite', label: 'Noite' }, { value: 'none', label: 'Sem fundo' },
 ];
 const NO_HIGHLIGHT = 'nenhum';
