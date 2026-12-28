@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  leaderOf, metricLabel, metricsIn, resultText, score, type Competition, type SingleMetric, type Totals,
+  leaderOf, metersToLead, metricLabel, metricsIn, resultText, score, technicalTie, type Competition, type SingleMetric, type Totals,
 } from '../lib/compete';
 import { formatDuration, formatKm, formatPace } from '../lib/format';
 import { colors, fonts } from '../theme';
@@ -16,6 +16,8 @@ export function metricValue(metric: SingleMetric, t: Totals): string {
   if (metric === 'time') return formatDuration(t.durationS);
   return score('pace', t) > 0 ? `${formatPace(t.distanceM, t.durationS)}/km` : 'sem ritmo ainda';
 }
+
+const formatMeters = (m: number) => (m < 1000 ? `${m} m` : `${formatKm(m)} km`);
 
 export function timeLeft(c: Competition, now: Date): string {
   if (c.status === 'pending') return c.mine ? 'Esperando resposta' : 'Convite recebido';
@@ -71,6 +73,12 @@ export function Race({ competition: c }: { competition: Competition }) {
                   </View>
                 </View>
               ),
+            )}
+            {technicalTie(metric, c.me, c.them) && (
+              <T variant="soft">
+                Empate técnico: a diferença é de até 1%, dentro da margem de erro do GPS.
+                {metric === 'distance' && c.status === 'active' && ` Faltam ${formatMeters(metersToLead(c.me, c.them))} para você abrir vantagem.`}
+              </T>
             )}
           </View>
         );

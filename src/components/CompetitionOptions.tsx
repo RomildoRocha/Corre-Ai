@@ -7,7 +7,7 @@ import { Choices, T } from './ui';
 export type Rules = { days: number; metric: Metric; gpsOnly: boolean };
 export const DEFAULT_RULES: Rules = { days: 7, metric: 'general', gpsOnly: true };
 
-export const GROUP_GENERAL = 'Em distância, tempo e ritmo, você ganha um ponto por pessoa que superar. Vence quem somar mais.';
+export const GROUP_GENERAL = 'Em distância, tempo e ritmo, você ganha um ponto por pessoa que superar. Vence quem somar mais. Em distância e ritmo, diferença de até 1% é empate, sem ponto.';
 
 export function CompetitionOptions({ rules, onChange, group }: { rules: Rules; onChange: (rules: Rules) => void; group?: boolean }) {
   const { days, metric, gpsOnly } = rules;

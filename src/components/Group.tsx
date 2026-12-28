@@ -1,7 +1,7 @@
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { metricLabel, rank, score, type Group } from '../lib/compete';
+import { metricLabel, rank, score, technicalTie, type Group } from '../lib/compete';
 import { colors, fonts } from '../theme';
 import { metricValue, timeUntil } from './Competition';
 import { LevelTag } from './Level';
@@ -32,6 +32,10 @@ export function Ranking({ group: g }: { group: Group }) {
   const waiting = g.members.filter((m) => !m.accepted);
   const value = (m: (typeof joined)[number]) => (g.metric === 'general' ? (m.points ?? 0) : score(g.metric, m.totals));
   const best = Math.max(...joined.map(value));
+  const tied = (m: (typeof joined)[number]) => {
+    const { metric } = g;
+    return metric !== 'general' && m.place !== null && joined.some((o) => o.place === m.place && technicalTie(metric, m.totals, o.totals));
+  };
   return (
     <View style={{ gap: 18 }}>
       {joined.map((m, i) => (
@@ -51,6 +55,7 @@ export function Ranking({ group: g }: { group: Group }) {
             <View style={styles.lane}>
               <View style={[styles.runner, { width: `${best > 0 ? (value(m) / best) * 100 : 0}%`, backgroundColor: m.me ? colors.track : colors.trackSoft }]} />
             </View>
+            {tied(m) && <T variant="soft">Empate técnico</T>}
             {g.metric === 'general' && (
               <T variant="soft">
                 {(['distance', 'time', 'pace'] as const).map((k) => metricValue(k, m.totals)).join(', ')}
@@ -62,7 +67,7 @@ export function Ranking({ group: g }: { group: Group }) {
       {waiting.length > 0 && g.status !== 'finished' && (
         <T variant="soft">Ainda não {waiting.length === 1 ? 'respondeu' : 'responderam'}: {waiting.map((m) => m.name).join(', ')}</T>
       )}
-      <T variant="soft">{metricLabel(g)}{g.gpsOnly ? ', só corridas gravadas com GPS' : ''}. O placar muda quando cada um sincroniza as corridas.</T>
+      <T variant="soft">{metricLabel(g)}{g.gpsOnly ? ', só corridas gravadas com GPS' : ''}.{joined.some(tied) && ' Quem fica a até 1% do melhor divide a colocação, porque o GPS tem margem de erro.'} O placar muda quando cada um sincroniza as corridas.</T>
     </View>
   );
 }

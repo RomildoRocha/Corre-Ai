@@ -114,10 +114,10 @@ export type SocialAction =
   | { action: 'testPush' };
 
 export const METRICS: { value: Metric; label: string; detail: string }[] = [
-  { value: 'distance', label: 'Distância', detail: 'Vence quem correr mais quilômetros.' },
+  { value: 'distance', label: 'Distância', detail: 'Vence quem correr mais quilômetros. Diferença de até 1% é empate técnico.' },
   { value: 'time', label: 'Tempo de atividade', detail: 'Vence quem passar mais tempo correndo.' },
-  { value: 'pace', label: 'Ritmo', detail: 'Vence o melhor ritmo médio, a partir de 1 km corrido no período.' },
-  { value: 'general', label: 'Geral', detail: 'Distância, tempo e ritmo valem um ponto cada. Vence quem fizer mais pontos.' },
+  { value: 'pace', label: 'Ritmo', detail: 'Vence o melhor ritmo médio, a partir de 1 km corrido no período. Diferença de até 1% é empate técnico.' },
+  { value: 'general', label: 'Geral', detail: 'Distância, tempo e ritmo valem um ponto cada. Vence quem fizer mais pontos. Em distância e ritmo, diferença de até 1% é empate, sem ponto.' },
 ];
 export const DURATIONS: { value: number; label: string }[] = [
   { value: 1, label: 'Só hoje' },
@@ -171,9 +171,23 @@ export function score(metric: SingleMetric, t: Totals): number {
 export type Leader = 'me' | 'them' | 'tie';
 const compare = (a: number, b: number): Leader => (a === b ? 'tie' : a > b ? 'me' : 'them');
 
+/** Distância e ritmo vêm do GPS, que erra: uma diferença menor que isso não decide nada. O tempo vem do relógio. */
+export const TIE_MARGIN = 0.01;
+const margin = (metric: SingleMetric) => (metric === 'time' ? 0 : TIE_MARGIN);
+const beats = (metric: SingleMetric, a: number, b: number) => a - b > a * margin(metric);
+
 export function leaderOf(metric: SingleMetric, me: Totals, them: Totals): Leader {
-  return compare(score(metric, me), score(metric, them));
+  const [a, b] = [score(metric, me), score(metric, them)];
+  return beats(metric, a, b) ? 'me' : beats(metric, b, a) ? 'them' : 'tie';
 }
+
+/** Empate que só existe por causa da margem: os números são diferentes. */
+export const technicalTie = (metric: SingleMetric, me: Totals, them: Totals): boolean =>
+  leaderOf(metric, me, them) === 'tie' && score(metric, me) !== score(metric, them);
+
+/** Metros que faltam para eu sair do empate na distância, arredondados para cima de 10 em 10. */
+export const metersToLead = (me: Totals, them: Totals): number =>
+  Math.max(10, Math.ceil((them.distanceM / (1 - TIE_MARGIN) - me.distanceM) / 10) * 10);
 
 export const metricsIn = (metric: Metric): SingleMetric[] =>
   metric === 'general' ? ['distance', 'time', 'pace'] : [metric];
@@ -194,10 +208,13 @@ export type Ranked<M> = M & {
   points: number | null;
 };
 
-/** Placar de um grupo, do primeiro ao último. Empatados dividem a colocação. */
+/**
+ * Placar de um grupo, do primeiro ao último. Empatados dividem a colocação, e a margem do
+ * empate técnico conta a partir do melhor de cada colocação, para não se esticar de um em um.
+ */
 export function rank<M extends { totals: Totals }>(metric: Metric, members: M[]): Ranked<M>[] {
   const beaten = (single: SingleMetric, m: M) =>
-    members.filter((other) => score(single, m.totals) > score(single, other.totals)).length;
+    members.filter((other) => beats(single, score(single, m.totals), score(single, other.totals))).length;
   const valued = members.map((member) => ({
     member,
     value: metric === 'general'
@@ -205,13 +222,14 @@ export function rank<M extends { totals: Totals }>(metric: Metric, members: M[])
       : score(metric, member.totals),
     ran: metric === 'general' ? member.totals.distanceM > 0 : score(metric, member.totals) > 0,
   }));
+  const ahead = (a: number, b: number) => (metric === 'general' ? a > b : beats(metric, a, b));
+  let best = { value: 0, place: 1 };
   return valued
     .sort((a, b) => Number(b.ran) - Number(a.ran) || b.value - a.value)
-    .map(({ member, value, ran }) => ({
-      ...member,
-      place: ran ? 1 + valued.filter((other) => other.value > value).length : null,
-      points: metric === 'general' ? value : null,
-    }));
+    .map(({ member, value, ran }, i) => {
+      if (i === 0 || ahead(best.value, value)) best = { value, place: i + 1 };
+      return { ...member, place: ran ? best.place : null, points: metric === 'general' ? value : null };
+    });
 }
 
 /** Meia-noite de hoje no fuso de quem está usando: corridas de hoje cedo também contam. */
@@ -229,6 +247,9 @@ export function resultText(
   const { leader, points } = standing(c.metric, c.me, c.them);
   const over = c.status === 'finished';
   const tally = c.metric === 'general' ? ` por ${Math.max(...points)} a ${Math.min(...points)}` : '';
+  if (leader === 'tie' && c.metric !== 'general' && technicalTie(c.metric, c.me, c.them)) {
+    return over ? 'Terminou em empate técnico' : 'Empate técnico';
+  }
   if (leader === 'tie') return over ? 'Terminou empatada' : 'Empatados';
   if (leader === 'me') return `${over ? 'Você venceu' : 'Você está na frente'}${tally}`;
   return `${c.opponent.name} ${over ? 'venceu' : 'está na frente'}${tally}`;

@@ -3,11 +3,11 @@ import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
-import { leaderOf, normalizeHandle, rank, standing, type Person, type PersonProfile, type Profile, type Social, type SocialAction } from '../src/lib/compete';
+import { leaderOf, metersToLead, normalizeHandle, rank, resultText, standing, type Person, type PersonProfile, type Profile, type Social, type SocialAction } from '../src/lib/compete';
 import { isValid, PACE_LIMITS } from '../src/lib/valid';
 import { finishedGroupNotes } from './groups';
 import { deliver, parseSubscription, sendToApp, type Note } from './push';
-import { finishedNotes, recordFinished } from './results';
+import { finishedNotes, recordFinished, recordResults } from './results';
 import { handleSocial } from './social';
 import { handleSync } from './sync';
 import { VALID } from './valid';
@@ -609,4 +609,41 @@ it('o XP aparece para amigos e nos placares, e some para quem ainda não abriu o
   const res = (await handleSocial(post(ANA, { action: 'person', handle: 'bia' }), query, NOW)).response;
   expect(((await res.json()) as PersonProfile).person.xp).toBe(9);
   expect((await ok(ANA, { action: 'state' })).friends[0].xp).toBe(9);
+});
+
+it('diferença de até 1% em distância e ritmo é empate técnico; no tempo, não', () => {
+  const run = (distanceM: number, durationS: number) => ({ distanceM, durationS, count: 1 });
+  const lead = (a: number, b: number) => leaderOf('distance', run(a, 1), run(b, 1));
+  expect([lead(10000, 9950), lead(10000, 9900), lead(10000, 9899), lead(9800, 10000), lead(50, 0)]).toEqual(['tie', 'tie', 'me', 'them', 'me']);
+  expect(leaderOf('time', run(1, 3600), run(1, 3599))).toBe('me');
+  expect([leaderOf('pace', run(5000, 1500), run(5000, 1510)), leaderOf('pace', run(5000, 1500), run(5000, 1520))]).toEqual(['tie', 'me']);
+  // Só o tempo decide: 1 a 0.
+  expect(standing('general', run(10000, 3600), run(9950, 3590))).toEqual({ leader: 'me', points: [1, 0] });
+  const text = (a: number, b: number, status: 'active' | 'finished') =>
+    resultText({ metric: 'distance', status, me: run(a, 1), them: run(b, 1), opponent: { name: 'Bia' } });
+  expect([text(10000, 9950, 'active'), text(10000, 9950, 'finished'), text(0, 0, 'active')]).toEqual(['Empate técnico', 'Terminou em empate técnico', 'Empatados']);
+  // O que o placar diz que falta é mesmo o bastante.
+  const need = metersToLead(run(9950, 1), run(10000, 1));
+  expect([need, lead(9950 + need, 10000), lead(9950 + need - 10, 10000)]).toEqual([160, 'me', 'tie']);
+  // A margem conta do melhor da colocação, sem se esticar de um em um.
+  const places = (...m: number[]) => rank('distance', m.map((d) => ({ totals: run(d, 1) }))).map((r) => r.place);
+  expect(places(10000, 9920, 9850, 9000)).toEqual([1, 1, 3, 4]);
+  expect(places(10000, 0)).toEqual([1, null]);
+});
+
+it('empate técnico: ninguém vence o duelo, e no grupo os dois dividem o primeiro lugar', async () => {
+  await befriend();
+  await ok(ANA, { ...invite, metric: 'distance', gpsOnly: true, days: 1 });
+  const [duel] = (await ok(BIA, { action: 'state' })).competitions;
+  await ok(BIA, { action: 'answerCompetition', id: duel.id, accept: true, startsAt: TODAY });
+  await ok(ANA, { action: 'createGroup', name: 'Turma', handles: ['bia'], metric: 'distance', days: 1, gpsOnly: true, startsAt: TODAY });
+  await ok(BIA, { action: 'answerGroup', id: (await ok(BIA, { action: 'state' })).groups[0].id, accept: true });
+  await addRun(ANA, 'a', TODAY, 10000, 3600, 'gps');
+  await addRun(BIA, 'b', TODAY, 9950, 3600, 'gps');
+  await recordResults(query, new Date('2099-01-01T00:00:00Z'));
+  const { rows } = await db.query<{ duel: boolean; outcome: string; place: number }>('SELECT duel, outcome, place FROM results ORDER BY duel');
+  expect(rows).toEqual([
+    { duel: false, outcome: 'won', place: 1 }, { duel: false, outcome: 'won', place: 1 },
+    { duel: true, outcome: 'tied', place: 1 }, { duel: true, outcome: 'tied', place: 1 },
+  ]);
 });
