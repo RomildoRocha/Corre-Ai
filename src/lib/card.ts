@@ -102,13 +102,13 @@ export function buildCard(o: CardOptions): Shape[] {
     label(name, MARGIN + i * 440, y - 85);
     text(value, MARGIN + i * 440, y, 88);
   });
-  /** O ícone e, ao lado, o título e o detalhe. O `y` é a base do ícone. */
+  const badgeWidth = (h: Highlight) => 124 + Math.max(widthOf(h.title) * 60, h.detail.length * 21);
+  /**
+   * O ícone e, ao lado, o título e o detalhe, sobre um fundo escuro translúcido. O `y` é a base do ícone.
+   * Sem fundo na imagem, só as informações.
+   */
   const badge = (h: Highlight, x: number, y: number) => {
-    // Onde a cena fica clara atrás dele, o destaque leva o próprio fundo.
-    if (scene && (o.layout === 'blocos' || ON_PANEL.includes(o.layout))) {
-      const w = 124 + Math.max(widthOf(h.title) * 60, h.detail.length * 21);
-      out.push({ kind: 'rect', x: x - 16, y: y - 112, w: w + 48, h: 128, r: 20, fill: colors.ink, opacity: 0.65 });
-    }
+    if (o.background !== 'none') out.push({ kind: 'rect', x: x - 16, y: y - 112, w: badgeWidth(h) + 48, h: 128, r: 20, fill: colors.ink, opacity: 0.65 });
     award(out, h, x, y - 100, 100, main);
     text(h.title, x + 124, y - 46, 60);
     label(h.detail, x + 124, y - 2);
@@ -127,11 +127,8 @@ export function buildCard(o: CardOptions): Shape[] {
   };
 
   const centered = () => {
-    const middle = (top + bottom) / 2 + (highlight ? 110 : 40);
-    if (highlight) {
-      award(out, highlight, W / 2 - 60, middle - 490, 120, main);
-      text(highlight.title, W / 2, middle - 300, 64, { anchor: 'middle' });
-    }
+    const middle = (top + bottom) / 2 + (highlight ? 60 : 20);
+    if (highlight) badge(highlight, (W - badgeWidth(highlight)) / 2, middle - 290);
     distance(W / 2, middle, 330, 780, 'middle');
     [['Tempo', formatDuration(run.durationS)], ['Ritmo médio', pace]].forEach(([name, value], i) => {
       label(name, W / 2 - 210 + i * 420, middle + 100, 'middle');
@@ -179,7 +176,7 @@ export function buildCard(o: CardOptions): Shape[] {
       label(date, MARGIN, bottom);
       break;
     case 'canto':
-      if (highlight) badge(highlight, MARGIN, bottom - 480);
+      if (highlight) badge(highlight, MARGIN, bottom - (badgeWidth(highlight) > 540 ? 670 : 480)); // Largo demais, sobe para não cobrir o trajeto.
       distance(MARGIN - 6, bottom - 265, 230, 460);
       route(RIGHT - 320, bottom - 620, 330, 400, 9);
       stats(bottom - 90);
