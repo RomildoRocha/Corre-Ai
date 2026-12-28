@@ -163,7 +163,7 @@ export default function Record() {
               : 'Pode apagar a tela, voltar ou usar outros aplicativos: a gravação só para quando você tocar em Parar. Se a gravação parar sozinha, abra as configurações do celular e deixe a bateria do Corre Aí sem restrições.'}
         </T>
       )}
-      {idle && <Link href="/ajustes" style={styles.link}>Voz e pausa automática</Link>}
+      {idle && <Link href="/ajustes" style={styles.link}>Voz, pausa automática e lembrete</Link>}
       {idle && focused && <ShareRunsQuestion />}
     </Screen>
   );

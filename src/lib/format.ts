@@ -53,6 +53,16 @@ export function formatFullDate(iso: string): string {
   return `${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}`;
 }
 
+export const formatTime = (hour: number, minute: number): string => `${pad(hour)}:${pad(minute)}`;
+
+/** Aceita 18:30, 18h30, 1830, 7h e 7. */
+export function parseTime(text: string): { hour: number; minute: number } | null {
+  const match = /^(\d{1,2})(?:[:h.]?(\d{2})|h)?$/i.exec(text.trim());
+  if (!match) return null;
+  const [hour, minute] = [Number(match[1]), Number(match[2] ?? 0)];
+  return hour < 24 && minute < 60 ? { hour, minute } : null;
+}
+
 export function formatMonth(d: Date): string {
   const name = MONTHS[d.getMonth()];
   return `${name[0].toUpperCase()}${name.slice(1)} de ${d.getFullYear()}`;

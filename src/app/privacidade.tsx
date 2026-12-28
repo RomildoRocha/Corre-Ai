@@ -9,6 +9,7 @@ const PRIVACY: Section[] = [
     title: 'O que fica só no seu aparelho',
     lines: [
       'Sem a sincronização ativada, suas corridas, trajetos e anotações ficam apenas neste aparelho. Ninguém mais tem acesso.',
+      'O lembrete de treino fica agendado só no celular.',
       'As fotos de capa das corridas ficam sempre só no aparelho, mesmo com a sincronização. Elas saem dele quando você compartilha ou baixa a imagem.',
     ],
   },
@@ -18,7 +19,7 @@ const PRIVACY: Section[] = [
       'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios, denúncias e, se você entrou por um convite, quem convidou.',
       'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',
-      'Se você escolher aparecer para os amigos, o app avisa a nuvem, a cada 2 minutos, que a corrida continua. Esse aviso leva só a hora em que ela começou, nunca o lugar, e é apagado quando a corrida para ou, se o sinal cair, em até 3 dias. Quem incentivou quem também é apagado em até 3 dias.',
+      'Se você escolher aparecer para os amigos, o app avisa a nuvem, a cada 2 minutos, que a corrida continua. Esse aviso leva só a hora em que ela começou, nunca o lugar, e é apagado quando a corrida para ou, se o sinal cair, em até 3 dias. Quem incentivou quem também é apagado em até 3 dias. As reações às corridas ficam guardadas enquanto a corrida existir.',
       'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
       'No aplicativo Android, o GPS continua ligado com a tela apagada só durante uma gravação, e um aviso fixo no celular mostra isso.',
       'Não pedimos e-mail, telefone nem documento.',
@@ -28,7 +29,7 @@ const PRIVACY: Section[] = [
     title: 'Quem vê o quê',
     lines: [
       'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância. Um selo mostra quantas corridas não vieram do GPS.',
-      'Se você escolher aparecer, na tela Correr, seus amigos veem que você está correndo e há quanto tempo, e também a distância, o tempo, o ritmo, o dia e a hora das corridas dos últimos 14 dias. Começa desligado, e você desliga quando quiser.',
+      'Se você escolher aparecer, na tela Correr, seus amigos veem que você está correndo e há quanto tempo, e também a distância, o tempo, o ritmo, o dia e a hora das corridas dos últimos 14 dias. Eles podem reagir a essas corridas: você vê quem reagiu, e seus amigos veem só quantas reações a corrida tem. Começa desligado, e você desliga quando quiser.',
       'Quem pode abrir seu perfil vê seu nível, seu XP, seus troféus e suas medalhas, mas não as corridas nem as datas. São seus amigos e quem você deixa encontrar você em Editar perfil.',
       'Quem entra pelo seu link ou QR code de convite vira seu amigo na hora e passa a ver seus totais. Você pode trocar o link em Amigos, e o antigo deixa de funcionar.',
       'Quem participa de uma competição em grupo vê o nome, o @, o nível e os totais de quem aceitou participar, mesmo sem ser amigo.',

@@ -1,5 +1,7 @@
-import type { FeedRun, LiveReply, Running } from '../src/lib/compete';
+import { REACTIONS, type FeedRun, type LiveReply, type Reaction, type Social } from '../src/lib/compete';
+import { formatKm } from '../src/lib/format';
 import { Refused, type Query } from './http';
+import type { Note } from './push';
 
 /** Sem sinal por este tempo, a pessoa deixa de aparecer como correndo. O celular avisa a cada 2 minutos. */
 const GONE_MS = 7 * 60_000;
@@ -37,6 +39,11 @@ export async function pulse(body: Row, me: Me, query: Query, now: Date): Promise
 export async function cleanLive(query: Query, now: Date): Promise<void> {
   const before = [new Date(now.getTime() - 2 * DAY_MS).toISOString()];
   await query('DELETE FROM cheers WHERE started_at < $1::timestamptz', before);
+  await query(
+    `DELETE FROM run_reactions x USING profiles p WHERE p.id = x.owner_id
+       AND NOT EXISTS (SELECT 1 FROM sync_runs r WHERE r.key_hash = p.key_hash AND r.id = x.run_id AND NOT r.deleted)`,
+    [],
+  );
   await query('DELETE FROM live_runs WHERE seen_at < $1::timestamptz', before);
 }
 
@@ -61,9 +68,31 @@ export async function cheer(me: Me, other: Me, query: Query, now: Date): Promise
   if (rows.length === 0) throw new Refused('not_running');
 }
 
+/** Uma reação por corrida, que dá para trocar ou tirar. O dono é avisado só na primeira vez. */
+export async function react(body: Row, me: Me & { name: string }, other: Me, query: Query, now: Date, notes: Note[]): Promise<void> {
+  const reaction = REACTIONS.find((r) => r.kind === body.kind);
+  if (typeof body.run !== 'string' || (body.kind !== null && !reaction)) throw new Refused('invalid_body', 400);
+  const { rows } = await query(
+    `INSERT INTO run_reactions (owner_id, run_id, from_id, kind)
+     SELECT p.id, r.id, $1, $4 FROM profiles p JOIN sync_runs r ON r.key_hash = p.key_hash
+     WHERE p.id = $2 AND r.id = $3 AND p.share_runs AND NOT r.deleted AND p.id IN (${FRIENDS})
+       AND (r.run->>'startedAt')::timestamptz > $5::timestamptz
+     ON CONFLICT (owner_id, run_id, from_id) DO UPDATE SET kind = excluded.kind
+     RETURNING xmax = 0 AS first, (SELECT x.run->>'distanceM' FROM sync_runs x JOIN profiles o ON o.key_hash = x.key_hash WHERE o.id = $2 AND x.id = $3) AS m`,
+    [me.id, other.id, body.run, body.kind, new Date(now.getTime() - FEED_DAYS * DAY_MS).toISOString()],
+  );
+  if (rows.length === 0) throw new Refused('unknown_run', 404);
+  if (rows[0].first === true && reaction) {
+    notes.push({
+      to: other.id, title: `${me.name} reagiu à sua corrida`, body: `${reaction.emoji} nos seus ${formatKm(Number(rows[0].m))} km. Toque para ver.`,
+      url: `/corrida/${encodeURIComponent(body.run)}`, tag: `reacao-${body.run}`,
+    });
+  }
+}
+
 /** Só de amigos que escolheram mostrar. Nunca saem daqui trajeto, lugar ou anotação. */
-export async function loadFeed(me: Me, query: Query, now: Date): Promise<{ running: Running[]; feed: FeedRun[] }> {
-  const [live, recent] = await Promise.all([
+export async function loadFeed(me: Me, query: Query, now: Date): Promise<Pick<Social, 'running' | 'feed' | 'reactions'>> {
+  const [live, recent, mine] = await Promise.all([
     query(
       `SELECT p.handle, p.name, p.xp, l.started_at, EXISTS (
          SELECT 1 FROM cheers c WHERE c.to_id = p.id AND c.from_id = $1 AND c.started_at = l.started_at) AS cheered
@@ -73,12 +102,20 @@ export async function loadFeed(me: Me, query: Query, now: Date): Promise<{ runni
       [me.id, new Date(now.getTime() - GONE_MS).toISOString()],
     ),
     query(
-      `SELECT p.handle, p.name, p.xp, r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source
+      `SELECT p.handle, p.name, p.xp, r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source,
+         (SELECT jsonb_object_agg(k.kind, k.n) FROM (
+           SELECT kind, count(*) AS n FROM run_reactions x WHERE x.owner_id = p.id AND x.run_id = r.id AND kind IS NOT NULL GROUP BY kind) k) AS reactions,
+         (SELECT kind FROM run_reactions x WHERE x.owner_id = p.id AND x.run_id = r.id AND x.from_id = $1) AS my_reaction
        FROM profiles p JOIN sync_runs r ON r.key_hash = p.key_hash
        WHERE p.share_runs AND NOT r.deleted AND p.id IN (${FRIENDS})
          AND (r.run->>'startedAt')::timestamptz > $2::timestamptz AND (r.run->>'startedAt')::timestamptz <= $3::timestamptz
        ORDER BY (r.run->>'startedAt')::timestamptz DESC LIMIT ${FEED_SIZE}`,
       [me.id, new Date(now.getTime() - FEED_DAYS * DAY_MS).toISOString(), now.toISOString()],
+    ),
+    query(
+      `SELECT x.run_id, x.kind, p.name FROM run_reactions x JOIN profiles p ON p.id = x.from_id
+       WHERE x.owner_id = $1 AND x.kind IS NOT NULL ORDER BY lower(p.name), p.id`,
+      [me.id],
     ),
   ]);
   const who = (r: Row) => ({ handle: r.handle as string, name: r.name as string, ...(typeof r.xp === 'number' && { xp: r.xp }) });
@@ -88,8 +125,10 @@ export async function loadFeed(me: Me, query: Query, now: Date): Promise<{ runni
       minutes: Math.max(0, Math.floor((now.getTime() - new Date(r.started_at as string).getTime()) / 60_000)),
     })),
     feed: recent.rows.map((r) => ({
-      id: `${r.handle}/${r.id}`, person: who(r), startedAt: r.at as string,
+      id: `${r.handle}/${r.id}`, run: r.id as string,
+      reactions: (r.reactions as FeedRun['reactions'] | null) ?? {}, myReaction: r.my_reaction as Reaction | null, person: who(r), startedAt: r.at as string,
       distanceM: Number(r.m), durationS: Number(r.s), manual: r.source !== 'gps',
     })),
+    reactions: mine.rows.map((r) => ({ run: r.run_id as string, name: r.name as string, kind: r.kind as Reaction })),
   };
 }

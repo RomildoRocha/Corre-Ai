@@ -76,11 +76,14 @@ export function SocialProvider({ children }: PropsWithChildren) {
     if (!code) void turnOff().catch(() => undefined);
   }, [code]);
 
-  useEffect(() => (code ? onMessage(({ type, url }) => {
+  useEffect(() => onMessage(({ type, url }) => {
+    // O lembrete de treino não depende da nuvem nem da internet.
+    if (type === 'abrir' && url === '/gravar') return router.navigate(url);
+    if (!code) return;
     // Busca a novidade antes de abrir a tela dela.
     const updated = act({ action: 'state' }).then(() => url ?? '/amigos', () => '/amigos');
     if (type === 'abrir') void updated.then((to) => router.push(to as Href));
-  }) : undefined), [act, code]);
+  }), [act, code]);
 
   const value = useMemo(
     () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search, loadReports, loadPerson }),
@@ -117,6 +120,7 @@ const MESSAGES: Record<string, string> = {
   silent_off: 'Essa pessoa não permite competição silenciosa. Envie um convite.',
   push_expired: 'O registro deste aparelho venceu. Desative e ative as notificações de novo.',
   push_failed: 'O serviço de notificações não aceitou o envio. Tente de novo em alguns minutos.',
+  unknown_run: 'Essa corrida não está mais aqui.',
   not_running: 'Essa corrida já terminou.',
   too_many: 'Você chegou ao limite. Remova alguns itens antigos e tente de novo.',
 };

@@ -4,6 +4,7 @@ import type { Backup } from './backup';
 import { removeCovers } from './cover';
 import { mergeRecords, nextVersion, type Goal, type RunRecord } from './records';
 import type { Draft } from './recorder';
+import type { Reminder } from './reminder';
 import type { Run, Track } from './types';
 
 const RUNS = 'corridas:runs';
@@ -19,6 +20,7 @@ const SHARE_RUNS = 'corridas:share-runs';
 /** O endereço deste aparelho no serviço de avisos, enquanto a pessoa quiser receber. */
 const PUSH_TOKEN = 'corridas:push-token';
 const INVITE = 'corridas:invite';
+const REMINDER = 'corridas:reminder';
 const SYNC_CODE = 'corridas:sync-code';
 const TRACK_PREFIX = 'corridas:track:';
 const trackKey = (id: string) => TRACK_PREFIX + id;
@@ -64,6 +66,9 @@ export const saveAutoPause = (on: boolean) => write(AUTO_PAUSE, on);
 
 export const loadShareRuns = () => read<boolean>(SHARE_RUNS, false);
 export const saveShareRuns = (on: boolean) => write(SHARE_RUNS, on);
+
+export const loadReminder = () => read<Reminder | null>(REMINDER, null);
+export const saveReminder = (reminder: Reminder | null) => write(REMINDER, reminder);
 
 export const loadDraft = () => read<Draft | null>(DRAFT, null);
 export const saveDraft = (draft: Draft) => write(DRAFT, draft);

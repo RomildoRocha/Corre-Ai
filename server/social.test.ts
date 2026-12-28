@@ -666,7 +666,7 @@ it('amigos só veem quem corre, e as corridas dele, se a pessoa deixar', async (
   await live(BIA, true, NOW);
   const seen = await ok(ANA, { action: 'state' });
   expect(seen.running).toEqual([{ person: { handle: 'bia', name: 'BIA', xp: 5 }, minutes: 18, cheered: false }]);
-  expect(seen.feed).toEqual([{ id: 'bia/a', person: { handle: 'bia', name: 'BIA', xp: 5 }, startedAt: TODAY, distanceM: 5000, durationS: 1700, manual: false }]);
+  expect(seen.feed).toEqual([{ id: 'bia/a', run: 'a', reactions: {}, myReaction: null, person: { handle: 'bia', name: 'BIA', xp: 5 }, startedAt: TODAY, distanceM: 5000, durationS: 1700, manual: false }]);
   expect(JSON.stringify(seen)).not.toContain('segredo');
   // Quem não é amigo não vê, nem quem corre se vê na própria lista.
   for (const code of [CAIO, BIA]) expect((await ok(code, { action: 'state' })).running).toEqual([]);
@@ -712,4 +712,30 @@ it('um incentivo por amigo em cada corrida, mesmo parando e voltando', async () 
   await live(BIA, true, later(9), '2026-12-27T15:05:00.000Z');
   await ok(ANA, { action: 'block', handle: 'bia' });
   expect((await ok(ANA, { action: 'state' }, later(9))).running).toEqual([]);
+});
+
+it('uma reação por amigo em cada corrida, que dá para trocar e tirar sem repetir o aviso', async () => {
+  await befriend();
+  await ok(CAIO, profile('caio'));
+  await addRun(BIA, 'a', TODAY, 5200, 1700, 'gps');
+  const react = (kind: 'clap' | 'fire' | null, run = 'a'): SocialAction => ({ action: 'react', handle: 'bia', run, kind });
+  // Quem não mostra as corridas não recebe reação.
+  expect(await refused(ANA, react('clap'))).toBe('unknown_run');
+  await ok(BIA, { action: 'shareRuns', share: true });
+  notes = [];
+  expect((await ok(ANA, react('clap'))).feed[0]).toMatchObject({ reactions: { clap: 1 }, myReaction: 'clap' });
+  expect(notes).toMatchObject([{ title: 'ANA reagiu à sua corrida', body: '👏 nos seus 5,20 km. Toque para ver.', url: '/corrida/a' }]);
+  expect((await ok(BIA, { action: 'state' })).reactions).toEqual([{ run: 'a', name: 'ANA', kind: 'clap' }]);
+  expect((await ok(ANA, react('fire'))).feed[0]).toMatchObject({ reactions: { fire: 1 }, myReaction: 'fire' });
+  expect((await ok(ANA, react(null))).feed[0]).toMatchObject({ reactions: {}, myReaction: null });
+  await ok(ANA, react('clap'));
+  expect(notes).toHaveLength(1);
+
+  expect(await refused(ANA, react('clap', 'outra'))).toBe('unknown_run');
+  expect(await refused(CAIO, react('clap'))).toBe('unknown_run');
+  expect(await refused(ANA, { ...react('clap'), kind: 'odio' } as unknown as SocialAction)).toBe('invalid_body');
+  await cleanLive(query, NOW);
+  expect((await ok(BIA, { action: 'state' })).reactions).toHaveLength(1);
+  await ok(BIA, { action: 'block', handle: 'ana' });
+  expect((await ok(BIA, { action: 'state' })).reactions).toEqual([]);
 });

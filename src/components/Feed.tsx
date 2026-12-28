@@ -8,6 +8,7 @@ import { colors, fonts } from '../theme';
 import { Avatar } from './Avatar';
 import { LevelTag } from './Level';
 import { ManualSeal } from './ManualSeal';
+import { ReactionButtons } from './Reactions';
 import { Button, ErrorText, T } from './ui';
 
 const since = (minutes: number) => (minutes < 1 ? 'começou agora' : minutes < 60 ? `há ${minutes} min` : `há ${Math.floor(minutes / 60)} h ${minutes % 60} min`);
@@ -48,7 +49,12 @@ export function RecentRuns({ social }: { social: Social }) {
     <View>
       <T variant="heading" style={{ paddingBottom: 6 }}>Corridas recentes</T>
       {social.feed.length === 0 && <T variant="soft">Aqui entram as corridas dos amigos que escolheram aparecer. Cada pessoa liga isso na tela Correr.</T>}
-      {social.feed.map((r) => <Row key={r.id} run={r} now={now} />)}
+      {social.feed.map((r) => (
+        <View key={r.id} style={styles.entry}>
+          <Row run={r} now={now} />
+          <ReactionButtons run={r} />
+        </View>
+      ))}
     </View>
   );
 }
@@ -78,6 +84,7 @@ const styles = StyleSheet.create({
   runner: { gap: 8, paddingVertical: 12 },
   divided: { borderTopWidth: 1, borderTopColor: colors.line },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  entry: { borderTopWidth: 1, borderTopColor: colors.line },
   name: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 },
 });

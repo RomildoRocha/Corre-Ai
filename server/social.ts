@@ -10,7 +10,7 @@ import type { Run } from '../src/lib/types';
 import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
-import { cheer, loadFeed, pulse, shareRuns } from './live';
+import { cheer, loadFeed, pulse, react, shareRuns } from './live';
 import { VALID } from './valid';
 import { totalXp } from '../src/lib/xp';
 
@@ -107,6 +107,7 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
       return;
     case 'shareRuns': return shareRuns(body, me, query);
     case 'cheer': return cheer(me, await findPerson(body.handle, me, query), query, now);
+    case 'react': return react(body, me, await findPerson(body.handle, me, query), query, now, notes);
     case 'answerFriend': {
       const other = await findPerson(body.handle, me, query);
       // A recusa fica guardada: quem foi recusado não consegue insistir.
@@ -233,6 +234,7 @@ async function block(me: Me, other: Me, query: Query): Promise<void> {
   if (other.id === me.id) throw new Refused('self');
   await query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [me.id, other.id]);
   await deleteCompetitions(me, other, query);
+  await query('DELETE FROM run_reactions WHERE (owner_id = $1 AND from_id = $2) OR (owner_id = $2 AND from_id = $1)', [me.id, other.id]);
   await query(
     'DELETE FROM friendships WHERE (from_id = $1 AND to_id = $2) OR (from_id = $2 AND to_id = $1)',
     [me.id, other.id],
@@ -537,7 +539,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     return {
       profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
       openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0,
-      shareRuns: null, running: [], feed: [],
+      shareRuns: null, running: [], feed: [], reactions: [],
     };
   }
 

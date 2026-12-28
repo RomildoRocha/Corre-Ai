@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { AutoPauseSetting } from '../components/AutoPauseSetting';
+import { ReminderSetting } from '../components/ReminderSetting';
 import { SyncSettings } from '../components/SyncSettings';
 import { VoiceSetting } from '../components/VoiceSetting';
 import { Button, ErrorText, Field, Screen, T } from '../components/ui';
@@ -66,6 +67,7 @@ export default function Settings() {
       {message && <T accessibilityLiveRegion="polite">{message}</T>}
       <VoiceSetting on={voice} onChange={changeVoice} />
       <AutoPauseSetting on={autoPause} onChange={changeAutoPause} />
+      <ReminderSetting />
       <SyncSettings />
       <View style={{ gap: 12, marginTop: 16 }}>
         <View>

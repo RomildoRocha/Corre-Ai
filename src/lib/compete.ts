@@ -64,7 +64,15 @@ export const MAX_GROUP_FRIENDS = 19;
 
 /** Um amigo correndo agora. Nunca onde. */
 export type Running = { person: Person; minutes: number; /** Se já incentivei nesta corrida. */ cheered: boolean };
-export type FeedRun = { id: string; person: Person; startedAt: string; distanceM: number; durationS: number; manual: boolean };
+export type Reaction = 'clap' | 'fire' | 'strong';
+export const REACTIONS: { kind: Reaction; emoji: string; label: string }[] = [
+  { kind: 'clap', emoji: '👏', label: 'Aplaudir' },
+  { kind: 'fire', emoji: '🔥', label: 'Arrasou' },
+  { kind: 'strong', emoji: '💪', label: 'Força' },
+];
+export type FeedRun = {
+  id: string; run: string; reactions: Partial<Record<Reaction, number>>; myReaction: Reaction | null; person: Person; startedAt: string; distanceM: number; durationS: number; manual: boolean;
+};
 /** Quem me incentivou desde o último aviso. */
 export type LiveReply = { cheers: string[] };
 
@@ -94,6 +102,8 @@ export type Social = {
   shareRuns: boolean | null;
   running: Running[];
   feed: FeedRun[];
+  /** Nas minhas corridas. */
+  reactions: { run: string; name: string; kind: Reaction }[];
 };
 
 /** O que aparece no perfil de alguém. Só os níveis, nunca as corridas que os trouxeram. */
@@ -106,6 +116,7 @@ export type SocialAction =
   | { action: 'renewInvite' }
   | { action: 'shareRuns'; share: boolean }
   | { action: 'cheer'; handle: string }
+  | { action: 'react'; handle: string; run: string; kind: Reaction | null }
   | { action: 'deleteProfile' }
   | { action: 'requestFriend'; handle: string }
   | { action: 'answerFriend'; handle: string; accept: boolean }

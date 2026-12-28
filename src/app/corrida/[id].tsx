@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Predictions, RunComparison } from '../../components/Insights';
 import { ManualSeal, Seal } from '../../components/ManualSeal';
+import { MyReactions } from '../../components/Reactions';
 import { RouteLine, RouteMap } from '../../components/RouteMap';
 import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, goBack, Screen, Stat, T } from '../../components/ui';
@@ -100,6 +101,7 @@ export default function RunDetail() {
           <T style={{ fontFamily: fonts.bodyBold }}>{medals.map((a) => a.label).join(', ')}</T>
         </T>
       )}
+      <MyReactions id={run.id} />
       <Button label="Compartilhar corrida" onPress={() => router.push({ pathname: '/compartilhar/[id]', params: { id: run.id } })} />
       {run.note !== '' && <T>{run.note}</T>}
       {photo.cover && track && route && (
