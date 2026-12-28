@@ -104,8 +104,8 @@ export function buildCard(o: CardOptions): Shape[] {
   });
   /** O ícone e, ao lado, o título e o detalhe. O `y` é a base do ícone. */
   const badge = (h: Highlight, x: number, y: number) => {
-    // Com a cena menos escura, o destaque leva o próprio fundo.
-    if (scene && ON_PANEL.includes(o.layout)) {
+    // Onde a cena fica clara atrás dele, o destaque leva o próprio fundo.
+    if (scene && (o.layout === 'blocos' || ON_PANEL.includes(o.layout))) {
       const w = 124 + Math.max(widthOf(h.title) * 60, h.detail.length * 21);
       out.push({ kind: 'rect', x: x - 16, y: y - 112, w: w + 48, h: 128, r: 20, fill: colors.ink, opacity: 0.65 });
     }
