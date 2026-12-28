@@ -1,5 +1,6 @@
 import { colors, fonts } from '../theme';
 import type { Achievement } from './achievements';
+import type { Prize } from './celebrate';
 import { formatDuration, formatFullDate, formatKm, formatPace } from './format';
 import { projectTrack } from './geo';
 import { personalRecords } from './insights';
@@ -42,7 +43,15 @@ const OVER_SCENE: Layout[] = ['centro', 'destaque', 'trajeto', 'topo', 'lateral'
 /** Modelos com os números em um quadro próprio: a foto não precisa escurecer tanto. */
 const ON_PANEL: Layout[] = ['faixa', 'placar', 'moldura', 'ficha'];
 
-export type Highlight = { id: string; title: string; detail: string; level?: string };
+export type Highlight = {
+  id: string; title: string; detail: string;
+  /** O nível na taça. */
+  level?: string;
+  /** No lugar da taça, um disco com este número. */
+  number?: string;
+  /** Cor da medalha. */
+  color?: string;
+};
 
 /** O que esta corrida tem de especial: troféus novos e recordes que ainda são dela. */
 export function highlights(run: Run, runs: Run[], trophies: Achievement[]): Highlight[] {
@@ -109,7 +118,7 @@ export function buildCard(o: CardOptions): Shape[] {
    */
   const badge = (h: Highlight, x: number, y: number) => {
     if (o.background !== 'none') out.push({ kind: 'rect', x: x - 16, y: y - 112, w: badgeWidth(h) + 48, h: 128, r: 20, fill: colors.ink, opacity: 0.65 });
-    award(out, h, x, y - 100, 100, main);
+    drawAward(out, h, x, y - 100, 100, main);
     text(h.title, x + 124, y - 46, 60);
     label(h.detail, x + 124, y - 2);
   };
@@ -265,7 +274,7 @@ export function buildCard(o: CardOptions): Shape[] {
       const y = bottom - 90;
       if (highlight) {
         const middle = (top + y) / 2 + (o.invite ? 60 : 0);
-        award(out, highlight, W / 2 - 180, middle - 330, 360, main);
+        drawAward(out, highlight, W / 2 - 180, middle - 330, 360, main);
         text(highlight.title, W / 2, middle + 165, Math.min(140, 900 / widthOf(highlight.title)), { anchor: 'middle' });
         text(highlight.detail, W / 2, middle + 235, 52, { font: fonts.bodyMedium, color: soft, anchor: 'middle' });
       }
@@ -294,6 +303,31 @@ export function buildCard(o: CardOptions): Shape[] {
   return out;
 }
 
+/** Uma conquista sem corrida: medalha, nível ou convidados. */
+export function buildPrizeCard(prize: Prize, format: Format): Shape[] {
+  const { height: H, top, bottom } = FORMATS[format];
+  const gold = prize.size === 'maxima';
+  const line = gold ? colors.ink : colors.surface;
+  const middle = (top + bottom) / 2;
+  const out: Shape[] = [{ kind: 'rect', x: 0, y: 0, w: W, h: H, fill: gold ? colors.finish : prize.size === 'grande' ? colors.ink : colors.track }];
+  // Os mesmos raios da comemoração.
+  const edge = (a: number) => `${(W / 2 + 1500 * Math.cos(a)).toFixed(0)} ${(middle - 150 + 1500 * Math.sin(a)).toFixed(0)}`;
+  for (let i = 0; i < 14; i++) {
+    const a = (i * Math.PI) / 7;
+    out.push({ kind: 'path', d: `M${W / 2} ${middle - 150}L${edge(a - 0.11)}L${edge(a + 0.11)}z`, fill: gold ? '#FFD755' : prize.size === 'grande' ? '#0D2C8A' : '#2C62F6' });
+  }
+  mark(out, MARGIN, top - 20, 70, line);
+  out.push({ kind: 'text', x: MARGIN + 88, y: top + 36, color: line, parts: [{ text: 'Corre Aí', size: 64, font: fonts.number }] });
+  const label = prize.steps[prize.step - 1];
+  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { level: label } : prize.kind === 'nivel' ? { number: label } : { color: [colors.bronze, colors.silver, colors.finish][prize.step - 1] };
+  drawAward(out, { id: prize.id, title: prize.name, detail: prize.why, ...award }, W / 2 - 230, middle - 400, 460, line, gold);
+  // A frase da medalha tem duas partes.
+  const lines = prize.kind === 'medalha' ? prize.why.split(/(?<=\.) /) : [prize.why];
+  out.push({ kind: 'text', x: W / 2, y: middle + 240, color: line, anchor: 'middle', parts: [{ text: prize.name, size: Math.min(160, 900 / widthOf(prize.name)), font: fonts.number }] });
+  lines.forEach((text, i) => out.push({ kind: 'text', x: W / 2, y: middle + 330 + i * 64, color: line, anchor: 'middle', parts: [{ text, size: 48, font: fonts.bodyMedium }] }));
+  return out;
+}
+
 /** Largura aproximada na Barlow Condensed, em relação ao tamanho da letra. Só para não passar da margem. */
 const widthOf = (text: string): number => [...text].reduce((sum, c) => sum + (/[,.: iljI]/.test(c) ? 0.25 : 0.47), 0);
 
@@ -304,20 +338,26 @@ function mark(out: Shape[], x: number, y: number, size: number, color: string): 
 }
 
 /** Taça com o nível para troféus; medalha para recordes. */
-function award(out: Shape[], h: Highlight, x: number, y: number, size: number, line: string): void {
+function drawAward(out: Shape[], h: Highlight, x: number, y: number, size: number, line: string, onGold = false): void {
   const at = { x, y, scale: size / 48 };
-  const inner = line === colors.ink ? colors.finish : line;
+  const inner = line === colors.ink && !onGold ? colors.finish : line;
+  const disc = onGold ? colors.surface : colors.finish;
   if (h.level) {
     out.push({ kind: 'path', d: 'M12 9H4c0 9 3 13 10 14M36 9h8c0 9-3 13-10 14', ...at, stroke: inner, width: 3 });
     out.push({ kind: 'path', d: 'M24 32v7M14 43h20', ...at, stroke: inner, width: 5 });
-    out.push({ kind: 'path', d: 'M11 4h26v13c0 10-5 16-13 16S11 27 11 17z', ...at, fill: colors.finish });
+    out.push({ kind: 'path', d: 'M11 4h26v13c0 10-5 16-13 16S11 27 11 17z', ...at, fill: disc, stroke: onGold ? line : undefined, width: onGold ? 3 : undefined });
     out.push({
       kind: 'text', x: x + size / 2, y: y + size * 0.47, color: colors.ink, anchor: 'middle',
       parts: [{ text: h.level, size: size * (h.level.length > 2 ? 0.33 : 0.4), font: fonts.number }],
     });
+  } else if (h.number) {
+    out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.46, fill: line });
+    out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.41, fill: disc });
+    out.push({ kind: 'text', x: x + size / 2, y: y + size * 0.72, color: colors.ink, anchor: 'middle', parts: [{ text: h.number, size: size * 0.65, font: fonts.number }] });
   } else {
+    if (h.color) out.push({ kind: 'circle', x: x + size / 2, y: y + size * 0.65, r: size * 0.35, fill: line });
     out.push({ kind: 'path', d: 'M14 2h20l-6 18h-8z', ...at, fill: line });
-    out.push({ kind: 'circle', x: x + size / 2, y: y + size * 0.65, r: size * 0.31, fill: colors.finish });
+    out.push({ kind: 'circle', x: x + size / 2, y: y + size * 0.65, r: size * 0.31, fill: h.color ?? colors.finish });
     out.push({ kind: 'path', d: 'M24 22.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z', ...at, fill: colors.ink });
   }
 }

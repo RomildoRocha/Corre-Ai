@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { CelebrationHost } from '../components/CelebrationHost';
 import { RecordingGuard } from '../components/RecordingGuard';
 import { SocialProvider } from '../lib/social';
 import { StoreProvider } from '../lib/store';
@@ -36,6 +37,7 @@ export default function RootLayout() {
       <RecordingGuard />
       <SocialProvider>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+        <CelebrationHost />
       </SocialProvider>
     </StoreProvider>
   );

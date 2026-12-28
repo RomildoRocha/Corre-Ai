@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -22,6 +23,15 @@ class CompartilharModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("CorreAiCompartilhar")
+
+    /** O expo-audio toca mesmo com o celular no silencioso. */
+    Function("ringer") {
+      when ((context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).ringerMode) {
+        AudioManager.RINGER_MODE_SILENT -> "silent"
+        AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+        else -> "normal"
+      }
+    }
 
     AsyncFunction("shareImage") { url: String, text: String? ->
       // O provedor de arquivos vem do expo-sharing.

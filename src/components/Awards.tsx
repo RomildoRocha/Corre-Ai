@@ -6,7 +6,7 @@ import { LEVELS, medals } from '../lib/medals';
 import { colors, fonts } from '../theme';
 import { T } from './ui';
 
-const MEDAL_COLORS = [colors.bronze, colors.silver, colors.finish];
+export const MEDAL_COLORS = [colors.bronze, colors.silver, colors.finish];
 /** Tudo o que existe para ganhar. Um tipo novo entra na estante sozinho. */
 const TROPHIES = families(achievements([]));
 const MEDALS = medals([]);

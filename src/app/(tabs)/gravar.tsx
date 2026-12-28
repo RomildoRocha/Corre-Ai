@@ -7,6 +7,7 @@ import { Avatar } from '../../components/Avatar';
 import { Lap } from '../../components/Lap';
 import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../components/ui';
 import { ShareRunsQuestion, ShareRunsSetting } from '../../components/ShareRuns';
+import { runRecorded } from '../../lib/celebrate';
 import { formatDuration, formatKm, formatPace } from '../../lib/format';
 import { buildTrack } from '../../lib/geo';
 import type { GpsError } from '../../lib/gps';
@@ -57,6 +58,7 @@ export default function Record() {
         },
         track,
       );
+      runRecorded(id);
       await finish();
       router.navigate('/');
       router.push({ pathname: '/corrida/[id]', params: { id } });

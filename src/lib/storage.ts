@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Backup } from './backup';
 import { removeCovers } from './cover';
 import { mergeRecords, nextVersion, type Goal, type RunRecord } from './records';
+import type { Standing } from './celebrate';
 import type { Draft } from './recorder';
 import type { Reminder } from './reminder';
 import type { Run, Track } from './types';
@@ -20,6 +21,8 @@ const SHARE_RUNS = 'corridas:share-runs';
 /** O endereço deste aparelho no serviço de avisos, enquanto a pessoa quiser receber. */
 const PUSH_TOKEN = 'corridas:push-token';
 const INVITE = 'corridas:invite';
+const CELEBRATED = 'corridas:celebrated';
+const CELEBRATION_SOUND = 'corridas:celebration-sound';
 const REMINDER = 'corridas:reminder';
 const SYNC_CODE = 'corridas:sync-code';
 const TRACK_PREFIX = 'corridas:track:';
@@ -66,6 +69,12 @@ export const saveAutoPause = (on: boolean) => write(AUTO_PAUSE, on);
 
 export const loadShareRuns = () => read<boolean>(SHARE_RUNS, false);
 export const saveShareRuns = (on: boolean) => write(SHARE_RUNS, on);
+
+/** O que já foi comemorado neste aparelho. Null na primeira vez. */
+export const loadCelebrated = () => read<Standing | null>(CELEBRATED, null);
+export const saveCelebrated = (standing: Standing) => write(CELEBRATED, standing);
+export const loadCelebrationSound = () => read(CELEBRATION_SOUND, true);
+export const saveCelebrationSound = (on: boolean) => write(CELEBRATION_SOUND, on);
 
 export const loadReminder = () => read<Reminder | null>(REMINDER, null);
 export const saveReminder = (reminder: Reminder | null) => write(REMINDER, reminder);

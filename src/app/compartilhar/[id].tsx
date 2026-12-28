@@ -26,22 +26,23 @@ const BACKGROUNDS: { value: Background; label: string }[] = [
 const NO_HIGHLIGHT = 'nenhum';
 
 export default function ShareRun() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // Vem da comemoração, com o troféu que acabou de ser ganho.
+  const { id, destaque } = useLocalSearchParams<{ id: string; destaque?: string }>();
   const { runs } = useStore();
   const run = runs.find((r) => r.id === id);
-  return run ? <Editor run={run} runs={runs} /> : <Redirect href="/" />;
+  return run ? <Editor run={run} runs={runs} won={destaque ?? null} /> : <Redirect href="/" />;
 }
 
-function Editor({ run, runs }: { run: Run; runs: Run[] }) {
+function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null }) {
   const { social } = useSocial();
   const photo = useCover(run.id);
   const [track, setTrack] = useState<Track | null>(null);
   const [format, setFormat] = useState<Format>('feed');
-  const [layout, setLayout] = useState<Layout>('grande');
+  const [layout, setLayout] = useState<Layout>(won ? 'destaque' : 'grande');
   // Até a pessoa escolher, vale a foto da corrida, se houver.
   const [chosen, setBackground] = useState<Background | null>(null);
   const [dark, setDark] = useState(false);
-  const [special, setSpecial] = useState<string | null>(null);
+  const [special, setSpecial] = useState<string | null>(won);
   const [qr, setQr] = useState(false);
   const [link, setLink] = useState(false);
 

@@ -1,0 +1,58 @@
+import { expect, it } from 'vitest';
+
+import { achievements, families } from './achievements';
+import { newPrizes, prizeOf, runRecorded, sizeOf, standingNow, takeRecorded, type Standing } from './celebrate';
+import { medals, type Result } from './medals';
+import type { Run } from './types';
+
+const run = (id: string, km: number, day = 1): Run => ({ id, startedAt: `2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`, distanceM: km * 1000, durationS: km * 400, note: '', source: 'gps' });
+const win = (contestId: string): Result => ({ contestId, duel: true, outcome: 'won', place: 1, people: 2, endedAt: `2026-11-0${contestId}T00:00:00.000Z`, rematch: false });
+const cloud = (results: Result[] = [], invited = 0, handle = 'ana') => ({ handle, results, invited });
+const names = (last: Standing, now: Standing, recorded = true) => newPrizes(last, now, recorded).map((p) => p.name);
+
+it('os três últimos patamares são grandes, mas nunca o primeiro', () => {
+  const sizes = (n: number) => Array.from({ length: n }, (_, i) => sizeOf(i + 1, n)[0]).join('');
+  expect([7, 4, 3, 2].map(sizes)).toEqual(['ccccggm', 'cggm', 'cgm', 'cm']);
+});
+
+it('existe um prêmio com texto para cada troféu, medalha e nível', () => {
+  for (const goals of families(achievements([]))) goals.forEach((_, i) => expect(prizeOf('trofeu', goals[0].family, i + 1)?.why).toMatch(/\.$/));
+  for (const m of medals([])) for (const step of [1, 2, 3]) expect(prizeOf('medalha', m.id, step)?.why).toMatch(/^Medalha de .+\. .+\.$/);
+  expect(prizeOf('trofeu', 'Passada', 7)).toMatchObject({ name: 'Passada VII', why: 'Você correu uma maratona de uma vez.', size: 'maxima', xp: 7 });
+  expect([prizeOf('nivel', '', 10)?.size, prizeOf('nivel', '', 11), prizeOf('trofeu', 'Outra', 1), prizeOf('medalha', 'podio', 4)]).toEqual(['maxima', null, null, null]);
+});
+
+it('a corrida gravada comemora os troféus dela, com o maior primeiro e o XP de todos os patamares', () => {
+  const before = standingNow([], cloud(), null);
+  const after = standingNow([run('a', 10.1)], cloud(), before);
+  const prizes = newPrizes(before, after, true);
+  // Passada III (1 + 2 + 3), Fôlego I, Largada I e a Flecha não: 6:40/km.
+  expect(prizes.map((p) => p.name)).toEqual(['Passada III', 'Fôlego I', 'Largada I', 'Nível 3']);
+  expect(prizes[0].xp).toBe(6);
+  expect(names(after, after)).toEqual([]);
+});
+
+it('corridas que chegam da nuvem ou de um backup não comemoram', () => {
+  const empty = standingNow([], cloud(), null);
+  expect(names(empty, standingNow([run('a', 10)], cloud(), empty), false)).toEqual([]);
+});
+
+it('medalhas e convidados comemoram, menos quando o perfil acabou de chegar', () => {
+  const before = standingNow([], cloud(), null);
+  const after = standingNow([], cloud([win('1')], 1), before);
+  expect(names(before, after, false)).toEqual(['Pelotão I', 'Duelos vencidos', 'Nível 2']);
+  expect(names(standingNow([], null, null), after, false)).toEqual([]);
+  expect(names({ ...before, handle: 'bia' }, after, false)).toEqual([]);
+});
+
+it('sem internet, o que veio da nuvem não some nem volta como novidade', () => {
+  const known = standingNow([], cloud([win('1')], 1), null);
+  const offline = standingNow([], null, known);
+  expect(offline).toEqual(known);
+  expect(names(offline, standingNow([], cloud([win('1')], 1), offline), false)).toEqual([]);
+});
+
+it('a corrida gravada só vale uma vez, e depois de entrar na lista', () => {
+  runRecorded('a');
+  expect([takeRecorded([]), takeRecorded([run('a', 1)]), takeRecorded([run('a', 1)])]).toEqual([null, 'a', null]);
+});
