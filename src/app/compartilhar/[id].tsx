@@ -1,11 +1,12 @@
 import { Link, Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { RunCard } from '../../components/RunCard';
 import { RunImage } from '../../components/RunImage';
 import { Button, Check, Choices, ErrorText, Screen, T } from '../../components/ui';
 import { achievementsFrom } from '../../lib/achievements';
-import { buildCard, highlights, WITH_ROUTE, type Background, type Format, type Layout } from '../../lib/card';
+import { buildCard, FORMATS, highlights, LAYOUTS, WITH_ROUTE, type Background, type Format, type Layout } from '../../lib/card';
 import { formatDuration, formatKm, formatPace } from '../../lib/format';
 import { inviteUrl, siteUrl } from '../../lib/share';
 import { useSocial } from '../../lib/social';
@@ -19,12 +20,8 @@ const FORMAT_OPTIONS: { value: Format; label: string }[] = [
   { value: 'feed', label: 'Feed' }, { value: 'story', label: 'Story e status' },
 ];
 const BACKGROUNDS: { value: Background; label: string }[] = [
-  { value: 'photo', label: 'Minha foto' }, { value: 'pista', label: 'Pista' }, { value: 'amanhecer', label: 'Amanhecer' },
-  { value: 'noite', label: 'Noite' }, { value: 'none', label: 'Sem fundo' },
-];
-const LAYOUTS: { value: Layout; label: string }[] = [
-  { value: 'grande', label: 'Número grande' }, { value: 'centro', label: 'No centro' }, { value: 'faixa', label: 'Faixa' },
-  { value: 'destaque', label: 'Conquista' }, { value: 'trajeto', label: 'Trajeto grande' }, { value: 'canto', label: 'Trajeto no canto' },
+  { value: 'photo', label: 'Minha foto' }, { value: 'pista', label: 'Pista' }, { value: 'chegada', label: 'Chegada' },
+  { value: 'amanhecer', label: 'Amanhecer' }, { value: 'praia', label: 'Praia' }, { value: 'parque', label: 'Parque' }, { value: 'noite', label: 'Noite' }, { value: 'none', label: 'Sem fundo' },
 ];
 const NO_HIGHLIGHT = 'nenhum';
 
@@ -70,6 +67,10 @@ function Editor({ run, runs }: { run: Run; runs: Run[] }) {
     () => buildCard({ run, format, layout: model, background, dark, highlight, segments, invite: qr ? invite : null }),
     [run, format, model, background, dark, highlight, segments, qr, invite],
   );
+  const thumbs = useMemo(
+    () => LAYOUTS.map(({ value, label }) => ({ value, label, shapes: buildCard({ run, format, layout: value, background, dark, highlight, segments, invite: null }) })),
+    [run, format, background, dark, highlight, segments],
+  );
   const numbers = `Corri ${formatKm(run.distanceM)} km em ${formatDuration(run.durationS)}, ritmo de ${formatPace(run.distanceM, run.durationS)}/km.`;
   const text = link && invite ? `${numbers} Corre comigo no Corre Aí: ${invite}` : `${numbers} Feito com o Corre Aí: ${siteUrl()}`;
 
@@ -104,7 +105,29 @@ function Editor({ run, runs }: { run: Run; runs: Run[] }) {
       )}
 
       <View style={{ gap: 8 }}>
-        <Choices label="Modelo" options={layouts} value={model} onChange={setLayout} />
+        {(['Modelos sem o trajeto', 'Modelos com o trajeto'] as const).map((title, i) => {
+          const shown = thumbs.filter((t) => WITH_ROUTE.includes(t.value) === (i === 1) && layouts.some((l) => l.value === t.value));
+          return shown.length > 0 && (
+            <View key={title} style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={title}>
+              <T variant="heading">{title}</T>
+              <ScrollView horizontal contentContainerStyle={styles.models}>
+                {shown.map((t) => {
+                  const checked = t.value === model;
+                  return (
+                    <Pressable
+                      key={t.value} accessibilityRole="radio" accessibilityState={{ checked }} aria-checked={checked} accessibilityLabel={t.label}
+                      onPress={() => setLayout(t.value)} style={styles.model}>
+                      <View style={[styles.thumb, { aspectRatio: FORMATS[format].width / FORMATS[format].height }, checked && styles.chosen]}>
+                        <RunCard shapes={t.shapes} format={format} photo={background === 'photo' ? photo.cover : null} />
+                      </View>
+                      <T style={[styles.name, checked && { fontFamily: fonts.bodyBold, color: colors.track }]}>{t.label}</T>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          );
+        })}
         {WITH_ROUTE.includes(model) && (
           <T variant="soft">O desenho não tem mapa nem nome de rua, mas quem conhece a região pode reconhecer onde você corre.</T>
         )}
@@ -136,3 +159,11 @@ function Editor({ run, runs }: { run: Run; runs: Run[] }) {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  models: { gap: 12, paddingBottom: 8 },
+  model: { width: 120, gap: 4 },
+  thumb: { width: '100%', borderRadius: 8, overflow: 'hidden', borderWidth: 3, borderColor: colors.line, backgroundColor: colors.trackSoft },
+  chosen: { borderColor: colors.track },
+  name: { fontSize: 14, lineHeight: 18, textAlign: 'center' },
+});

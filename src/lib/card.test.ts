@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { achievements, achievementsFrom, families, trophyLevels } from './achievements';
-import { buildCard, FORMATS, highlights, type CardOptions, type Layout } from './card';
+import { buildCard, FORMATS, highlights, LAYOUTS, type CardOptions } from './card';
 import { medals } from './medals';
 import { qrPath } from './qr';
 import type { Run } from './types';
@@ -27,7 +27,7 @@ it('destaca troféus novos e recordes da corrida', () => {
 it('todo modelo mostra distância, tempo, ritmo e data, dentro da imagem', () => {
   const highlight = highlights(runs[1], runs, achievementsFrom(runs, 'b'))[0];
   const segments: CardOptions['segments'] = [[[-22.9, -47, 0], [-22.91, -47.01, 60], [-22.9, -47.02, 120]] as never];
-  for (const layout of ['grande', 'centro', 'faixa', 'destaque', 'trajeto', 'canto'] as Layout[]) {
+  for (const { value: layout } of LAYOUTS) {
     for (const format of ['feed', 'story'] as const) {
       const text = words({ layout, format, highlight, segments, invite: 'https://x/convite/ana?c=0123456789ab' }).join('|');
       for (const part of ['10,10', '55:00', '5:27/km', 'Passada III', 'Corre comigo', '8 de dezembro']) expect(text, layout).toContain(part);
