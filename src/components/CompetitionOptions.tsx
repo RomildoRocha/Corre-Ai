@@ -1,10 +1,11 @@
 import { View } from 'react-native';
 
 import { DURATIONS, METRICS, type Metric } from '../lib/compete';
+import { fonts } from '../theme';
 import { Choices, T } from './ui';
 
 export type Rules = { days: number; metric: Metric; gpsOnly: boolean };
-export const DEFAULT_RULES: Rules = { days: 7, metric: 'general', gpsOnly: false };
+export const DEFAULT_RULES: Rules = { days: 7, metric: 'general', gpsOnly: true };
 
 export const GROUP_GENERAL = 'Em distância, tempo e ritmo, você ganha um ponto por pessoa que superar. Vence quem somar mais.';
 
@@ -22,14 +23,22 @@ export function CompetitionOptions({ rules, onChange, group }: { rules: Rules; o
       <View style={{ gap: 8 }}>
         <Choices
           label="Quais corridas contam?"
-          options={[{ value: 'all', label: 'Todas' }, { value: 'gps', label: 'Só com GPS' }]}
+          options={[{ value: 'gps', label: 'Só com GPS' }, { value: 'all', label: 'Todas' }]}
           value={gpsOnly ? 'gps' : 'all'} onChange={(v) => onChange({ ...rules, gpsOnly: v === 'gps' })}
         />
-        <T variant="soft" accessibilityLiveRegion="polite">
-          {gpsOnly
-            ? 'Corridas digitadas, ou com distância, tempo ou data alterados à mão, e as rápidas demais para uma pessoa não contam. Vale medalha.'
-            : 'Contam as gravadas com GPS e as digitadas. Não vale medalha.'}
-        </T>
+        <View accessibilityLiveRegion="polite">
+          <T style={{ fontFamily: fonts.bodyBold }}>{gpsOnly ? 'Vale medalha' : 'Não vale medalha'}</T>
+          <T variant="soft">
+            {gpsOnly
+              ? 'Corridas digitadas, ou com distância, tempo ou data alterados à mão, e as rápidas demais para uma pessoa não contam.'
+              : 'Contam as gravadas com GPS e as digitadas.'}
+          </T>
+          {gpsOnly && group && (
+            <T variant="soft">
+              Grupos vencidos precisa de 3 pessoas ou mais, e Pódio, de 5 ou mais. Você conta, e só entra na soma quem aceitar.
+            </T>
+          )}
+        </View>
       </View>
     </>
   );

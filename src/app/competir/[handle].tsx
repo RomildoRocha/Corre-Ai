@@ -35,7 +35,7 @@ export default function NewCompetition() {
         <Button kind="secondary" label="Competir em silêncio" disabled={busy || !friend.allowsSilent} onPress={() => create(true)} />
         <T variant="soft">
           {friend.allowsSilent
-            ? `Começa hoje, e só você vê. ${friend.name} não recebe aviso.`
+            ? `Começa hoje, e só você vê. ${friend.name} não recebe aviso, então não vale medalha.`
             : `${friend.name} só aceita competir por convite.`}
         </T>
       </View>
