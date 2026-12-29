@@ -95,6 +95,29 @@ it('ao juntar, fica a conta que tem o perfil', async () => {
   expect((await db.query('SELECT 1 FROM sync_accounts')).rows).toHaveLength(1);
 });
 
+it('reúne quem deixou o perfil para trás na versão 1.4.0, sem mexer em mais ninguém', async () => {
+  const hash = (code: string) => createHash('sha256').update(code).digest('hex');
+  const profile = (code: string, handle: string) => db.query('INSERT INTO profiles (key_hash, handle, name) VALUES ($1, $2, $2)', [hash(code), handle]);
+  const BIA = 'ZZZZ1234EFGH5678JKMN';
+  await sync(PHONE, ['velha'], true);
+  await profile(PHONE, 'ana');
+  await sync(BIA, ['da-bia'], true);
+  await profile(BIA, 'bia');
+  const app = (await entered({ token: token('ana') }))!;
+  const site = (await entered({ token: token('ana') }))!;
+  await sync(site, ['velha', 'nova']);
+  const alone = (await entered({ token: token('caio') }))!;
+  await sync(alone, ['do-caio']);
+  const repair = readFileSync('netlify/database/migrations/20261229150000_reunite_accounts.sql', 'utf8');
+  await db.exec(repair);
+  await db.exec(repair);
+  for (const code of [PHONE, app, site]) expect(ids(await sync(code))).toEqual(['nova', 'velha']);
+  expect(await entered({ token: token('ana') }, app)).toBeNull();
+  expect([ids(await sync(BIA)), ids(await sync(alone))]).toEqual([['da-bia'], ['do-caio']]);
+  const { rows } = await db.query('SELECT handle, key_hash FROM profiles ORDER BY handle');
+  expect(rows).toEqual([{ handle: 'ana', key_hash: hash(PHONE) }, { handle: 'bia', key_hash: hash(BIA) }]);
+});
+
 it('não pergunta nada quando a conta do aparelho está vazia', async () => {
   await sync(PHONE, [], true);
   await sync((await entered({ token: token('ana') }))!, ['a']);
