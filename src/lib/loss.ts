@@ -1,4 +1,4 @@
-import { achievements, families } from './achievements';
+import { achievements, eliteTrophies, families } from './achievements';
 import type { Run } from './types';
 import { missionXp, type Helping } from './weekly';
 import { trophyXp } from './xp';
@@ -12,11 +12,12 @@ export type Loss = { trophies: string[]; xp: number };
  * e um troféu de quilômetros somados pode cair sem ter vindo dela. As medalhas ficam: o resultado de uma
  * competição encerrada é definitivo.
  */
-export function lossOf(runs: Run[], id: string, helping: Helping, now = new Date()): Loss {
+export function lossOf(runs: Run[], id: string, helping: Helping, now = new Date(), elite = false): Loss {
+  const trophiesOf = (list: Run[]) => [...achievements(list, now), ...(elite ? eliteTrophies(list) : [])].filter((a) => a.done);
   const rest = runs.filter((r) => r.id !== id);
-  const after = new Set(achievements(rest, now).filter((a) => a.done).map((a) => a.id));
-  const lost = families(achievements(runs, now).filter((a) => a.done && !after.has(a.id)));
-  const xp = lost.flat().reduce((sum, a) => sum + trophyXp(Number(a.id.split('-')[1])), 0);
+  const after = new Set(trophiesOf(rest).map((a) => a.id));
+  const lost = families(trophiesOf(runs).filter((a) => !after.has(a.id)));
+  const xp = lost.flat().reduce((sum, a) => sum + trophyXp(a.step, a.family), 0);
   return {
     trophies: lost.map((levels) => `${levels[0].family} ${join(levels.map((a) => a.level))}`),
     xp: xp + missionXp(runs, helping, now) - missionXp(rest, helping, now),
@@ -27,5 +28,5 @@ export function lossOf(runs: Run[], id: string, helping: Helping, now = new Date
 export function lossText({ trophies, xp }: Loss): string | null {
   if (trophies.length === 0) return null;
   const one = trophies.length === 1 && !trophies[0].includes(' e ');
-  return `Entendo que vou perder ${one ? 'o troféu' : 'os troféus'} ${trophies.join('; ')}, junto com ${xp} XP, e que não dá para desfazer.`;
+  return `Entendo que vou perder ${one ? 'o troféu' : 'os troféus'} ${trophies.join('; ')}${xp > 0 ? `, junto com ${xp} XP,` : ''} e que não dá para desfazer.`;
 }

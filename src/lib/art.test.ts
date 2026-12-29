@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
 
-import { achievements, families } from './achievements';
+import { achievements, eliteTrophies, families } from './achievements';
 import { gradeOf, hasSymbol, medalArt, trophyArt } from './art';
 import { medals } from './medals';
 
 const place = { x: 0, y: 0, size: 164 };
 
 it('todo troféu e toda medalha têm o próprio símbolo', () => {
-  const ids = [...families(achievements([])).map((f) => f[0].family), ...medals([]).map((m) => m.id)];
+  const ids = [...families([...achievements([]), ...eliteTrophies([])]).map((f) => f[0].family), ...medals([]).map((m) => m.id)];
   expect(ids.filter((id) => !hasSymbol(id))).toEqual([]);
 });
 

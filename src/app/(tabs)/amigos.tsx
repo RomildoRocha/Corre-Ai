@@ -114,7 +114,7 @@ function FriendsHome({ social }: { social: Social }) {
           {social.incoming.map((p) => (
             <View key={p.handle} style={styles.invite}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Avatar name={p.name} photo={p.photo} />
+                <Avatar name={p.name} photo={p.photo} elite={p.elite} />
                 <View style={{ flex: 1 }}>
                   <T style={{ fontFamily: fonts.bodyBold }}>{p.name} quer ser seu amigo</T>
                   {p.place && <T variant="soft">{p.place}</T>}
@@ -154,7 +154,7 @@ function FriendsHome({ social }: { social: Social }) {
         {social.friends.map((f) => (
           <Link key={f.handle} href={{ pathname: '/amigo/[handle]', params: { handle: f.handle } }} asChild>
             <Pressable style={styles.row}>
-              <Avatar name={f.name} photo={f.photo} />
+              <Avatar name={f.name} photo={f.photo} elite={f.elite} />
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <T style={{ flexShrink: 1, fontFamily: fonts.bodyMedium }}>{f.name}</T>

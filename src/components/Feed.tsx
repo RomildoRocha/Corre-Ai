@@ -28,7 +28,7 @@ function Runner({ running: { person, minutes, cheered }, first }: { running: Run
   return (
     <View style={[styles.runner, !first && styles.divided]}>
       <View style={styles.line}>
-        <Avatar name={person.name} photo={person.photo} running />
+        <Avatar name={person.name} photo={person.photo} elite={person.elite} running />
         <View style={{ flex: 1 }}>
           <T style={{ fontFamily: fonts.bodyMedium }}>{person.name}</T>
           <T variant="soft">{since(minutes)}</T>
@@ -63,7 +63,7 @@ function Row({ run: r, now }: { run: FeedRun; now: Date }) {
   return (
     <Link href={{ pathname: '/amigo/[handle]', params: { handle: r.person.handle } }} asChild>
       <Pressable style={styles.row}>
-        <Avatar name={r.person.name} photo={r.person.photo} />
+        <Avatar name={r.person.name} photo={r.person.photo} elite={r.person.elite} />
         <View style={{ flex: 1 }}>
           <View style={styles.name}>
             <T style={{ flexShrink: 1, fontFamily: fonts.bodyMedium }}>{r.person.name}</T>

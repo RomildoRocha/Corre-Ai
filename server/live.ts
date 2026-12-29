@@ -122,7 +122,7 @@ export async function loadFeed(me: Me, query: Query, now: Date): Promise<Pick<So
       [me.id],
     ),
   ]);
-  const who = (r: Row) => ({ handle: r.handle as string, name: r.name as string, ...(typeof r.photo === 'string' && { photo: r.photo }), ...(typeof r.xp === 'number' && { xp: r.xp }) });
+  const who = (r: Row) => ({ handle: r.handle as string, name: r.name as string, ...(typeof r.photo === 'string' && { photo: r.photo }), ...(r.elite === true && { elite: true }), ...(typeof r.xp === 'number' && { xp: r.xp }) });
   return {
     running: live.rows.map((r) => ({
       person: who(r), cheered: r.cheered as boolean,

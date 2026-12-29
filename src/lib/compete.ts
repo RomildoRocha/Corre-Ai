@@ -32,6 +32,8 @@ export type Person = {
   place?: string;
   /** O id da foto, só quando a pessoa tem uma e deixa você ver. */
   photo?: string;
+  /** Se a pessoa é da Elite: a foto dela ganha a moldura. */
+  elite?: boolean;
   /** Falta em quem ainda não abriu o app desde que o XP existe. */
   xp?: number;
 };

@@ -594,6 +594,30 @@ it('convite com código faz a amizade valer na hora, e só quem correu com GPS c
   expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 0, ran: 0 });
 });
 
+it('dez convidados que correram abrem a Elite, que aparece para os amigos e não soma XP', async () => {
+  await befriend();
+  await addRun(ANA, 'cedo', '2026-12-20T08:00:00.000Z', 5000, 1700, 'gps');
+  const code = (await ok(ANA, { action: 'state' })).inviteCode as string;
+  const guests = [...'ABCDEFGHJK'].map((letter) => `${letter.repeat(4)}1234EFGH5678JKMP`);
+  const seenBy = async () => {
+    const person = (await (await handleSocial(post(BIA, { action: 'person', handle: 'ana' }), query, NOW)).response.json()) as PersonProfile;
+    return { elite: person.person.elite, aurora: person.trophies.Aurora, xp: person.person.xp, friend: (await ok(BIA, { action: 'state' })).friends[0].elite };
+  };
+  for (const [i, guest] of guests.entries()) {
+    if (i === 9) expect(await seenBy()).toMatchObject({ elite: undefined, aurora: undefined, friend: undefined });
+    await handleSync(post(guest, { create: true, records: [], goal: null }), undefined, query);
+    await ok(guest, { ...profile(`guest${i}`), invite: code } as SocialAction);
+    await addRun(guest, `g${i}`, TODAY, 3000, 1200, 'gps');
+  }
+  const { xp, invited } = await ok(ANA, { action: 'state' });
+  expect(invited.ran).toBe(10);
+  // 5h no Brasil. Passada II, Largada I, Flecha I e Pelotão II, sem nada pela Aurora: 3 + 1 + 1 + 3.
+  expect(await seenBy()).toEqual({ elite: true, aurora: 1, xp, friend: true });
+  expect(xp).toBe(8);
+  await ok(guests[0], { action: 'deleteProfile' });
+  expect(await seenBy()).toMatchObject({ elite: undefined, aurora: undefined, friend: undefined });
+});
+
 it('o XP aparece para amigos e nos placares, e some para quem ainda não abriu o app', async () => {
   await befriend();
   await addRun(BIA, 'a', TODAY, 5000, 1700, 'gps');

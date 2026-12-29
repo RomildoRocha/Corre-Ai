@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { prizeOf } from '../lib/celebrate';
+import { useLook } from '../lib/look';
+import { useSocial } from '../lib/social';
 import { useCelebrationSound } from '../lib/useSetting';
 import { Celebration } from './Celebration';
 import { Button, Choices, T } from './ui';
@@ -10,6 +12,8 @@ const EXAMPLES = [prizeOf('trofeu', 'Passada', 3), prizeOf('trofeu', 'Passada', 
 
 export function CelebrationSetting() {
   const [on, change] = useCelebrationSound();
+  const { elite } = useSocial();
+  const { party } = useLook(elite === true);
   const [showing, setShowing] = useState<number | null>(null);
   const [next, setNext] = useState(0);
   const close = () => setShowing(null);
@@ -24,7 +28,7 @@ export function CelebrationSetting() {
       </T>
       <Button kind="secondary" label="Ver um exemplo" onPress={() => { setShowing(next); setNext((next + 1) % EXAMPLES.length); }} />
       <T variant="soft">São três tamanhos de comemoração. Cada toque mostra o seguinte.</T>
-      {showing !== null && <Celebration prizes={[EXAMPLES[showing]]} sound={on} onClose={close} onShare={close} />}
+      {showing !== null && <Celebration prizes={[EXAMPLES[showing]]} sound={on} party={party} onClose={close} onShare={close} />}
     </View>
   );
 }

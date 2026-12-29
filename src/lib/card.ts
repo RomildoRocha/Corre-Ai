@@ -7,6 +7,7 @@ import { projectTrack } from './geo';
 import { personalRecords } from './insights';
 import { checkPath, CHECKS, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
 import { qrPath } from './qr';
+import type { Recap } from './recap';
 import type { Run, TrackPoint } from './types';
 
 /** O que a imagem tem, peça por peça. O aplicativo desenha com SVG e o site com canvas. */
@@ -20,10 +21,10 @@ export type Shape =
   | { kind: 'text'; x: number; y: number; color: string; anchor?: 'start' | 'middle' | 'end'; parts: { text: string; size: number; font: string; dx?: number }[] };
 
 export type Format = 'feed' | 'story';
-export type Background = 'photo' | 'pista' | 'chegada' | 'amanhecer' | 'praia' | 'parque' | 'noite' | 'none';
+export type Background = 'photo' | 'pista' | 'chegada' | 'amanhecer' | 'praia' | 'parque' | 'noite' | 'ouro' | 'montanha' | 'estadio' | 'none';
 export type Layout =
   | 'grande' | 'topo' | 'centro' | 'lateral' | 'blocos' | 'faixa' | 'placar' | 'moldura' | 'discreto' | 'destaque'
-  | 'trajeto' | 'canto' | 'contorno' | 'ficha';
+  | 'trajeto' | 'canto' | 'contorno' | 'ficha' | 'peito';
 
 export const FORMATS: Record<Format, { width: number; height: number; top: number; bottom: number }> = {
   feed: { width: 1080, height: 1350, top: 84, bottom: 1266 },
@@ -35,14 +36,17 @@ export const LAYOUTS: { value: Layout; label: string }[] = [
   { value: 'lateral', label: 'Coluna' }, { value: 'blocos', label: 'Blocos' }, { value: 'faixa', label: 'Faixa' },
   { value: 'placar', label: 'Placar' }, { value: 'moldura', label: 'Moldura' }, { value: 'discreto', label: 'Discreto' },
   { value: 'destaque', label: 'Conquista' }, { value: 'trajeto', label: 'Trajeto grande' }, { value: 'canto', label: 'Trajeto no canto' },
-  { value: 'contorno', label: 'Trajeto ao fundo' }, { value: 'ficha', label: 'Ficha com trajeto' },
+  { value: 'contorno', label: 'Trajeto ao fundo' }, { value: 'ficha', label: 'Ficha com trajeto' }, { value: 'peito', label: 'Número de peito' },
 ];
+/** Só para quem é da Elite. */
+export const ELITE_LAYOUTS: Layout[] = ['peito'];
+export const ELITE_BACKGROUNDS: Background[] = ['ouro', 'montanha', 'estadio'];
 /** Modelos que mostram o desenho do trajeto. */
 export const WITH_ROUTE: Layout[] = ['trajeto', 'canto', 'contorno', 'ficha'];
 /** Modelos com as letras sobre o meio da cena, que é a parte mais clara. */
 const OVER_SCENE: Layout[] = ['centro', 'destaque', 'trajeto', 'topo', 'lateral', 'contorno'];
 /** Modelos com os números em um quadro próprio: a foto não precisa escurecer tanto. */
-const ON_PANEL: Layout[] = ['faixa', 'placar', 'moldura', 'ficha'];
+const ON_PANEL: Layout[] = ['faixa', 'placar', 'moldura', 'ficha', 'peito'];
 
 export type Highlight = {
   id: string; title: string; detail: string;
@@ -96,7 +100,7 @@ export function buildCard(o: CardOptions): Shape[] {
   const pace = `${formatPace(run.distanceM, run.durationS)}/km`;
   const date = formatFullDate(run.startedAt) + (run.source === 'manual' ? ', corrida manual' : '');
   const out: Shape[] = background(o.background, o.format, ON_PANEL.includes(o.layout) ? 0.45 : 1);
-  const scene = o.background !== 'pista' && o.background !== 'none';
+  const scene = !['pista', 'ouro', 'none'].includes(o.background);
   if (scene && OVER_SCENE.includes(o.layout)) out.push({ kind: 'rect', x: 0, y: 0, w: W, h: H, fill: colors.ink, opacity: 0.35 });
 
   const text = (value: string, x: number, y: number, size: number, more: { color?: string; font?: string; anchor?: 'middle' | 'end' } = {}) =>
@@ -259,6 +263,18 @@ export function buildCard(o: CardOptions): Shape[] {
       label(date, 94, y + 440, undefined, colors.inkSoft);
       break;
     }
+    case 'peito': {
+      // O número que o corredor prende na camiseta, com os quatro furos dos alfinetes.
+      const y = panel(560);
+      if (highlight) badge(highlight, 60, y - 40);
+      out.push({ kind: 'path', d: `M44 ${y + 118}V${y + 36}a36 36 0 0 1 36-36H1000a36 36 0 0 1 36 36V${y + 118}z`, fill: colors.finish });
+      for (const [x, at] of [[94, y + 50], [W - 94, y + 50], [94, bottom - 50], [W - 94, bottom - 50]]) out.push({ kind: 'circle', x, y: at, r: 15, fill: colors.ink });
+      text('Elite', W / 2, y + 82, 66, { color: colors.ink, anchor: 'middle' });
+      distance(W / 2, y + 355, 270, 720, 'middle', colors.ink);
+      [['Tempo', formatDuration(run.durationS)], ['Ritmo médio', pace]].forEach(([name, value], i) => text(`${name}: ${value}`, W / 2 - 200 + i * 400, y + 445, 52, { color: colors.ink, anchor: 'middle' }));
+      label(date, W / 2, bottom - 38, 'middle', colors.inkSoft);
+      break;
+    }
     case 'moldura':
       if (highlight) badge(highlight, MARGIN, bottom - 290);
       distance(MARGIN - 4, bottom - 75, 170, 370, undefined, colors.ink);
@@ -302,6 +318,50 @@ export function buildCard(o: CardOptions): Shape[] {
       label(date, MARGIN, y + 250, undefined, colors.trackEmpty);
     }
   }
+  return out;
+}
+
+/** A retrospectiva de um mês ou de um ano. */
+export function buildRecapCard(recap: Recap, format: Format, kind: Background): Shape[] {
+  const { height: H, top, bottom } = FORMATS[format];
+  const main = colors.surface;
+  const out: Shape[] = background(kind, format, 1);
+  if (kind !== 'pista' && kind !== 'ouro') out.push({ kind: 'rect', x: 0, y: 0, w: W, h: H, fill: colors.ink, opacity: 0.5 });
+  // A raia dourada passaria por trás dos números de baixo.
+  if (kind === 'ouro') out.push({ kind: 'gradient', y: H * 0.45, h: H * 0.55, stops: [{ at: 0, color: colors.ink, opacity: 0 }, { at: 0.35, color: colors.ink, opacity: 0.8 }, { at: 1, color: colors.ink, opacity: 0.9 }] });
+  const text = (value: string, x: number, y: number, size: number, more: { font?: string; anchor?: 'middle'; color?: string } = {}) =>
+    out.push({ kind: 'text', x, y, color: more.color ?? main, anchor: more.anchor, parts: [{ text: value, size, font: more.font ?? fonts.number }] });
+  mark(out, MARGIN, top - 20, 70, main);
+  text('Corre Aí', MARGIN + 88, top + 36, 64);
+  // No story sobra altura, e o miolo desce para o meio dela.
+  const down = Math.max(0, (bottom - top - 1182) / 2);
+  text(`Minha retrospectiva ${recap.kind === 'mes' ? 'do mês' : 'do ano'}`, MARGIN, top + 170 + down / 2, 46, { font: fonts.bodyMedium });
+  text(recap.title, MARGIN, top + 262 + down / 2, Math.min(104, 900 / widthOf(recap.title)));
+  const km = formatKm(recap.distanceM, recap.distanceM >= 100_000 ? 0 : 1);
+  const size = Math.min(270, 760 / widthOf(km));
+  out.push({ kind: 'text', x: MARGIN - 6, y: top + 500 + down, color: colors.finish, parts: [{ text: km, size, font: fonts.number }, { text: 'km', size: size * 0.34, font: fonts.number, dx: size * 0.07 }] });
+
+  const floor = top + 775 + down;
+  const highest = Math.max(...recap.bars.map((b) => b.distanceM));
+  const slot = (RIGHT - MARGIN) / recap.bars.length;
+  recap.bars.forEach(({ label, distanceM }, i) => {
+    const h = distanceM > 0 ? Math.max(10, (distanceM / highest) * 190) : 4;
+    const w = slot - (recap.kind === 'mes' ? 28 : 18);
+    out.push({ kind: 'rect', x: MARGIN + i * slot, y: floor - h, w, h, r: Math.min(8, h / 2), fill: distanceM === highest ? colors.finish : colors.surface, opacity: distanceM === highest ? 1 : 0.75 });
+    text(label, MARGIN + i * slot + w / 2, floor + 44, 34, { font: fonts.bodyMedium, anchor: 'middle' });
+  });
+
+  const { longest, fastest } = recap;
+  const facts = [
+    ['Corridas', String(recap.runs)], ['Tempo', formatDuration(recap.durationS)], ['Dias ativos', String(recap.days)],
+    ['Mais longa', `${formatKm(longest.distanceM, 1)} km`], ['Melhor ritmo', fastest ? `${formatPace(fastest.distanceM, fastest.durationS)}/km` : '–'], ['Dia preferido', recap.weekday],
+  ];
+  facts.forEach(([name, value], i) => {
+    const x = MARGIN + (i % 3) * 316;
+    const y = bottom - (i < 3 ? 160 : 0);
+    text(name, x, y - 76, 36, { font: fonts.bodyMedium });
+    text(value, x, y, Math.min(78, 290 / widthOf(value)));
+  });
   return out;
 }
 
@@ -413,6 +473,48 @@ function background(kind: Background, format: Format, strength: number): Shape[]
         ...tree(150, H * 0.4, 88, '#2F8F57'), ...tree(300, H * 0.44, 60, '#3DA368'), ...tree(930, H * 0.38, 104, '#2F8F57'),
         { kind: 'path', d: `M0 ${H * 0.53}C300 ${H * 0.47} 700 ${H * 0.5} 1080 ${H * 0.51}V${H}H0z`, fill: '#3E9E60' },
         { kind: 'path', d: `M600 ${H * 0.495}C760 ${H * 0.56} 420 ${H * 0.6} 200 ${H}H880C800 ${H * 0.68} 900 ${H * 0.56} 624 ${H * 0.495}z`, fill: '#EAD7B0' },
+        ...shade(H, strength),
+      ];
+    }
+    case 'ouro': return [
+      full(colors.ink),
+      ...[0, 1, 2, 3].map((n): Shape => {
+        const x = W * 0.42 + n * 260;
+        return { kind: 'path', d: `M${x} ${H}L${x + H * 0.42} 0h${n === 0 ? 130 : 40}L${x + (n === 0 ? 130 : 40)} ${H}z`, fill: n === 0 ? '#B98500' : '#3A3A4A' };
+      }),
+    ];
+    case 'montanha': {
+      /** A neve desce pelas duas encostas e termina em pontas. */
+      const snow = ([x, y]: number[], [lx, ly]: number[], [rx, ry]: number[]): Shape => {
+        const p = (dx: number, dy: number) => `${(x + dx * 300).toFixed(0)} ${(H * (y + dy)).toFixed(0)}`;
+        return { kind: 'path', d: `M${p(0, 0)}L${p(lx, ly)}L${p(lx * 0.55, ly * 0.8)}L${p(lx * 0.2, ly * 1.15)}L${p(rx * 0.25, ry * 0.75)}L${p(rx * 0.6, ry * 1.2)}L${p(rx, ry)}z`, fill: '#F4F1FA' };
+      };
+      return [
+      { kind: 'gradient', y: 0, h: H * 0.7, stops: [{ at: 0, color: '#27407F', opacity: 1 }, { at: 0.55, color: '#8E7BB8', opacity: 1 }, { at: 1, color: '#F7C9A3', opacity: 1 }] },
+      { kind: 'circle', x: 320, y: H * 0.36, r: 74, fill: '#FFE3A8' },
+      { kind: 'path', d: `M-40 ${H * 0.62}L250 ${H * 0.38}L430 ${H * 0.52}L720 ${H * 0.24}L1120 ${H * 0.6}V${H}H-40z`, fill: '#5B5F9E' },
+      snow([720, 0.24], [-0.38, 0.105], [0.3, 0.083]), snow([250, 0.38], [-0.24, 0.05], [0.2, 0.058]),
+      { kind: 'path', d: `M0 ${H * 0.62}C240 ${H * 0.5} 420 ${H * 0.6} 640 ${H * 0.56}S960 ${H * 0.5} 1080 ${H * 0.54}V${H}H0z`, fill: '#2E4A6B' },
+      { kind: 'path', d: `M0 ${H * 0.7}C300 ${H * 0.6} 700 ${H * 0.68} 1080 ${H * 0.62}V${H}H0z`, fill: '#1B3350' },
+      ...shade(H, strength * 0.8),
+      ];
+    }
+    case 'estadio': {
+      const ground = H * 0.52;
+      const lamps = [150, 930].flatMap((x) => [
+        { kind: 'rect' as const, x: x - 7, y: H * 0.22, w: 14, h: ground - H * 0.22, fill: '#3B4C8F' },
+        { kind: 'rect' as const, x: x - 90, y: H * 0.17, w: 180, h: 86, r: 10, fill: '#22326F' },
+        ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ kind: 'circle' as const, x: x - 63 + (i % 4) * 42, y: H * 0.17 + 24 + Math.floor(i / 4) * 38, r: 14, fill: '#FFF4C9' })),
+      ]);
+      // A luz de cada poste, abrindo até o chão.
+      const beams = [[150, 1], [930, -1]].map(([x, side]): Shape => ({ kind: 'path', d: `M${x - 80} ${H * 0.2}L${x + 80} ${H * 0.2}L${x + side * 760 + 180} ${ground}L${x - side * 60 - 120} ${ground}z`, fill: '#1B2F7A' }));
+      return [
+        { kind: 'gradient', y: 0, h: H, stops: [{ at: 0, color: '#050B26', opacity: 1 }, { at: 0.6, color: '#15245F', opacity: 1 }] },
+        ...beams, ...lamps,
+        { kind: 'path', d: `M0 ${ground - 90}C300 ${ground - 150} 780 ${ground - 150} 1080 ${ground - 90}V${ground + 10}H0z`, fill: '#0C1846' },
+        ...Array.from({ length: 54 }, (_, i): Shape => ({ kind: 'circle', x: 20 + i * 19.8, y: ground - 66 - 34 * Math.sin((i / 53) * Math.PI) + (i % 3) * 20, r: 6, fill: ['#8FB0FF', '#FFC400', '#C9DAFF', '#4C66C4'][i % 4] })),
+        { kind: 'rect', x: 0, y: ground, w: W, h: H - ground, fill: '#A8402B' },
+        ...[0, 1, 2, 3, 4, 5].map((n): Shape => ({ kind: 'rect', x: 0, y: ground + 14 + n * n * 11 + n * 26, w: W, h: 4 + n * 1.6, fill: colors.surface, opacity: 0.85 })),
         ...shade(H, strength),
       ];
     }

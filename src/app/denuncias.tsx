@@ -43,7 +43,7 @@ export default function ReportsScreen() {
           </View>
           {r.person.photo && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-              <Avatar name={r.person.name} photo={r.person.photo} size={104} />
+              <Avatar name={r.person.name} photo={r.person.photo} elite={r.person.elite} size={104} />
               <View style={{ flex: 1 }}><Button kind="danger" label="Remover foto" disabled={busy} onPress={() => void decide({ action: 'removePhoto', handle: r.person.handle })} /></View>
             </View>
           )}

@@ -1,4 +1,4 @@
-import { Link, Redirect, useLocalSearchParams } from 'expo-router';
+import { Link, Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -6,7 +6,7 @@ import { RunCard } from '../../components/RunCard';
 import { RunImage } from '../../components/RunImage';
 import { Button, Check, Choices, ErrorText, Screen, T } from '../../components/ui';
 import { achievementsFrom } from '../../lib/achievements';
-import { buildCard, FORMATS, highlights, LAYOUTS, WITH_ROUTE, type Background, type Format, type Layout } from '../../lib/card';
+import { buildCard, ELITE_BACKGROUNDS, ELITE_LAYOUTS, FORMATS, highlights, LAYOUTS, WITH_ROUTE, type Background, type Format, type Layout } from '../../lib/card';
 import { formatDuration, formatKm, formatPace } from '../../lib/format';
 import { inviteUrl, siteUrl } from '../../lib/share';
 import { useSocial } from '../../lib/social';
@@ -22,6 +22,7 @@ const FORMAT_OPTIONS: { value: Format; label: string }[] = [
 const BACKGROUNDS: { value: Background; label: string }[] = [
   { value: 'photo', label: 'Minha foto' }, { value: 'pista', label: 'Raias' }, { value: 'chegada', label: 'Chegada' },
   { value: 'amanhecer', label: 'Amanhecer' }, { value: 'praia', label: 'Praia' }, { value: 'parque', label: 'Parque' }, { value: 'noite', label: 'Noite' }, { value: 'none', label: 'Sem fundo' },
+  { value: 'ouro', label: 'Raia de ouro' }, { value: 'montanha', label: 'Montanha' }, { value: 'estadio', label: 'Estádio' },
 ];
 const NO_HIGHLIGHT = 'nenhum';
 
@@ -34,7 +35,7 @@ export default function ShareRun() {
 }
 
 function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null }) {
-  const { social } = useSocial();
+  const { social, elite } = useSocial();
   const photo = useCover(run.id);
   // undefined até ler.
   const [track, setTrack] = useState<Track | null | undefined>(undefined);
@@ -53,7 +54,7 @@ function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null 
     return () => { current = false; };
   }, [run.id]);
 
-  const options = useMemo(() => highlights(run, runs, achievementsFrom(runs, run.id)), [run, runs]);
+  const options = useMemo(() => highlights(run, runs, achievementsFrom(runs, run.id, elite === true)), [run, runs, elite]);
   const highlight = special === NO_HIGHLIGHT ? null : (options.find((h) => h.id === special) ?? options[0] ?? null);
   const segments = track && track.segments.length > 0 ? track.segments : null;
   const layouts = LAYOUTS.filter(({ value }) => (value === 'destaque' ? highlight !== null : segments !== null || !WITH_ROUTE.includes(value)));
@@ -73,11 +74,13 @@ function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null 
     () => LAYOUTS.map(({ value, label }) => ({ value, label, shapes: buildCard({ run, format, layout: value, background, dark, highlight, segments, invite: null }) })),
     [run, format, background, dark, highlight, segments],
   );
+  const backgrounds = elite ? BACKGROUNDS : BACKGROUNDS.map((b) => (ELITE_BACKGROUNDS.includes(b.value) ? { ...b, label: `${b.label} (Elite)` } : b));
   const numbers = `Corri ${formatKm(run.distanceM)} km em ${formatDuration(run.durationS)}, ritmo de ${formatPace(run.distanceM, run.durationS)}/km.`;
   const text = link && invite ? `${numbers} Corre comigo no Corre Aí: ${invite}` : `${numbers} Feito com o Corre Aí: ${siteUrl()}`;
 
   function changeBackground(next: Background) {
     if (next === 'photo' && !photo.cover) void photo.pick().then((picked) => { if (picked) setBackground('photo'); });
+    else if (!elite && ELITE_BACKGROUNDS.includes(next)) router.push('/elite');
     else setBackground(next);
   }
 
@@ -89,7 +92,7 @@ function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null 
       <Choices label="Formato" options={FORMAT_OPTIONS} value={format} onChange={setFormat} />
 
       <View style={{ gap: 8 }}>
-        <Choices label="Fundo" options={BACKGROUNDS} value={background} onChange={changeBackground} />
+        <Choices label="Fundo" options={backgrounds} value={background} onChange={changeBackground} />
         <ErrorText>{photo.error}</ErrorText>
         {background === 'photo' && (
           <>
@@ -117,12 +120,12 @@ function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null 
                   const checked = t.value === model;
                   return (
                     <Pressable
-                      key={t.value} accessibilityRole="radio" accessibilityState={{ checked }} aria-checked={checked} accessibilityLabel={t.label}
-                      onPress={() => setLayout(t.value)} style={styles.model}>
+                      key={t.value} accessibilityRole="radio" accessibilityState={{ checked }} aria-checked={checked} accessibilityLabel={!elite && ELITE_LAYOUTS.includes(t.value) ? `${t.label}, só da Elite` : t.label}
+                      onPress={() => { if (!elite && ELITE_LAYOUTS.includes(t.value)) router.push('/elite'); else setLayout(t.value); }} style={styles.model}>
                       <View style={[styles.thumb, { aspectRatio: FORMATS[format].width / FORMATS[format].height }, checked && styles.chosen]}>
                         <RunCard shapes={t.shapes} format={format} photo={background === 'photo' ? photo.cover : null} />
                       </View>
-                      <T style={[styles.name, checked && { fontFamily: fonts.bodyBold, color: colors.track }]}>{t.label}</T>
+                      <T style={[styles.name, checked && { fontFamily: fonts.bodyBold, color: colors.track }]}>{!elite && ELITE_LAYOUTS.includes(t.value) ? `${t.label} (Elite)` : t.label}</T>
                     </Pressable>
                   );
                 })}

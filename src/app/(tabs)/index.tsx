@@ -10,6 +10,7 @@ import { CompetitionRow, Race, timeLeft } from '../../components/Competition';
 import { GroupRow } from '../../components/Group';
 import { ManualSeal } from '../../components/ManualSeal';
 import { Missions } from '../../components/Missions';
+import { PlanCard } from '../../components/PlanCard';
 import { RecordingNow } from '../../components/RecordingNow';
 import { RouteLine } from '../../components/RouteMap';
 import { StreakCard } from '../../components/Streak';
@@ -18,6 +19,7 @@ import { UpdateNotice } from '../../components/UpdateNotice';
 import { WeekScene } from '../../components/WeekScene';
 import { closestContest, metricLabel, resultText, type Competition } from '../../lib/compete';
 import { formatDuration, formatKm, formatPace, formatWhen } from '../../lib/format';
+import { useLook } from '../../lib/look';
 import { useSocial } from '../../lib/social';
 import { newestFirst, weeklyTotals } from '../../lib/stats';
 import { loadTrack } from '../../lib/storage';
@@ -28,7 +30,8 @@ import { colors } from '../../theme';
 
 export default function Home() {
   const { runs, goalM } = useStore();
-  const { social } = useSocial();
+  const { social, elite } = useSocial();
+  const { scene: chosen } = useLook(elite === true);
   const wide = useWindowDimensions().width >= 900;
   const focused = useIsFocused();
   const [now, setNow] = useState(() => new Date());
@@ -38,7 +41,7 @@ export default function Home() {
   const last = newestFirst(runs)[0];
   const contest = social && closestContest(social);
 
-  const scene = <WeekScene distanceM={week.distanceM} goalM={goalM} framed={wide} />;
+  const scene = <WeekScene distanceM={week.distanceM} goalM={goalM} framed={wide} scene={chosen} />;
 
   return (
     <Screen title="Corre Aí" back={false} tab wide={wide} hero={wide ? undefined : scene}>
@@ -51,6 +54,7 @@ export default function Home() {
             <UpdateNotice />
             <CloudCard />
             <StreakCard streak={streakOf(runs, now)} />
+            {elite && <PlanCard runs={runs} now={now} />}
           </View>
           {wide && <AndroidDownload />}
         </View>

@@ -4,6 +4,8 @@ import type { Backup } from './backup';
 import { removeCovers } from './cover';
 import { mergeRecords, nextVersion, type Goal, type RunRecord } from './records';
 import type { Standing } from './celebrate';
+import type { Look } from './look';
+import type { PlanGoal } from './plan';
 import type { Draft } from './recorder';
 import type { Reminder } from './reminder';
 import type { Run, Track } from './types';
@@ -23,6 +25,10 @@ const PUSH_TOKEN = 'corridas:push-token';
 const INVITE = 'corridas:invite';
 const CELEBRATED = 'corridas:celebrated';
 const CELEBRATION_SOUND = 'corridas:celebration-sound';
+const LOOK = 'corridas:look';
+const PLAN = 'corridas:plan';
+/** Quantos convidados já correram, para a Elite valer sem internet. */
+const INVITED = 'corridas:invited';
 const REMINDER = 'corridas:reminder';
 const SYNC_CODE = 'corridas:sync-code';
 /** Onde guardar as corridas. A nuvem vem ligada; só quem já tinha corridas de antes dela responde a uma pergunta. */
@@ -98,6 +104,16 @@ export const saveCelebrationSound = (on: boolean) => write(CELEBRATION_SOUND, on
 
 export const loadReminder = () => read<Reminder | null>(REMINDER, null);
 export const saveReminder = (reminder: Reminder | null) => write(REMINDER, reminder);
+
+export const loadLook = () => read<Partial<Look> | null>(LOOK, null);
+export const saveLook = (look: Look) => write(LOOK, look);
+
+export const loadPlan = () => read<PlanGoal | null>(PLAN, null);
+export const savePlan = (goal: PlanGoal | null) => write(PLAN, goal);
+
+/** Vale só para a conta deste código. */
+export const loadInvited = () => read<{ code: string; ran: number } | null>(INVITED, null);
+export const saveInvited = (code: string, ran: number) => write(INVITED, { code, ran });
 
 export const loadDraft = () => read<Draft | null>(DRAFT, null);
 export const saveDraft = (draft: Draft) => write(DRAFT, draft);

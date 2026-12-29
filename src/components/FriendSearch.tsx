@@ -96,7 +96,7 @@ const has = (list: Person[], p: Person) => list.some((x) => x.handle === p.handl
 function PersonRow({ person: p, social, busy, onAdd }: { person: Person; social: Social; busy: boolean; onAdd: () => void }) {
   return (
     <View style={styles.row}>
-      <Avatar name={p.name} photo={p.photo} />
+      <Avatar name={p.name} photo={p.photo} elite={p.elite} />
       <View style={{ flex: 1 }}>
         <Link href={{ pathname: '/amigo/[handle]', params: { handle: p.handle } }} asChild>
           <Pressable accessibilityLabel={`Ver perfil de ${p.name}`}>

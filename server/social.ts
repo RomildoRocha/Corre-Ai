@@ -3,7 +3,8 @@ import {
   type Competition, type Friend, type Metric, type People, type Person, type PersonProfile, type PlaceVisibility, type ReportReason,
   type Reports, type Social, type Totals, type Visibility,
 } from '../src/lib/compete';
-import { trophyLevels } from '../src/lib/achievements';
+import { eliteLevels, trophyLevels } from '../src/lib/achievements';
+import { isElite } from '../src/lib/elite';
 import { medalLevels } from '../src/lib/medals';
 import { answerGroup, BLOCKED, createGroup, leaveGroup, loadGroups } from './groups';
 import type { Run } from '../src/lib/types';
@@ -39,7 +40,7 @@ const totals = (r: Row, prefix: string): Totals => ({
 const person = (r: Row, isFriend = false): Person => {
   const place = [r.city, r.state].filter(Boolean).join(', ');
   const visible = place !== '' && (isFriend || r.place_visibility === 'everyone');
-  return { handle: r.handle as string, name: r.name as string, ...(visible && { place }), ...(typeof r.photo === 'string' && (isFriend || r.photo_visibility === 'everyone') && { photo: r.photo }), ...(typeof r.xp === 'number' && { xp: r.xp }) };
+  return { handle: r.handle as string, name: r.name as string, ...(visible && { place }), ...(typeof r.photo === 'string' && (isFriend || r.photo_visibility === 'everyone') && { photo: r.photo }), ...(r.elite === true && { elite: true }), ...(typeof r.xp === 'number' && { xp: r.xp }) };
 };
 
 type Result = { response: Response; notes: Note[] };
@@ -416,7 +417,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
   ]);
   if (about.rows.length === 0) throw new Refused('unknown_handle', 404);
   return {
-    person: person({ ...about.rows[0], xp: awards.xp }, about.rows[0].close as boolean),
+    person: person({ ...about.rows[0], xp: awards.xp, elite: awards.elite }, about.rows[0].close as boolean),
     trophies: awards.trophies, medals: awards.medals,
   };
 }
@@ -437,11 +438,12 @@ async function loadAwards(id: string, query: Query, now: Date) {
     id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s),
     fastestKmS: r.km === null ? undefined : Number(r.km), note: '', source: r.source === 'gps' ? 'gps' : 'manual',
   }));
-  const trophies = trophyLevels(list, inBrazil(now), invited.ran);
+  const elite = isElite(invited.ran);
+  const trophies = { ...trophyLevels(list, inBrazil(now), invited.ran), ...(elite && eliteLevels(list)) };
   const medals = medalLevels(results);
   const xp = totalXp(trophies, medals, missionXp(list, missions, inBrazil(now)));
-  await query('UPDATE profiles SET xp = $2 WHERE id = $1 AND xp IS DISTINCT FROM $2', [id, xp]);
-  return { trophies, medals, xp, results, invited, missions };
+  await query('UPDATE profiles SET xp = $2, elite = $3 WHERE id = $1 AND (xp, elite) IS DISTINCT FROM ($2, $3)', [id, xp, elite]);
+  return { trophies, medals, xp, elite, results, invited, missions };
 }
 
 /** Quem entregou o código já disse sim: a amizade vale na hora. Devolve false se o convite não vale. */

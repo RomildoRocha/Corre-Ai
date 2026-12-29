@@ -26,7 +26,7 @@ import { colors, fonts } from '../../theme';
 export default function RunDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { runs, sync, saveRun, removeRun } = useStore();
-  const { social } = useSocial();
+  const { social, elite } = useSocial();
   const [track, setTrack] = useState<Track | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,8 +58,8 @@ export default function RunDetail() {
     );
   }
 
-  const medals = achievementsFrom(runs, run.id);
-  const losing = lossText(lossOf(runs, run.id, social?.missions ?? NO_HELPING));
+  const medals = achievementsFrom(runs, run.id, elite === true);
+  const losing = lossText(lossOf(runs, run.id, social?.missions ?? NO_HELPING, undefined, elite === true));
   const fastest = track ? Math.min(...track.splits) : 0;
   const slowest = track ? Math.max(...track.splits) : 0;
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
+import { isElite } from '../lib/elite';
 import type { Profile, Social } from '../lib/compete';
 import { useAction } from '../lib/social';
 import { inviteUrl, shareText } from '../lib/share';
@@ -37,7 +38,7 @@ export function InviteLink({ profile, code, invited }: { profile: Profile; code:
         <>
           {invited.joined > 0 && (
             <T>
-              {invited.joined === 1 ? '1 pessoa entrou' : `${invited.joined} pessoas entraram`} pelo seu convite. {invited.ran === 1 ? '1 já correu' : `${invited.ran} já correram`} com GPS e {invited.ran === 1 ? 'conta' : 'contam'} para o troféu Pelotão.
+              {invited.joined === 1 ? '1 pessoa entrou' : `${invited.joined} pessoas entraram`} pelo seu convite. {invited.ran === 1 ? '1 já correu' : `${invited.ran} já correram`} com GPS e {invited.ran === 1 ? 'conta' : 'contam'} para o troféu Pelotão{isElite(invited.ran) ? '' : ' e para a Elite'}.
             </T>
           )}
           <Button

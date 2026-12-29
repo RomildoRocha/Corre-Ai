@@ -3,12 +3,13 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Profile } from '../lib/compete';
 import { pickPhoto } from '../lib/photo';
-import { useAction } from '../lib/social';
+import { useAction, useSocial } from '../lib/social';
 import { Avatar } from './Avatar';
 import { Button, ErrorText, T } from './ui';
 
 /** Troca na hora, sem esperar o botão de salvar o perfil. */
 export function PhotoField({ profile }: { profile: Profile }) {
+  const { elite } = useSocial();
   const { run, busy, error, setError } = useAction();
   const [reading, setReading] = useState(false);
   const waiting = busy || reading;
@@ -25,7 +26,7 @@ export function PhotoField({ profile }: { profile: Profile }) {
   return (
     <View style={{ gap: 10 }}>
       <View style={styles.row}>
-        <Avatar name={profile.name} photo={profile.photo} size={104} />
+        <Avatar name={profile.name} photo={profile.photo} elite={elite === true} size={104} />
         <View style={{ flex: 1, gap: 8 }}>
           <Button kind="secondary" label={waiting ? 'Enviando' : profile.photo ? 'Trocar foto' : 'Escolher foto'} disabled={waiting} onPress={() => void choose()} />
           {profile.photo && <Button kind="danger" label="Remover foto" disabled={waiting} onPress={() => void run({ action: 'setPhoto', image: null })} />}

@@ -2,7 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg from 'react-native-svg';
 
-import { achievements, families, type Levels } from '../lib/achievements';
+import { achievements, eliteTrophies, families, type Levels } from '../lib/achievements';
 import { ART, medalArt, trophyArt, type Stage } from '../lib/art';
 import { LEVELS, medals } from '../lib/medals';
 import { colors, fonts } from '../theme';
@@ -11,6 +11,7 @@ import { T } from './ui';
 
 /** Tudo o que existe para ganhar. Um tipo novo entra na estante sozinho. */
 const TROPHIES = families(achievements([]));
+const ELITE = families(eliteTrophies([]));
 const MEDALS = medals([]);
 const BOX = { x: 0, y: 0, size: ART };
 
@@ -29,9 +30,12 @@ export const Medal = memo(function Medal({ id, level, size = 64, stage }: ArtPro
 type ShelfProps = { levels: Levels | null; onPick?: (id: string) => void; bleed?: boolean };
 
 /** Um lugar fixo para cada troféu que existe, sempre na mesma ordem. Null enquanto carrega. */
-export function TrophyShelf({ levels, onPick, bleed }: ShelfProps) {
+export const TrophyShelf = (props: ShelfProps) => <Trophies title="Troféus" perRow={4} list={TROPHIES} {...props} />;
+export const EliteShelf = (props: ShelfProps) => <Trophies title="Troféus da Elite" perRow={3} list={ELITE} {...props} />;
+
+function Trophies({ title, perRow, list, levels, onPick, bleed }: ShelfProps & { title: string; perRow: number; list: typeof TROPHIES }) {
   return (
-    <Shelf title="Troféus" perRow={4} bleed={bleed} slots={TROPHIES.map((goals) => {
+    <Shelf title={title} perRow={perRow} bleed={bleed} slots={list.map((goals) => {
       const { family } = goals[0];
       const level = levels?.[family] ?? 0;
       const best = goals[level - 1];

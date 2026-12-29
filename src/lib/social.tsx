@@ -4,13 +4,16 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Pro
 import { api, ApiError } from './api';
 import type { Competition, Group, People, PersonProfile, Reports, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
-import { saveShareRuns } from './storage';
+import { isElite } from './elite';
+import { loadInvited, saveInvited, saveShareRuns } from './storage';
 import { useStore } from './store';
 
 type SocialStore = {
   /** Null enquanto carrega, sem sincronização ou sem internet. */
   social: Social | null;
   failed: boolean;
+  /** Se a pessoa é da Elite. Null enquanto não dá para saber. */
+  elite: boolean | null;
   act: (action: SocialAction) => Promise<Social>;
   /** Sem texto, traz a lista de perfis públicos. */
   search: (text: string, offset?: number) => Promise<People>;
@@ -25,6 +28,11 @@ export function SocialProvider({ children }: PropsWithChildren) {
   const { code, lastAt } = sync;
   const [loaded, setLoaded] = useState<{ code: string; social: Social } | null>(null);
   const [failed, setFailed] = useState(false);
+
+  const [saved, setSaved] = useState<{ code: string; ran: number } | null | undefined>(undefined);
+  useEffect(() => {
+    loadInvited().catch(() => null).then(setSaved);
+  }, []);
 
   const act = useCallback(async (action: SocialAction) => {
     if (!code) throw new ApiError('unknown_code');
@@ -71,6 +79,13 @@ export function SocialProvider({ children }: PropsWithChildren) {
     else if (share !== null) void saveShareRuns(share).catch(() => undefined);
   }, [code, share]);
 
+  const known = loaded && loaded.code === code ? loaded.social.invited.ran : null;
+  useEffect(() => {
+    if (code && known !== null) void saveInvited(code, known).catch(() => undefined);
+  }, [code, known]);
+  // Sem internet, vale o que a nuvem disse da última vez.
+  const elite = known !== null ? isElite(known) : saved === undefined ? null : saved !== null && saved.code === code && isElite(saved.ran);
+
   // Parou de sincronizar aqui: este aparelho também para de receber avisos.
   useEffect(() => {
     if (!code) void turnOff().catch(() => undefined);
@@ -86,8 +101,8 @@ export function SocialProvider({ children }: PropsWithChildren) {
   }), [act, code]);
 
   const value = useMemo(
-    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, act, search, loadReports, loadPerson }),
-    [loaded, code, failed, act, search, loadReports, loadPerson],
+    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, elite, act, search, loadReports, loadPerson }),
+    [loaded, code, failed, elite, act, search, loadReports, loadPerson],
   );
   return <SocialContext value={value}>{children}</SocialContext>;
 }

@@ -4,6 +4,7 @@ import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleS
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import type { Prize, Size } from '../lib/celebrate';
+import type { PartyName } from '../lib/look';
 import { buzz, cheer, hush, prepare } from '../lib/cheer';
 import { checkPath, CHECKS, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
 import { ART, glintOf, medalArt, METAL_COLORS, trophyArt, type Stage as ArtStage } from '../lib/art';
@@ -46,23 +47,25 @@ type Props = {
   /** Do maior para o menor; o primeiro é o que aparece. */
   prizes: Prize[];
   sound: boolean;
+  /** O jeito da chuva de papel. */
+  party?: PartyName;
   onShare: () => void;
   onClose: () => void;
 };
 
-export function Celebration({ prizes, sound, onShare, onClose }: Props) {
+export function Celebration({ prizes, sound, party, onShare, onClose }: Props) {
   return (
     <Modal
       aria-label="Nova conquista" animationType={NATIVE ? 'fade' : 'none'} transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <StatusBar style={prizes[0].size === 'maxima' ? 'dark' : 'light'} />
-      <Stage prizes={prizes} sound={sound} onShare={onShare} onClose={onClose} />
+      <Stage prizes={prizes} sound={sound} party={party} onShare={onShare} onClose={onClose} />
     </Modal>
   );
 }
 
 const easeOut = Easing.out(Easing.quad);
 
-function Stage({ prizes, sound, onShare, onClose }: Props) {
+function Stage({ prizes, sound, party, onShare, onClose }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [prize, ...others] = prizes;
   const { size } = prize;
@@ -271,7 +274,7 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
           </View>
         </Animated.View>
       </Animated.View>
-      {phase === 'playing' && !calm && center !== null && <Confetti clock={clock} size={size} boom={boom} width={W} height={H} x={W / 2} y={center} />}
+      {phase === 'playing' && !calm && center !== null && <Confetti party={party} clock={clock} size={size} boom={boom} width={W} height={H} x={W / 2} y={center} />}
       <Animated.View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface, opacity: move.flash }]} />
     </Pressable>
   );

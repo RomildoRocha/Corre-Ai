@@ -1,6 +1,7 @@
 import { colors, fonts, NIGHT_LANE } from '../theme';
-import { achievements, families } from './achievements';
+import { achievements, eliteTrophies, families } from './achievements';
 import type { Shape } from './card';
+import { isEliteTrophy } from './elite';
 
 // Os troféus são esculturas: o próprio símbolo, em ouro, sobre um pedestal com o nível. As medalhas levam o símbolo gravado.
 // Tudo cabe em um quadrado de ART por ART, e cada símbolo, em um de 48 por 48.
@@ -10,6 +11,8 @@ export const ART = 164;
 /** Do mais claro, onde bate a luz, ao mais escuro, dos detalhes gravados. */
 type Metal = { light: string; mid: string; dark: string; deep: string };
 const GOLD: Metal = { light: '#FFE68A', mid: colors.finish, dark: '#E09A00', deep: '#9C5F00' };
+/** Azul esmaltado com a espessura em ouro, só dos troféus da Elite. */
+const ENAMEL: Metal = { light: colors.trackEmptyOnTrack, mid: colors.track, dark: '#E09A00', deep: '#9C5F00' };
 const SILVER: Metal = { light: '#F3F6FC', mid: '#B9C4D8', dark: '#8C99B3', deep: '#55617C' };
 const BRONZE: Metal = { light: '#F0BE92', mid: '#CD8549', dark: '#A4602B', deep: '#6B3A15' };
 /** O lugar vazio, à espera. */
@@ -98,6 +101,21 @@ const SYMBOLS = {
     parts: [{ d: 'M17.25 45c-5.4 0-5.4-5.9-2.7-12.98h18.9c1.35 8.26-1.35 12.98-9.45 12.98z' }, { d: 'M15.23 28.48c-4.73-9.44-6.08-25.96 7.42-25.96 12.15 0 13.5 14.16 10.13 25.96z' }],
     marks: [{ d: 'M11.85 22.58h24.3M10.5 16.68h27M10.5 10.78h27', width: 2.2 }],
   },
+  sol: {
+    foot: 46,
+    parts: [{ d: 'M24.0 1.0L27.8 8.0L34.5 3.8L34.3 11.7L42.2 11.5L38.0 18.2L45.0 22.0L38.0 25.8L42.2 32.5L34.3 32.3L34.5 40.2L27.8 36.0L24.0 43.0L20.2 36.0L13.5 40.2L13.7 32.3L5.8 32.5L10.0 25.8L3.0 22.0L10.0 18.2L5.8 11.5L13.7 11.7L13.5 3.8L20.2 8.0z' }, { d: 'M0 46c4-10 11-15 19-14 6 1 9 4 14 4 6 0 11 3 15 10z', edge: 2 }],
+    marks: [{ d: 'M14.500 25a10 10 0 1 1 19 0', width: 2.6, round: true }, { d: 'M9 42c4-4 8-5 12-4', width: 2.4, round: true }],
+  },
+  degraus: {
+    foot: 45,
+    parts: [{ d: 'M2 32h11v-9h11v-9h11V5h11v40H2z' }],
+    marks: [{ d: 'M8 40V37M19 40V28M30 40V19M41 40V10', width: 4 }],
+  },
+  ampulheta: {
+    foot: 46,
+    parts: [{ d: 'M10 8h28c0 9-4 12-10 16 6 4 10 7 10 16H10c0-9 4-12 10-16C14 20 10 17 10 8z' }, { d: 'M6 2h36v7H6zM6 39h36v7H6z', edge: 1.5 }],
+    marks: [{ d: 'M15 13h18c-1 4-5 6-9 9-4-3-8-5-9-9zM24 28c4 2 7 5 8 9H16c1-4 4-7 8-9z' }],
+  },
   estrela: { foot: 44, parts: [{ d: 'M24 2l6.5 14.5 15.5 1.6-11.6 10.5 3.3 15.400L24 36.1 10.3 44l3.3-15.400L2 18.100l15.5-1.600z' }], marks: [] },
 } satisfies Record<string, Symbol>;
 
@@ -105,12 +123,13 @@ const SYMBOLS = {
 const SYMBOL_OF: Record<string, Symbol> = {
   Passada: SYMBOLS.tenis, Fôlego: SYMBOLS.coracao, Estrada: SYMBOLS.estrada, Constância: SYMBOLS.calendario,
   Rodagem: SYMBOLS.painel, Largada: SYMBOLS.bandeira, Flecha: SYMBOLS.raio, Pelotão: SYMBOLS.grupo,
+  Aurora: SYMBOLS.sol, Crescente: SYMBOLS.degraus, Temporada: SYMBOLS.ampulheta,
   duelos: SYMBOLS.bastoes, seguidas: SYMBOLS.chama, revanche: SYMBOLS.volta, grupos: SYMBOLS.coroa, podio: SYMBOLS.podio, presenca: SYMBOLS.passo,
 };
 const symbolOf = (id: string): Symbol => SYMBOL_OF[id] ?? SYMBOLS.estrela;
 export const hasSymbol = (id: string): boolean => id in SYMBOL_OF;
 
-const LEVEL_NAMES = Object.fromEntries(families(achievements([])).map((goals) => [goals[0].family, goals.map((g) => g.level)]));
+const LEVEL_NAMES = Object.fromEntries(families([...achievements([]), ...eliteTrophies([])]).map((goals) => [goals[0].family, goals.map((g) => g.level)]));
 
 const LEAVES = 'M24 122c-7.8-0.38-12.62-6.77-10.23-13.58 6.4 0.19 11.21 6.58 10.23 13.58zM14 112c-6.56-4.23-7.54-12.17-2.07-16.87 5.45 3.36 6.42 11.3 2.07 16.87zM8 99c-4.39-6.46-2.18-14.15 4.69-16.34 3.7 5.22 1.49 12.91-4.69 16.34zM7 85c-1.92-7.57 2.79-14.04 9.99-13.75 1.7 6.17-3.01 12.64-9.99 13.75zM11 71c0.79-7.77 7.42-12.24 14.09-9.51-0.52 6.39-7.15 10.86-14.09 9.51zM116 122c7.8-0.38 12.62-6.77 10.23-13.58-6.4 0.19-11.21 6.58-10.23 13.58zM126 112c6.56-4.23 7.54-12.17 2.07-16.87-5.45 3.36-6.42 11.3-2.07 16.87zM132 99c4.39-6.46 2.18-14.15-4.69-16.34-3.7 5.22-1.49 12.91 4.69 16.34zM133 85c1.92-7.57-2.79-14.04-9.99-13.75-1.7 6.17 3.01 12.64 9.99 13.75zM129 71c-0.79-7.77-7.42-12.24-14.09-9.51 0.52 6.39 7.15 10.86 14.09 9.51z';
 const LEAVES_BEHIND = 'M24 122c-4.23 6.56-12.17 7.54-16.87 2.07 3.36-5.45 11.3-6.42 16.87-2.07zM14 112c-6.95 3.57-14.31 0.44-15.65-6.64 5.64-3.04 13 0.08 15.65 6.64zM8 99c-7.79 0.57-13.35-5.18-11.81-12.23 6.38-0.59 11.93 5.16 11.81 12.23zM7 85c-7.51-2.13-10.77-9.44-6.91-15.53 6.19 1.62 9.44 8.93 6.91 15.53zM11 71c-6.33-4.57-6.89-12.55-1.19-16.96 5.27 3.64 5.83 11.62 1.19 16.96zM116 122c4.23 6.56 12.17 7.54 16.87 2.07-3.36-5.45-11.3-6.42-16.87-2.07zM126 112c6.95 3.57 14.31 0.44 15.65-6.64-5.64-3.04-13 0.08-15.65 6.64zM132 99c7.79 0.57 13.35-5.18 11.81-12.23-6.38-0.59-11.93 5.16-11.81 12.23zM133 85c7.51-2.13 10.77-9.44 6.91-15.53-6.19 1.62-9.44 8.93-6.91 15.53zM129 71c6.33-4.57 6.89-12.55 1.19-16.96-5.27 3.64-5.83 11.62-1.19 16.96z';
@@ -167,7 +186,8 @@ export function trophyArt(family: string, step: number, place: Place, stage: Sta
   const names = LEVEL_NAMES[family] ?? [];
   const grade = gradeOf(step, names.length);
   const won = step > 0;
-  const metal = won ? GOLD : EMPTY;
+  const elite = isEliteTrophy(family);
+  const metal = !won ? EMPTY : elite ? ENAMEL : GOLD;
   const stand = won ? STANDS[stage] : { front: EMPTY.dark, side: EMPTY.deep, block: EMPTY.deep };
   const symbol = symbolOf(family);
   const tall = grade >= 3;
@@ -184,13 +204,13 @@ export function trophyArt(family: string, step: number, place: Place, stage: Sta
     // A espessura da escultura.
     ...flat(symbol, metal.deep, spot(5), s), ...flat(symbol, metal.dark, spot(2.5), s),
     piece({ d: 'M52 104h36l6 13H46z', fill: metal.dark }), piece({ d: 'M52 104h20l-6 13H46z', fill: metal.mid }),
-    ...engraved(symbol, metal, won ? '#8A5200' : EMPTY.deep, spot(0), s),
+    ...engraved(symbol, metal, !won ? EMPTY.deep : elite ? colors.finish : '#8A5200', spot(0), s),
     ...(stars ? [piece({ d: stars, fill: colors.finish })] : []),
     piece({ d: `M${46 - w} 116h${48 + 2 * w}l5 13H${41 - w}z`, fill: stand.front }), piece({ d: `M70 116h${24 + w}l5 13H70z`, fill: stand.side }),
     piece({ d: `M${37 - w} 129h${66 + 2 * w}v25H${37 - w}z`, fill: stand.block }),
     ...(tall ? [piece({ d: 'M27 153h86v7H27z', fill: stand.front })] : []),
     ...(won ? [
-      piece({ d: 'M50 132h40v19H50z', fill: metal.mid }), piece({ d: 'M50 132h36L68 151H50z', fill: metal.light }),
+      piece({ d: 'M50 132h40v19H50z', fill: GOLD.mid }), piece({ d: 'M50 132h36L68 151H50z', fill: GOLD.light }),
       { kind: 'text' as const, ...at(70, 147.5), color: colors.ink, anchor: 'middle' as const, parts: [{ text: names[step - 1] ?? '', size: 18 * k, font: fonts.number }] },
     ] : []),
   ];

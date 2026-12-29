@@ -1,4 +1,5 @@
-import { achievements, families, trophyLevels, type Levels } from './achievements';
+import { achievements, eliteLevels, eliteTrophies, families, trophyLevels, type Levels } from './achievements';
+import { ELITE_AT, isElite, isEliteTrophy } from './elite';
 import { LEVELS, medalLevels, medals, type Result } from './medals';
 import type { Run } from './types';
 import { missionsOf, missionXp, NO_HELPING, weekNumber, type Helping } from './weekly';
@@ -26,7 +27,9 @@ export type Prize = {
 export type Standing = { handle: string | null; trophies: Levels; medals: Levels; helping: Helping; missions: { week: number; done: number; xp: number } };
 
 const INVITES = 'Pelotão';
-const TROPHIES = families(achievements([]));
+const TROPHIES = families([...achievements([]), ...eliteTrophies([])]);
+/** O patamar do Pelotão que abre a Elite. */
+const ELITE_STEP = achievements([], undefined, ELITE_AT).filter((a) => a.family === INVITES && a.done).length;
 const MEDALS = medals([]);
 
 /** Os três últimos patamares são grandes, e o último é o maior. O primeiro é sempre comum. */
@@ -43,6 +46,9 @@ const TROPHY_WHY: Record<string, (short: string) => string> = {
   Rodagem: (s) => `Suas corridas já somam ${s.replace(' somados', '')}.`,
   Largada: (s) => (s === '1 corrida' ? 'Você gravou sua primeira corrida com GPS.' : `Você já gravou ${s} com GPS.`),
   Flecha: (s) => `Seu ritmo já faz ${s}.`,
+  Aurora: (s) => `Você já começou ${s}.`,
+  Crescente: (s) => `Você correu mais do que no mês anterior por ${s.replace(' em alta', '')}.`,
+  Temporada: (s) => `Você já teve ${s.replace(' no', ' ativos no')}.`,
   [INVITES]: (s) => `Você já trouxe ${s} para o Corre Aí.`,
 };
 const MEDAL_WHY: Record<string, (n: number) => string> = {
@@ -61,7 +67,7 @@ export function prizeOf(kind: PrizeKind, id: string, step: number): Prize | null
     const goal = goals?.[step - 1];
     if (!goals || !goal) return null;
     const why = TROPHY_WHY[id] ?? ((s: string) => `Você correu ${s}.`);
-    return { kind, id, step, steps: goals.map((g) => g.level), size: sizeOf(step, goals.length), name: goal.label, why: why(goal.short), xp: trophyXp(step) };
+    return { kind, id, step, steps: goals.map((g) => g.level), size: sizeOf(step, goals.length), name: goal.label, why: `${why(goal.short)}${id === INVITES && step === ELITE_STEP ? ' Agora você é da Elite.' : ''}`, xp: trophyXp(step, id) };
   }
   if (kind === 'medalha') {
     const medal = MEDALS.find((m) => m.id === id);
@@ -79,7 +85,8 @@ export function prizeOf(kind: PrizeKind, id: string, step: number): Prize | null
 
 /** Sem o perfil à mão, como na rua sem internet, o que veio da nuvem continua como estava. */
 export function standingNow(runs: Run[], cloud: { handle: string; results: Result[]; invited: number; helping: Helping } | null, last: Standing | null, date = new Date()): Standing {
-  const trophies = trophyLevels(runs, undefined, cloud?.invited);
+  const elite = cloud ? isElite(cloud.invited) : (last?.trophies[INVITES] ?? 0) >= ELITE_STEP;
+  const trophies = { ...trophyLevels(runs, undefined, cloud?.invited), ...(elite && eliteLevels(runs)) };
   const helping = cloud?.helping ?? last?.helping ?? NO_HELPING;
   const missions = { week: weekNumber(date), done: missionsOf(runs, helping, date).filter((m) => m.done).length, xp: missionXp(runs, helping, date) };
   if (cloud) return { handle: cloud.handle, trophies, medals: medalLevels(cloud.results), helping, missions };
@@ -96,15 +103,15 @@ const KIND: Record<PrizeKind, number> = { trofeu: 3, medalha: 2, missoes: 1, niv
 export function newPrizes(last: Standing, now: Standing, recorded: boolean): Prize[] {
   const sameProfile = last.handle === now.handle;
   const won: Prize[] = [];
-  const add = (kind: PrizeKind, before: Levels, after: Levels, xp: (step: number) => number, counts: (id: string) => boolean) => {
+  const add = (kind: PrizeKind, before: Levels, after: Levels, xp: (step: number, id: string) => number, counts: (id: string) => boolean) => {
     for (const [id, step] of Object.entries(after)) {
       const from = before[id] ?? 0;
       const prize = step > from && counts(id) ? prizeOf(kind, id, step) : null;
       // Quem pula patamares ganha o XP de todos.
-      if (prize) won.push({ ...prize, xp: Array.from({ length: step - from }, (_, i) => xp(from + i + 1)).reduce((a, b) => a + b, 0) });
+      if (prize) won.push({ ...prize, xp: Array.from({ length: step - from }, (_, i) => xp(from + i + 1, id)).reduce((a, b) => a + b, 0) });
     }
   };
-  add('trofeu', last.trophies, now.trophies, trophyXp, (id) => (id === INVITES ? sameProfile : recorded));
+  add('trofeu', last.trophies, now.trophies, trophyXp, (id) => (id === INVITES ? sameProfile : recorded && (!isEliteTrophy(id) || id in last.trophies)));
   add('medalha', last.medals, now.medals, medalXp, () => sameProfile);
   // As missões avançam ao gravar uma corrida ou ao reagir à de um amigo; as que vêm de outro aparelho não são novidade.
   const { week, done } = now.missions;

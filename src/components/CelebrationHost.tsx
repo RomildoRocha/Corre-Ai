@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { newPrizes, standingNow, takeRecorded, type Prize, type Standing } from '../lib/celebrate';
+import { useLook } from '../lib/look';
 import { useSession } from '../lib/session';
 import { useSocial } from '../lib/social';
 import { loadCelebrated, loadCelebrationSound, saveCelebrated } from '../lib/storage';
@@ -11,7 +12,8 @@ import { Celebration } from './Celebration';
 /** Compara o que a pessoa tem agora com o que já foi comemorado neste aparelho. Durante a gravação, espera. */
 export function CelebrationHost() {
   const { runs } = useStore();
-  const { social } = useSocial();
+  const { social, elite } = useSocial();
+  const look = useLook(elite === true);
   const { rec, ready } = useSession();
   // undefined até ler; null na primeira vez, quando nada é novidade.
   const last = useRef<Standing | null | undefined>(undefined);
@@ -47,7 +49,7 @@ export function CelebrationHost() {
   const [first] = party.prizes;
   return (
     <Celebration
-      prizes={party.prizes} sound={party.sound} onClose={close}
+      prizes={party.prizes} sound={party.sound} party={look.party} onClose={close}
       onShare={() => {
         close();
         if (first.kind === 'trofeu' && party.runId) router.push({ pathname: '/compartilhar/[id]', params: { id: party.runId, destaque: `${first.id}-${first.step}` } });

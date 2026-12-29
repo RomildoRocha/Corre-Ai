@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Avatar } from '../../components/Avatar';
-import { MedalShelf, TrophyShelf } from '../../components/Awards';
+import { EliteShelf, MedalShelf, TrophyShelf } from '../../components/Awards';
+import { EliteCard } from '../../components/EliteCard';
 import { Records } from '../../components/Insights';
 import { LevelProgress } from '../../components/Level';
 import { RunRow } from '../../components/RunRow';
 import { Button, Screen, T } from '../../components/ui';
 import { WeeksChart } from '../../components/WeeksChart';
-import { trophyLevels } from '../../lib/achievements';
+import { eliteLevels, trophyLevels } from '../../lib/achievements';
 import { medalLevels } from '../../lib/medals';
 import { useSocial } from '../../lib/social';
 import { newestFirst, weeklyTotals } from '../../lib/stats';
@@ -22,7 +23,7 @@ const LATEST = 3;
 
 export default function MyProfileScreen() {
   const { runs, goalM } = useStore();
-  const { social } = useSocial();
+  const { social, elite } = useSocial();
   const wide = useWindowDimensions().width >= 900;
   const [now] = useState(() => new Date());
   const profile = social?.profile;
@@ -35,7 +36,7 @@ export default function MyProfileScreen() {
       <View style={styles.head}>
         {profile && (
           <Pressable accessibilityRole="button" accessibilityLabel={profile.photo ? 'Trocar foto de perfil' : 'Colocar foto de perfil'} onPress={() => router.push('/editar-perfil')}>
-            <Avatar name={profile.name} photo={profile.photo} size={76} />
+            <Avatar name={profile.name} photo={profile.photo} elite={elite === true} size={76} />
           </Pressable>
         )}
         <View style={{ flex: 1 }}>
@@ -48,6 +49,8 @@ export default function MyProfileScreen() {
       <View style={wide ? styles.columns : styles.stack}>
         <View style={[styles.stack, wide && styles.column]}>
           <LevelProgress xp={totalXp(trophies, medals, missionXp(runs, social?.missions ?? NO_HELPING, now))} />
+          <EliteCard />
+          {elite && <EliteShelf levels={eliteLevels(runs)} onPick={openTrophy} />}
           <TrophyShelf levels={trophies} onPick={openTrophy} />
           <MedalShelf levels={medals} onPick={openTrophy} />
           {profile ? <Button kind="secondary" label="Editar perfil" onPress={() => router.push('/editar-perfil')} /> : (

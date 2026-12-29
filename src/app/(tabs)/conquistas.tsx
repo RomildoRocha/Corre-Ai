@@ -4,12 +4,13 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Medal, MedalShelf, Trophy, TrophyShelf } from '../../components/Awards';
+import { EliteShelf, Medal, MedalShelf, Trophy, TrophyShelf } from '../../components/Awards';
 import { LevelProgress } from '../../components/Level';
 import { Sheet } from '../../components/Sheet';
 import { streakLabel } from '../../components/Streak';
 import { Button, Screen, T } from '../../components/ui';
-import { achievements, families, trophyLevels, type Achievement } from '../../lib/achievements';
+import { achievements, eliteLevels, eliteTrophies, families, trophyLevels, type Achievement } from '../../lib/achievements';
+import { isEliteTrophy } from '../../lib/elite';
 import { formatFullDate } from '../../lib/format';
 import { LEVELS, medalLevels, medals, type Medal as MedalInfo } from '../../lib/medals';
 import { useSocial } from '../../lib/social';
@@ -19,24 +20,30 @@ import { missionXp, NO_HELPING, streakOf } from '../../lib/weekly';
 import { medalXp, totalXp, trophyXp } from '../../lib/xp';
 import { colors, fonts, NIGHT_LANE } from '../../theme';
 
+/** O que a estante da Elite mostra para quem ainda não entrou: os lugares vazios. */
+const NONE = {};
+
 export default function Achievements() {
   // Qual troféu ou medalha está aberto fica no endereço, para o Perfil abrir direto nele.
   const { tipo } = useLocalSearchParams<{ tipo?: string }>();
   const { runs } = useStore();
-  const { social } = useSocial();
-  const all = achievements(runs, undefined, social?.invited.ran);
+  const { social, elite } = useSocial();
+  const exclusive = eliteTrophies(runs);
+  const all = [...achievements(runs, undefined, social?.invited.ran), ...(elite ? exclusive : [])];
   const next = closest(all);
+  const own = eliteLevels(runs);
   const trophies = trophyLevels(runs, undefined, social?.invited.ran);
+  const counted = Object.values({ ...trophies, ...(elite && own) });
   const contests = medals(social?.results ?? []);
   const levels = medalLevels(social?.results ?? []);
   const streak = streakOf(runs, new Date()).count;
-  const family = tipo ? families(all).find((f) => f[0].family === tipo) : undefined;
+  const family = tipo ? families([...all, ...(elite ? [] : exclusive)]).find((f) => f[0].family === tipo) : undefined;
   const medal = contests.find((m) => m.id === tipo);
   const open = (next?: string) => router.setParams({ tipo: next });
   return (
     <Screen
       title="Conquistas" back={false} tab
-      hero={<Podium latest={latestAward(all, contests)} won={Object.values(trophies).filter((n) => n > 0).length} of={Object.keys(trophies).length} onPick={open} />}>
+      hero={<Podium latest={latestAward(all, contests)} won={counted.filter((n) => n > 0).length} of={counted.length} onPick={open} />}>
       {next.length > 0 && (
         <View style={{ gap: 10 }}>
           <T variant="heading">{next[0].progress > 0 ? 'Na reta final' : 'Por onde começar'}</T>
@@ -46,11 +53,15 @@ export default function Achievements() {
       <LevelProgress xp={totalXp(trophies, levels, missionXp(runs, social?.missions ?? NO_HELPING, new Date()))} />
       <TrophyShelf levels={trophies} onPick={open} bleed />
       <MedalShelf levels={levels} onPick={open} bleed />
+      <View style={{ gap: 10 }}>
+        <EliteShelf levels={elite ? own : NONE} onPick={open} bleed />
+        {elite === false && <T variant="soft">Só quem é da Elite ganha estes. <Link href="/elite" style={styles.inline}>Ver como entrar</Link></T>}
+      </View>
       <View style={{ gap: 8 }}>
         {streak > 0 && <Link href="/sequencia" style={styles.link}>{`${streak} ${streakLabel(streak)}`}</Link>}
         <T variant="soft">Toque em um troféu ou medalha para ver o que falta. Troféus contam só corridas gravadas com GPS, e medalhas, só competições com GPS em que os dois lados aceitaram.</T>
       </View>
-      {family && <TrophySheet levels={family} onClose={() => open()} />}
+      {family && <TrophySheet levels={family} locked={elite !== true && isEliteTrophy(family[0].family)} onClose={() => open()} />}
       {medal && <MedalSheet medal={medal} hasProfile={Boolean(social?.profile)} onClose={() => open()} />}
     </Screen>
   );
@@ -108,8 +119,10 @@ function NextTrophy({ trophy, onPress }: { trophy: Achievement; onPress: () => v
   );
 }
 
-function TrophySheet({ levels, onClose }: { levels: Achievement[]; onClose: () => void }) {
-  const best = levels.findLast((a) => a.done);
+function TrophySheet({ levels, locked, onClose }: { levels: Achievement[]; locked: boolean; onClose: () => void }) {
+  const best = locked ? undefined : levels.findLast((a) => a.done);
+  const { family } = levels[0];
+  const xp = (step: number) => (isEliteTrophy(family) ? null : trophyXp(step));
   const next = levels.find((a) => !a.done);
   const title = best?.label ?? levels[0].family;
   return (
@@ -118,19 +131,27 @@ function TrophySheet({ levels, onClose }: { levels: Achievement[]; onClose: () =
         <Trophy id={levels[0].family} level={best?.step ?? 0} size={104} />
         <View style={{ flex: 1 }}>
           <T variant="title">{title}</T>
-          <T variant="soft">{!best ? 'Ainda não conquistado' : best.run ? `Conquistado em ${formatFullDate(best.run.startedAt)}` : 'Conquistado'}</T>
+          <T variant="soft">{locked ? 'Troféu da Elite' : !best ? 'Ainda não conquistado' : best.run ? `Conquistado em ${formatFullDate(best.run.startedAt)}` : 'Conquistado'}</T>
         </View>
       </View>
-      {next ? (
+      {locked ? (
+        <View style={{ gap: 8 }}>
+          <T style={{ fontFamily: fonts.bodyMedium }}>{levels[0].detail}</T>
+          <T variant="soft">As corridas que você já gravou contam assim que você entrar na Elite.</T>
+        </View>
+      ) : next ? (
         <View style={{ gap: 8 }}>
           <T style={{ fontFamily: fonts.bodyMedium }}>{best ? 'Próximo' : 'Primeiro'}: {next.label}. {next.detail}</T>
           <Bar progress={next.progress} />
-          <T variant="soft">{next.left ? `Falta: ${next.left}. ` : ''}Vale {trophyXp(levels.indexOf(next) + 1)} XP.</T>
+          <T variant="soft">{next.left ? `Falta: ${next.left}. ` : ''}{xp(next.step) === null ? 'Os troféus da Elite não valem XP.' : `Vale ${xp(next.step)} XP.`}</T>
         </View>
       ) : <T style={{ fontFamily: fonts.bodyMedium }}>Você completou todos os níveis.</T>}
       <View>
-        {levels.map((a, i) => <Level key={a.id} level={a.level} text={a.short} xp={trophyXp(i + 1)} done={a.done} />)}
+        {levels.map((a) => <Level key={a.id} level={a.level} text={a.short} xp={xp(a.step)} done={a.done && !locked} />)}
       </View>
+      {(locked || family === 'Pelotão') && (
+        <Button label={family === 'Pelotão' ? 'O que o Pelotão II libera' : 'Conhecer a Elite'} onPress={() => { onClose(); router.push('/elite'); }} />
+      )}
       <Button kind="secondary" label="Fechar" onPress={onClose} />
     </Sheet>
   );
@@ -170,13 +191,13 @@ function Bar({ progress }: { progress: number }) {
   return <View style={styles.lane}><View style={[styles.done, { width: `${Math.floor(progress * 100)}%` }]} /></View>;
 }
 
-function Level({ level, text, xp, done }: { level: string; text: string; xp: number; done: boolean }) {
+function Level({ level, text, xp, done }: { level: string; text: string; xp: number | null; done: boolean }) {
   return (
     <View style={styles.level}>
       <T variant="number" style={{ minWidth: 60, fontSize: 22, lineHeight: 28, color: done ? colors.track : colors.inkSoft }}>{level}</T>
       <View style={{ flex: 1 }}>
         <T>{text[0].toUpperCase() + text.slice(1)}</T>
-        <T variant="soft">{xp} XP</T>
+        {xp !== null && <T variant="soft">{xp} XP</T>}
       </View>
       {done ? <T style={{ fontFamily: fonts.bodyBold }}>Conquistado</T> : <T variant="soft">Ainda não</T>}
     </View>
@@ -201,6 +222,7 @@ const styles = StyleSheet.create({
   nextText: { fontSize: 15, lineHeight: 20, color: colors.surface },
   nextPrize: { width: 76, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
+  inline: { color: colors.track, fontFamily: fonts.bodyBold },
   head: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   lane: { height: 12, backgroundColor: colors.line, borderRightWidth: 4, borderRightColor: colors.finish },
   done: { height: 12, backgroundColor: colors.track, borderTopRightRadius: 4, borderBottomRightRadius: 4 },

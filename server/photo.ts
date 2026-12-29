@@ -3,8 +3,8 @@ import { fail, isUuid, Refused, type Query } from './http';
 /** O app manda 400 por 400, que fica bem abaixo disso. */
 const MAX_BYTES = 200_000;
 
-/** Para juntar à consulta de um perfil `p`. */
-export const PHOTO = '(SELECT x.id FROM profile_photos x WHERE x.profile_id = p.id) AS photo, p.photo_visibility';
+/** O que o rosto da pessoa mostra, para juntar à consulta de um perfil `p`: a foto e a moldura da Elite. */
+export const PHOTO = '(SELECT x.id FROM profile_photos x WHERE x.profile_id = p.id) AS photo, p.photo_visibility, p.elite';
 
 /** Null tira a foto. Só entra JPEG, que é o que o app gera. */
 export async function setPhoto(value: unknown, id: string, query: Query): Promise<void> {

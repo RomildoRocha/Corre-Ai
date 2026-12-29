@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '../../components/Avatar';
-import { MedalShelf, TrophyShelf } from '../../components/Awards';
+import { EliteShelf, MedalShelf, TrophyShelf } from '../../components/Awards';
 import { CompetitionRow, metricValue } from '../../components/Competition';
 import { LevelProgress } from '../../components/Level';
 import { ManualSeal } from '../../components/ManualSeal';
@@ -13,6 +13,7 @@ import { Button, ConfirmButton, ErrorText, Screen, Stat, T } from '../../compone
 import type { Person, PersonProfile, Totals } from '../../lib/compete';
 import { formatDuration, formatKm } from '../../lib/format';
 import { errorText, useAction, useSocial } from '../../lib/social';
+import { fonts } from '../../theme';
 
 export default function PersonScreen() {
   const { handle } = useLocalSearchParams<{ handle: string }>();
@@ -50,14 +51,16 @@ export default function PersonScreen() {
   return (
     <Screen title={person.name}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <Avatar name={person.name} photo={person.photo} size={76} />
+        <Avatar name={person.name} photo={person.photo} elite={person.elite} size={76} />
         <View style={{ flex: 1 }}>
           <T variant="title" accessibilityRole="header">{person.name}</T>
           <T variant="soft">@{person.handle}</T>
+          {person.elite && <T style={{ fontFamily: fonts.bodyBold }}>É da Elite</T>}
           {person.place && <T variant="soft">{person.place}</T>}
         </View>
       </View>
       {(profile?.person.xp ?? person.xp) !== undefined && <LevelProgress xp={profile?.person.xp ?? person.xp ?? 0} />}
+      {profile?.person.elite && <EliteShelf levels={profile.trophies} />}
       <TrophyShelf levels={profile?.trophies ?? null} />
       <MedalShelf levels={profile?.medals ?? null} />
       <ErrorText>{loadError ?? error}</ErrorText>

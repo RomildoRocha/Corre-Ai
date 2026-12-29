@@ -33,6 +33,7 @@ const PRIVACY: Section[] = [
       'Seus amigos veem totais de distância, tempo, ritmo, número de corridas e a maior distância. Um selo mostra quantas corridas não vieram do GPS.',
       'Se você escolher aparecer, na tela Correr, seus amigos veem que você está correndo e há quanto tempo, e também a distância, o tempo, o ritmo, o dia e a hora das corridas dos últimos 14 dias. Eles podem reagir a essas corridas: você vê quem reagiu, e seus amigos veem só quantas reações a corrida tem. Começa desligado, e você desliga quando quiser.',
       'Quem pode abrir seu perfil vê seu nível, seu XP, seus troféus e suas medalhas, mas não as corridas nem as datas. São seus amigos e quem você deixa encontrar você em Editar perfil.',
+      'Quem é da Elite aparece com a moldura dourada na foto.',
       'Quem entra pelo seu link ou QR code de convite vira seu amigo na hora e passa a ver seus totais. Você pode trocar o link em Amigos, e o antigo deixa de funcionar.',
       'Quem participa de uma competição em grupo vê o nome, o @, o nível e os totais de quem aceitou participar, mesmo sem ser amigo.',
       'Um amigo pode competir com seus totais sem avisar você. Dá para desligar isso em Editar perfil.',
@@ -69,6 +70,15 @@ const TERMS: Section[] = [
       'Registre só corridas que você fez a pé. As rápidas demais para uma pessoa não contam para troféus e medalhas.',
       'Perfis que quebram as regras podem ser suspensos.',
       'Menores de 18 anos precisam da autorização de quem é responsável por eles.',
+    ],
+  },
+  {
+    title: 'Elite',
+    lines: [
+      'Entra na Elite quem tem 10 convidados que criaram o perfil pelo link e já gravaram uma corrida com GPS. É de graça.',
+      'Só contam pessoas de verdade. Contas criadas para somar convites podem ser suspensas, e a Elite de quem fez isso, encerrada.',
+      'Se um convidado apagar o perfil ou as corridas, ele deixa de contar. Os benefícios da Elite podem mudar.',
+      'O plano de treino é uma conta feita com as suas corridas. Ele não substitui um profissional de educação física nem um médico.',
     ],
   },
   {
