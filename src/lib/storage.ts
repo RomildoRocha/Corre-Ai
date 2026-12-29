@@ -112,8 +112,10 @@ export const loadPlan = () => read<PlanGoal | null>(PLAN, null);
 export const savePlan = (goal: PlanGoal | null) => write(PLAN, goal);
 
 /** Vale só para a conta deste código. */
-export const loadInvited = () => read<{ code: string; ran: number } | null>(INVITED, null);
-export const saveInvited = (code: string, ran: number) => write(INVITED, { code, ran });
+/** O que dá direito à Elite, como a nuvem disse da última vez. */
+export type Invited = { code: string; ran: number; until?: string | null };
+export const loadInvited = () => read<Invited | null>(INVITED, null);
+export const saveInvited = (invited: Invited) => write(INVITED, invited);
 
 export const loadDraft = () => read<Draft | null>(DRAFT, null);
 export const saveDraft = (draft: Draft) => write(DRAFT, draft);

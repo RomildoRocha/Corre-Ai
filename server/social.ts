@@ -12,6 +12,7 @@ import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } fr
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
 import { loadHelping } from './missions';
+import { grantElite, listElite, loadSupport, saveSupport } from './support';
 import { movePhoto, PHOTO, setPhoto } from './photo';
 import { cheer, loadFeed, pulse, react, shareRuns } from './live';
 import { VALID } from './valid';
@@ -68,6 +69,12 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
   try {
     if (body.action === 'search') return Response.json(await search(body, key, query));
     if (body.action === 'reports') return Response.json(await loadReports(key, query, admin));
+    if (body.action === 'administration') {
+      const me = await loadMe(key, query);
+      if (!me) throw new Refused('no_profile');
+      requireAdmin(me, admin);
+      return Response.json({ support: await loadSupport(query, true), elite: await listElite(query, now) });
+    }
     if (body.action === 'person') return Response.json(await loadPerson(body, key, query, now));
     if (body.action === 'live') {
       const me = await loadMe(key, query);
@@ -187,6 +194,14 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
       requireAdmin(me, admin);
       await query('DELETE FROM profile_photos USING profiles p WHERE profile_id = p.id AND p.handle = $1', [normalizeHandle(String(body.handle))]);
       return;
+    case 'grantElite':
+      requireAdmin(me, admin);
+      // Refaz a conta na hora, para a moldura aparecer ou sumir sem esperar a pessoa abrir o app.
+      await loadAwards(await grantElite(body.handle, body.months, query, now, notes), query, now);
+      return;
+    case 'saveSupport':
+      requireAdmin(me, admin);
+      return saveSupport(body.page, query);
     case 'setSuspended': {
       requireAdmin(me, admin);
       const handle = normalizeHandle(String(body.handle));
@@ -438,12 +453,14 @@ async function loadAwards(id: string, query: Query, now: Date) {
     id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s),
     fastestKmS: r.km === null ? undefined : Number(r.km), note: '', source: r.source === 'gps' ? 'gps' : 'manual',
   }));
-  const elite = isElite(invited.ran);
+  const granted = (await query('SELECT elite_until FROM profiles WHERE id = $1', [id])).rows[0]?.elite_until as string | null | undefined;
+  const eliteUntil = granted ? new Date(granted).toISOString() : null;
+  const elite = isElite(invited.ran, eliteUntil, now);
   const trophies = { ...trophyLevels(list, inBrazil(now), invited.ran), ...(elite && eliteLevels(list)) };
   const medals = medalLevels(results);
   const xp = totalXp(trophies, medals, missionXp(list, missions, inBrazil(now)));
   await query('UPDATE profiles SET xp = $2, elite = $3 WHERE id = $1 AND (xp, elite) IS DISTINCT FROM ($2, $3)', [id, xp, elite]);
-  return { trophies, medals, xp, elite, results, invited, missions };
+  return { trophies, medals, xp, elite, eliteUntil, results, invited, missions };
 }
 
 /** Quem entregou o código já disse sim: a amizade vale na hora. Devolve false se o convite não vale. */
@@ -550,17 +567,17 @@ async function createCompetition(body: Row, me: Me, query: Query, now: Date, not
 }
 
 async function loadState(key: string, query: Query, now: Date, admin: string): Promise<Social> {
-  const me = await loadMe(key, query);
+  const [me, support] = await Promise.all([loadMe(key, query), loadSupport(query).then((page) => page !== null)]);
   if (!me) {
     return {
       profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
-      openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0, missions: NO_HELPING,
+      openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0, missions: NO_HELPING, eliteUntil: null, support,
       shareRuns: null, running: [], feed: [], reactions: [],
     };
   }
 
   // Antes do resto, para os placares desta resposta já virem com o meu nível de agora.
-  const { results, invited, xp, missions } = await loadAwards(me.id, query, now);
+  const { results, invited, xp, missions, eliteUntil } = await loadAwards(me.id, query, now);
 
   // Dos outros, só saem somas e, de quem escolheu mostrar, as corridas recentes: nunca trajetos ou anotações.
   const isAdmin = admin !== '' && me.handle === admin;
@@ -633,6 +650,8 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     invited,
     xp,
     missions,
+    eliteUntil,
+    support,
     shareRuns: me.share_runs,
     ...live,
     inviteCode: (code.rows[0]?.invite_code as string | undefined) ?? null,

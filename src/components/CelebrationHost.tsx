@@ -34,7 +34,7 @@ export function CelebrationHost() {
   useEffect(() => {
     if (!free) return;
     const before = last.current ?? null;
-    const cloud = social?.profile ? { handle: social.profile.handle, results: social.results, invited: social.invited.ran, helping: social.missions } : null;
+    const cloud = social?.profile ? { handle: social.profile.handle, results: social.results, invited: social.invited.ran, eliteUntil: social.eliteUntil, helping: social.missions } : null;
     const now = standingNow(runs, cloud, before);
     const runId = takeRecorded(runs);
     if (JSON.stringify(now) === JSON.stringify(before)) return;

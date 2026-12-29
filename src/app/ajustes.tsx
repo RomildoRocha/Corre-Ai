@@ -12,6 +12,7 @@ import { parseBackup } from '../lib/backup';
 import { pickText, saveText } from '../lib/files';
 import { formatKmShort, parseKm } from '../lib/format';
 import { createBackup } from '../lib/storage';
+import { useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
 import { useAutoPause, useVoice } from '../lib/useSetting';
 import { APP_VERSION } from '../lib/update';
@@ -19,6 +20,7 @@ import { colors, fonts } from '../theme';
 
 export default function Settings() {
   const { runs, goalM, setGoal, importBackup } = useStore();
+  const { social } = useSocial();
   const [goal, setGoalText] = useState(formatKmShort(goalM));
   const [voice, changeVoice] = useVoice();
   const [autoPause, changeAutoPause] = useAutoPause();
@@ -81,6 +83,11 @@ export default function Settings() {
         <Button kind="secondary" label={Platform.OS === 'web' ? 'Baixar backup' : 'Guardar backup'} disabled={runs.length === 0} onPress={download} />
         <Button kind="secondary" label="Importar backup" onPress={restore} />
       </View>
+      {social?.support && (
+        <Link href="/apoiar" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>
+          Apoiar o Corre Aí
+        </Link>
+      )}
       <Link href="/privacidade" style={{ color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 }}>
         Privacidade e termos de uso
       </Link>

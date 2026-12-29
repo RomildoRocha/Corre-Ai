@@ -84,8 +84,10 @@ export function prizeOf(kind: PrizeKind, id: string, step: number): Prize | null
 }
 
 /** Sem o perfil à mão, como na rua sem internet, o que veio da nuvem continua como estava. */
-export function standingNow(runs: Run[], cloud: { handle: string; results: Result[]; invited: number; helping: Helping } | null, last: Standing | null, date = new Date()): Standing {
-  const elite = cloud ? isElite(cloud.invited) : (last?.trophies[INVITES] ?? 0) >= ELITE_STEP;
+export function standingNow(runs: Run[], cloud: { handle: string; results: Result[]; invited: number; eliteUntil?: string | null; helping: Helping } | null, last: Standing | null, date = new Date()): Standing {
+  const elite = cloud
+    ? isElite(cloud.invited, cloud.eliteUntil, date)
+    : (last?.trophies[INVITES] ?? 0) >= ELITE_STEP || Object.keys(last?.trophies ?? {}).some(isEliteTrophy);
   const trophies = { ...trophyLevels(runs, undefined, cloud?.invited), ...(elite && eliteLevels(runs)) };
   const helping = cloud?.helping ?? last?.helping ?? NO_HELPING;
   const missions = { week: weekNumber(date), done: missionsOf(runs, helping, date).filter((m) => m.done).length, xp: missionXp(runs, helping, date) };

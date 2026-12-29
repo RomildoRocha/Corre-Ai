@@ -2,10 +2,10 @@ import { router, type Href } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { api, ApiError } from './api';
-import type { Competition, Group, People, PersonProfile, Reports, Social, SocialAction } from './compete';
+import type { Administration, Competition, Group, People, PersonProfile, Reports, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
 import { isElite } from './elite';
-import { loadInvited, saveInvited, saveShareRuns } from './storage';
+import { loadInvited, saveInvited, saveShareRuns, type Invited } from './storage';
 import { useStore } from './store';
 
 type SocialStore = {
@@ -18,6 +18,7 @@ type SocialStore = {
   /** Sem texto, traz a lista de perfis públicos. */
   search: (text: string, offset?: number) => Promise<People>;
   loadReports: () => Promise<Reports>;
+  loadAdministration: () => Promise<Administration>;
   loadPerson: (handle: string) => Promise<PersonProfile>;
 };
 
@@ -29,7 +30,7 @@ export function SocialProvider({ children }: PropsWithChildren) {
   const [loaded, setLoaded] = useState<{ code: string; social: Social } | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const [saved, setSaved] = useState<{ code: string; ran: number } | null | undefined>(undefined);
+  const [saved, setSaved] = useState<Invited | null | undefined>(undefined);
   useEffect(() => {
     loadInvited().catch(() => null).then(setSaved);
   }, []);
@@ -50,6 +51,11 @@ export function SocialProvider({ children }: PropsWithChildren) {
   const loadReports = useCallback(async () => {
     if (!code) throw new ApiError('unknown_code');
     return (await api(code, 'POST', '/social', { action: 'reports' })) as Reports;
+  }, [code]);
+
+  const loadAdministration = useCallback(async () => {
+    if (!code) throw new ApiError('unknown_code');
+    return (await api(code, 'POST', '/social', { action: 'administration' })) as Administration;
   }, [code]);
 
   const loadPerson = useCallback(async (handle: string) => {
@@ -80,11 +86,12 @@ export function SocialProvider({ children }: PropsWithChildren) {
   }, [code, share]);
 
   const known = loaded && loaded.code === code ? loaded.social.invited.ran : null;
+  const until = loaded && loaded.code === code ? loaded.social.eliteUntil : null;
   useEffect(() => {
-    if (code && known !== null) void saveInvited(code, known).catch(() => undefined);
-  }, [code, known]);
+    if (code && known !== null) void saveInvited({ code, ran: known, until }).catch(() => undefined);
+  }, [code, known, until]);
   // Sem internet, vale o que a nuvem disse da última vez.
-  const elite = known !== null ? isElite(known) : saved === undefined ? null : saved !== null && saved.code === code && isElite(saved.ran);
+  const elite = known !== null ? isElite(known, until) : saved === undefined ? null : saved !== null && saved.code === code && isElite(saved.ran, saved.until);
 
   // Parou de sincronizar aqui: este aparelho também para de receber avisos.
   useEffect(() => {
@@ -101,8 +108,8 @@ export function SocialProvider({ children }: PropsWithChildren) {
   }), [act, code]);
 
   const value = useMemo(
-    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, elite, act, search, loadReports, loadPerson }),
-    [loaded, code, failed, elite, act, search, loadReports, loadPerson],
+    () => ({ social: loaded && loaded.code === code ? loaded.social : null, failed, elite, act, search, loadReports, loadAdministration, loadPerson }),
+    [loaded, code, failed, elite, act, search, loadReports, loadAdministration, loadPerson],
   );
   return <SocialContext value={value}>{children}</SocialContext>;
 }
@@ -129,6 +136,7 @@ const MESSAGES: Record<string, string> = {
   unknown_handle: 'Não encontramos esse @. Confira com a pessoa.',
   short_search: 'Digite pelo menos 3 letras.',
   bad_photo: 'Não foi possível usar essa foto. Tente com outra.',
+  invalid_support: 'Confira a chave Pix, o nome, a cidade e as metas. Por segurança, a chave não pode ser um CPF.',
   self: 'Esse é o seu próprio @.',
   bad_invite: 'Este convite não vale mais. Peça um link novo para a pessoa.',
   suspended: 'Seu perfil está suspenso e não pode enviar pedidos de amizade.',

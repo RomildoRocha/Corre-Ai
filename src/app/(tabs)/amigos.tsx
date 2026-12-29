@@ -81,6 +81,7 @@ function FriendsHome({ social }: { social: Social }) {
           Seu perfil está suspenso por causa de uma denúncia. Ele não aparece na lista nem na busca e não pode enviar pedidos. Suas corridas e seus amigos continuam aqui.
         </T>
       )}
+      {social.openReports !== null && <Link href="/administrar" style={styles.link}>Administrar Elite e apoio</Link>}
       {social.openReports !== null && (
         <Link href="/denuncias" style={styles.link}>
           {social.openReports > 0 ? `Denúncias (${social.openReports})` : 'Denúncias'}

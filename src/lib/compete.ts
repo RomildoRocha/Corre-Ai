@@ -1,4 +1,5 @@
 import type { Result } from './medals';
+import type { SupportPage } from './support';
 import type { Helping } from './weekly';
 
 export type Metric = 'distance' | 'time' | 'pace' | 'general';
@@ -107,6 +108,10 @@ export type Social = {
   invited: { joined: number; ran: number };
   xp: number;
   missions: Helping;
+  /** Até quando vale a Elite dada por quem administra; null se não houve. */
+  eliteUntil: string | null;
+  /** Se a página de apoio está aberta. */
+  support: boolean;
   /** Se meus amigos veem quando corro e minhas corridas recentes; null enquanto não respondi. */
   shareRuns: boolean | null;
   running: Running[];
@@ -118,12 +123,18 @@ export type Social = {
 /** O que aparece no perfil de alguém. Só os níveis, nunca as corridas que os trouxeram. */
 export type PersonProfile = { person: Person; trophies: Record<string, number>; medals: Record<string, number> };
 
+export type EliteGrant = { handle: string; name: string; until: string };
+export type Administration = { support: SupportPage | null; elite: EliteGrant[] };
+
 export type SocialAction =
   | { action: 'state' }
   | ({ action: 'saveProfile'; invite?: string } & Omit<Profile, 'photo'>)
   /** JPEG em base64; null tira a foto. */
   | { action: 'setPhoto'; image: string | null }
   | { action: 'removePhoto'; handle: string }
+  /** Só para quem administra. Zero meses encerra. */
+  | { action: 'grantElite'; handle: string; months: number }
+  | { action: 'saveSupport'; page: SupportPage }
   | { action: 'acceptInvite'; code: string }
   | { action: 'renewInvite' }
   | { action: 'shareRuns'; share: boolean }

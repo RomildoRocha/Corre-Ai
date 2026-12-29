@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
-import { leaderOf, metersToLead, normalizeHandle, rank, resultText, standing, type Person, type PersonProfile, type Profile, type Social, type SocialAction } from '../src/lib/compete';
+import { leaderOf, metersToLead, normalizeHandle, rank, resultText, standing, type Administration, type Person, type PersonProfile, type Profile, type Social, type SocialAction } from '../src/lib/compete';
 import { isValid, PACE_LIMITS } from '../src/lib/valid';
 import { finishedGroupNotes } from './groups';
 import { cleanLive } from './live';
@@ -11,6 +11,7 @@ import { deliver, parseSubscription, sendToApp, type Note } from './push';
 import { servePhoto } from './photo';
 import { finishedNotes, recordFinished, recordResults } from './results';
 import { handleSocial } from './social';
+import { serveSupport } from './support';
 import { handleSync } from './sync';
 import { VALID } from './valid';
 
@@ -616,6 +617,42 @@ it('dez convidados que correram abrem a Elite, que aparece para os amigos e não
   expect(xp).toBe(8);
   await ok(guests[0], { action: 'deleteProfile' });
   expect(await seenBy()).toMatchObject({ elite: undefined, aurora: undefined, friend: undefined });
+});
+
+it('só quem administra dá Elite pelo @, com prazo, e cuida da página de apoio', async () => {
+  await db.exec("UPDATE profiles SET handle = 'dona' WHERE handle = 'caio'");
+  await befriend();
+  const page = { open: false, key: '123e4567-e12b-12d1-a456-426655440000', name: 'Dona', city: 'Recife', raisedCents: 500, goals: [{ title: 'Loja', detail: '', cents: 1000 }] };
+  for (const action of [{ action: 'grantElite', handle: 'ana', months: 3 }, { action: 'saveSupport', page }, { action: 'administration' }] as SocialAction[]) {
+    expect(await refused(ANA, action)).toBe('forbidden');
+  }
+  notes = [];
+  await ok(CAIO, { action: 'grantElite', handle: '@Ana', months: 3 });
+  expect(notes).toMatchObject([{ title: 'Você é da Elite', body: expect.stringContaining('27 de março de 2027') }]);
+  // Os amigos veem a moldura na hora, e o segundo apoio soma ao primeiro.
+  expect((await ok(BIA, { action: 'state' })).friends[0].elite).toBe(true);
+  await ok(CAIO, { action: 'grantElite', handle: 'ana', months: 1 });
+  expect((await ok(ANA, { action: 'state' })).eliteUntil).toBe('2027-04-27T15:00:00.000Z');
+  expect(await refused(CAIO, { action: 'grantElite', handle: 'ninguem', months: 3 })).toBe('unknown_handle');
+  expect(await refused(CAIO, { action: 'grantElite', handle: 'ana', months: 999 })).toBe('invalid_body');
+
+  // Passado o prazo, some; encerrar tira na hora.
+  await ok(ANA, { action: 'state' }, new Date('2027-05-01T12:00:00Z'));
+  expect((await ok(BIA, { action: 'state' })).friends[0].elite).toBeUndefined();
+  await ok(ANA, { action: 'state' });
+  const admin = async () => (await (await call(CAIO, { action: 'administration' } as unknown as SocialAction)).json()) as Administration;
+  expect((await admin()).elite.map((g) => g.handle)).toEqual(['ana']);
+  await ok(CAIO, { action: 'grantElite', handle: 'ana', months: 0 });
+  expect(await admin()).toEqual({ support: null, elite: [] });
+  expect((await ok(BIA, { action: 'state' })).friends[0].elite).toBeUndefined();
+
+  // Fechada, só quem administra vê.
+  const seen = async () => ((await (await serveSupport(new Request('https://x/'), query)).json()) as { page: unknown }).page;
+  await ok(CAIO, { action: 'saveSupport', page });
+  expect([await seen(), (await ok(ANA, { action: 'state' })).support, (await admin()).support]).toEqual([null, false, page]);
+  await ok(CAIO, { action: 'saveSupport', page: { ...page, open: true } });
+  expect([await seen(), (await ok(ANA, { action: 'state' })).support]).toEqual([{ ...page, open: true }, true]);
+  expect(await refused(CAIO, { action: 'saveSupport', page: { ...page, key: '12345678909' } })).toBe('invalid_support');
 });
 
 it('o XP aparece para amigos e nos placares, e some para quem ainda não abriu o app', async () => {

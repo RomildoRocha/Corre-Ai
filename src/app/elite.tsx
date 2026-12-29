@@ -6,7 +6,9 @@ import { EliteLane } from '../components/EliteCard';
 import { InviteLink } from '../components/InviteLink';
 import { Button, Screen, T } from '../components/ui';
 import { eliteLevels, eliteTrophies, families } from '../lib/achievements';
-import { ELITE_AT } from '../lib/elite';
+import { ELITE_AT, isElite } from '../lib/elite';
+import { formatFullDate } from '../lib/format';
+import { formatMoney, SUPPORT_CENTS, SUPPORT_MONTHS } from '../lib/support';
 import { useSocial } from '../lib/social';
 import { useStore } from '../lib/store';
 import { colors, fonts } from '../theme';
@@ -25,6 +27,8 @@ export default function EliteScreen() {
   const { runs } = useStore();
   const own = eliteLevels(runs);
   const ran = social?.invited.ran ?? 0;
+  // Quem chegou ao Pelotão II não perde a Elite quando o prazo do apoio acaba.
+  const until = isElite(ran) ? null : social?.eliteUntil;
   return (
     <Screen title="Elite">
       <View style={styles.top}>
@@ -34,10 +38,12 @@ export default function EliteScreen() {
         <T accessibilityRole="header" style={styles.title}>{elite ? 'Você é da Elite' : 'Elite'}</T>
         <T style={styles.text}>
           {elite
-            ? 'Você trouxe gente para correr, e isso liberou tudo o que está aqui embaixo.'
+            ? until
+              ? `Tudo o que está aqui embaixo é seu até ${formatFullDate(until)}. Com ${ELITE_AT} convidados que já correram, passa a ser sem prazo.`
+              : 'Tudo o que está aqui embaixo é seu.'
             : `Para quem traz gente para correr. Quando ${ELITE_AT} pessoas criarem o perfil pelo seu link e gravarem uma corrida com GPS, você ganha o troféu Pelotão II e entra de graça.`}
         </T>
-        {!elite && social?.profile && (
+        {(!elite || until) && social?.profile && (
           <View style={{ alignSelf: 'stretch', gap: 4 }}>
             <EliteLane ran={ran} />
             <T style={styles.text}>{ran === 0 ? 'Nenhum convidado correu ainda.' : ran === 1 ? `1 de ${ELITE_AT} convidados já correu.` : `${ran} de ${ELITE_AT} convidados já correram.`}</T>
@@ -59,6 +65,16 @@ export default function EliteScreen() {
             : <View key={title} style={styles.benefit}>{content}</View>;
         })}
       </View>
+
+      {social?.support && (
+        <View style={{ gap: 12 }}>
+          <View style={{ gap: 4 }}>
+            <T variant="heading">Apoiar o Corre Aí</T>
+            <T variant="soft">Um Pix a partir de {formatMoney(SUPPORT_CENTS)} ajuda a manter o app e dá {SUPPORT_MONTHS} meses de Elite.</T>
+          </View>
+          <Button kind="secondary" label="Ver como apoiar" onPress={() => router.push('/apoiar')} />
+        </View>
+      )}
 
       {social?.profile && social.inviteCode
         ? <InviteLink profile={social.profile} code={social.inviteCode} invited={social.invited} />
