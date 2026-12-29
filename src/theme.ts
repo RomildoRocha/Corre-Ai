@@ -21,9 +21,6 @@ export const colors = {
   finishSoft: '#FFEFB8',
   /** Marcas apagadas sobre o amarelo. */
   finishDeep: '#E2A900',
-  /** Medalhas; o ouro é o amarelo da chegada. */
-  bronze: '#C27A3E',
-  silver: '#A9B4C9',
   danger: '#B3261E',
 };
 
@@ -33,3 +30,6 @@ export const fonts = {
   bodyBold: 'Barlow_600SemiBold',
   number: 'BarlowCondensed_700Bold',
 };
+
+/** As raias da pista sobre o azul-escuro. */
+export const NIGHT_LANE = '#1D3A8C';

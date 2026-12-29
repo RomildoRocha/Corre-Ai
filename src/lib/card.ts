@@ -1,5 +1,6 @@
 import { colors, fonts } from '../theme';
 import type { Achievement } from './achievements';
+import { medalArt, trophyArt, type Stage } from './art';
 import type { Prize } from './celebrate';
 import { formatDuration, formatFullDate, formatKm, formatPace } from './format';
 import { projectTrack } from './geo';
@@ -14,7 +15,7 @@ export type Shape =
   | { kind: 'rect'; x: number; y: number; w: number; h: number; fill: string; opacity?: number; r?: number }
   /** Degradê de cima para baixo. */
   | { kind: 'gradient'; y: number; h: number; stops: { at: number; color: string; opacity: number }[] }
-  | { kind: 'path'; d: string; x?: number; y?: number; scale?: number; fill?: string; stroke?: string; width?: number; round?: boolean }
+  | { kind: 'path'; d: string; x?: number; y?: number; scale?: number; fill?: string; stroke?: string; width?: number; round?: boolean; /** Só aparece dentro deste contorno. */ clip?: string }
   | { kind: 'circle'; x: number; y: number; r: number; fill: string }
   | { kind: 'text'; x: number; y: number; color: string; anchor?: 'start' | 'middle' | 'end'; parts: { text: string; size: number; font: string; dx?: number }[] };
 
@@ -45,12 +46,11 @@ const ON_PANEL: Layout[] = ['faixa', 'placar', 'moldura', 'ficha'];
 
 export type Highlight = {
   id: string; title: string; detail: string;
-  /** O nível na taça. */
-  level?: string;
-  /** No lugar da taça, um disco com este número. */
+  /** A família e o nível do troféu. */
+  trophy?: { id: string; step: number };
+  /** No lugar do troféu, um disco com este número. */
   number?: string;
-  /** Cor da medalha. */
-  color?: string;
+  medal?: { id: string; step: number };
   /** Os três certos das missões da semana. */
   checks?: boolean;
 };
@@ -59,7 +59,7 @@ export type Highlight = {
 export function highlights(run: Run, runs: Run[], trophies: Achievement[]): Highlight[] {
   const records = runs.length < 2 ? [] : personalRecords(runs).filter((r) => r.run.id === run.id);
   return [
-    ...trophies.map((t) => ({ id: t.id, title: t.label, detail: t.short, level: t.level })),
+    ...trophies.map((t) => ({ id: t.id, title: t.label, detail: t.short, trophy: { id: t.family, step: t.step } })),
     ...records.map((r) => ({
       id: r.label,
       title: r.kind === 'distance' ? 'Minha maior distância' : r.kind === 'pace' ? 'Meu melhor ritmo'
@@ -120,7 +120,7 @@ export function buildCard(o: CardOptions): Shape[] {
    */
   const badge = (h: Highlight, x: number, y: number) => {
     if (o.background !== 'none') out.push({ kind: 'rect', x: x - 16, y: y - 112, w: badgeWidth(h) + 48, h: 128, r: 20, fill: colors.ink, opacity: 0.65 });
-    drawAward(out, h, x, y - 100, 100, main);
+    drawAward(out, h, x - 4, y - 106, 116, main);
     text(h.title, x + 124, y - 46, 60);
     label(h.detail, x + 124, y - 2);
   };
@@ -276,7 +276,7 @@ export function buildCard(o: CardOptions): Shape[] {
       const y = bottom - 90;
       if (highlight) {
         const middle = (top + y) / 2 + (o.invite ? 60 : 0);
-        drawAward(out, highlight, W / 2 - 180, middle - 330, 360, main);
+        drawAward(out, highlight, W / 2 - 225, middle - 420, 450, main);
         text(highlight.title, W / 2, middle + 165, Math.min(140, 900 / widthOf(highlight.title)), { anchor: 'middle' });
         text(highlight.detail, W / 2, middle + 235, 52, { font: fonts.bodyMedium, color: soft, anchor: 'middle' });
       }
@@ -321,8 +321,12 @@ export function buildPrizeCard(prize: Prize, format: Format): Shape[] {
   mark(out, MARGIN, top - 20, 70, line);
   out.push({ kind: 'text', x: MARGIN + 88, y: top + 36, color: line, parts: [{ text: 'Corre Aí', size: 64, font: fonts.number }] });
   const label = prize.steps[prize.step - 1];
-  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { level: label } : prize.kind === 'nivel' ? { number: label } : prize.kind === 'missoes' ? { checks: true } : { color: [colors.bronze, colors.silver, colors.finish][prize.step - 1] };
-  drawAward(out, { id: prize.id, title: prize.name, detail: prize.why, ...award }, W / 2 - 230, middle - 400, 460, line, gold);
+  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { trophy: prize } : prize.kind === 'nivel' ? { number: label } : prize.kind === 'missoes' ? { checks: true } : { medal: prize };
+  // Ouro sobre o amarelo não aparece: no maior nível, a peça vem diante de um disco escuro.
+  const piece = prize.kind === 'trofeu' || prize.kind === 'medalha';
+  if (gold && piece) out.push({ kind: 'circle', x: W / 2, y: middle - 205, r: 285, fill: colors.ink });
+  const size = piece ? 480 : 460;
+  drawAward(out, { id: prize.id, title: prize.name, detail: prize.why, ...award }, W / 2 - size / 2, middle - (piece ? 445 : 400), size, line, gold, gold || prize.size === 'grande' ? 'ink' : 'track');
   // A frase da medalha tem duas partes.
   const lines = prize.kind === 'medalha' ? prize.why.split(/(?<=\.) /) : [prize.why];
   out.push({ kind: 'text', x: W / 2, y: middle + 240, color: line, anchor: 'middle', parts: [{ text: prize.name, size: Math.min(160, 900 / widthOf(prize.name)), font: fonts.number }] });
@@ -339,19 +343,12 @@ function mark(out: Shape[], x: number, y: number, size: number, color: string): 
   out.push({ kind: 'path', d: FINISH, ...at, stroke: colors.finish, width: FINISH_WIDTH });
 }
 
-/** Taça com o nível para troféus; medalha para recordes. */
-function drawAward(out: Shape[], h: Highlight, x: number, y: number, size: number, line: string, onGold = false): void {
+/** A escultura ou a medalha da conquista; recordes levam a medalha da estrela. */
+function drawAward(out: Shape[], h: Highlight, x: number, y: number, size: number, line: string, onGold = false, stage: Stage = line === colors.ink ? 'light' : 'ink'): void {
   const at = { x, y, scale: size / 48 };
-  const inner = line === colors.ink && !onGold ? colors.finish : line;
   const disc = onGold ? colors.surface : colors.finish;
-  if (h.level) {
-    out.push({ kind: 'path', d: 'M12 9H4c0 9 3 13 10 14M36 9h8c0 9-3 13-10 14', ...at, stroke: inner, width: 3 });
-    out.push({ kind: 'path', d: 'M24 32v7M14 43h20', ...at, stroke: inner, width: 5 });
-    out.push({ kind: 'path', d: 'M11 4h26v13c0 10-5 16-13 16S11 27 11 17z', ...at, fill: disc, stroke: onGold ? line : undefined, width: onGold ? 3 : undefined });
-    out.push({
-      kind: 'text', x: x + size / 2, y: y + size * 0.47, color: colors.ink, anchor: 'middle',
-      parts: [{ text: h.level, size: size * (h.level.length > 2 ? 0.33 : 0.4), font: fonts.number }],
-    });
+  if (h.trophy) {
+    out.push(...trophyArt(h.trophy.id, h.trophy.step, { x, y, size }, stage));
   } else if (h.number) {
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.46, fill: line });
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.41, fill: disc });
@@ -363,10 +360,7 @@ function drawAward(out: Shape[], h: Highlight, x: number, y: number, size: numbe
       out.push({ kind: 'path', d: checkPath(c.x, c.y), ...at, stroke: colors.ink, width: 1.8 });
     }
   } else {
-    if (h.color) out.push({ kind: 'circle', x: x + size / 2, y: y + size * 0.65, r: size * 0.35, fill: line });
-    out.push({ kind: 'path', d: 'M14 2h20l-6 18h-8z', ...at, fill: line });
-    out.push({ kind: 'circle', x: x + size / 2, y: y + size * 0.65, r: size * 0.31, fill: h.color ?? colors.finish });
-    out.push({ kind: 'path', d: 'M24 22.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6-4.5-4.2 6.1-.7z', ...at, fill: colors.ink });
+    out.push(...medalArt(h.medal?.id ?? 'recorde', h.medal?.step ?? 3, { x, y, size }, stage));
   }
 }
 

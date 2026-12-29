@@ -1,4 +1,5 @@
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { Link, router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -16,7 +17,7 @@ import { closest, latestAward, missing, type Latest } from '../../lib/shine';
 import { useStore } from '../../lib/store';
 import { missionXp, NO_HELPING, streakOf } from '../../lib/weekly';
 import { medalXp, totalXp, trophyXp } from '../../lib/xp';
-import { colors, fonts } from '../../theme';
+import { colors, fonts, NIGHT_LANE } from '../../theme';
 
 export default function Achievements() {
   // Qual troféu ou medalha está aberto fica no endereço, para o Perfil abrir direto nele.
@@ -59,12 +60,13 @@ export default function Achievements() {
 function Podium({ latest, won, of, onPick }: { latest: Latest | null; won: number; of: number; onPick: (id: string) => void }) {
   const insets = useSafeAreaInsets();
   const framed = useWindowDimensions().width >= 600;
+  const focused = useIsFocused();
   const plate = (
     <>
       <View style={styles.award}>
         {latest?.kind === 'medalha'
-          ? <Medal level={latest.step} size={200} />
-          : <Trophy level={latest?.level} size={208} look={latest ? { line: colors.track, fill: colors.surface } : { line: colors.finishDeep, fill: colors.finish }} />}
+          ? <Medal id={latest.id} level={latest.step} size={236} stage="ink" />
+          : <Trophy id={latest?.id ?? 'Largada'} level={latest?.step ?? 0} size={236} stage="ink" />}
       </View>
       <View style={styles.plate}>
         <T maxFontSizeMultiplier={1.2} style={styles.plateName}>{latest?.name ?? 'Seu primeiro troféu'}</T>
@@ -75,14 +77,15 @@ function Podium({ latest, won, of, onPick }: { latest: Latest | null; won: numbe
   );
   return (
     <View style={[styles.podium, framed ? styles.framed : { paddingTop: insets.top + 14 }]}>
+      {focused && !framed && <StatusBar style="light" />}
       <View style={styles.floor}>
         <Svg width="100%" height="100%" viewBox="0 0 390 178" preserveAspectRatio="none" aria-hidden>
-          <Path d="M0 2.500H390M127 0L-145 178M161 0L25 178M195 0V178M229 0L365 178M263 0L535 178" fill="none" stroke={colors.surface} strokeWidth={5} />
+          <Path d="M0 2.500H390M127 0L-145 178M161 0L25 178M195 0V178M229 0L365 178M263 0L535 178" fill="none" stroke={NIGHT_LANE} strokeWidth={5} />
         </Svg>
       </View>
       <View style={styles.podiumHead}>
-        <T variant="title" accessibilityRole="header">Conquistas</T>
-        <T style={{ fontFamily: fonts.bodyBold }}>{won} de {of} troféus</T>
+        <T variant="title" accessibilityRole="header" style={{ color: colors.surface }}>Conquistas</T>
+        <T style={{ fontFamily: fonts.bodyBold, color: colors.surface }}>{won} de {of} troféus</T>
       </View>
       {latest
         ? <Pressable accessibilityRole="button" accessibilityLabel={`Conquista mais nova: ${latest.name}. ${latest.why}${latest.when ? `, em ${latest.when}` : ''}`} onPress={() => onPick(latest.id)} style={styles.center}>{plate}</Pressable>
@@ -100,7 +103,7 @@ function NextTrophy({ trophy, onPress }: { trophy: Achievement; onPress: () => v
         <T style={styles.nextName}>{trophy.label}</T>
         <T style={styles.nextText}>{missing(trophy)}</T>
       </View>
-      <View style={styles.nextPrize}><Trophy level={trophy.level} size={46} look={{ line: colors.surface, fill: colors.track }} /></View>
+      <View style={styles.nextPrize}><Trophy id={trophy.family} level={0} size={62} /></View>
     </Pressable>
   );
 }
@@ -112,7 +115,7 @@ function TrophySheet({ levels, onClose }: { levels: Achievement[]; onClose: () =
   return (
     <Sheet label={title} onClose={onClose}>
       <View style={styles.head}>
-        <Trophy level={best?.level} size={64} />
+        <Trophy id={levels[0].family} level={best?.step ?? 0} size={104} />
         <View style={{ flex: 1 }}>
           <T variant="title">{title}</T>
           <T variant="soft">{!best ? 'Ainda não conquistado' : best.run ? `Conquistado em ${formatFullDate(best.run.startedAt)}` : 'Conquistado'}</T>
@@ -140,7 +143,7 @@ function MedalSheet({ medal, hasProfile, onClose }: { medal: MedalInfo; hasProfi
   return (
     <Sheet label={title} onClose={onClose}>
       <View style={styles.head}>
-        <Medal level={level} size={64} />
+        <Medal id={medal.id} level={level} size={104} />
         <View style={{ flex: 1 }}>
           <T variant="title">{title}</T>
           <T variant="soft">{medal.detail}</T>
@@ -181,15 +184,15 @@ function Level({ level, text, xp, done }: { level: string; text: string; xp: num
 }
 
 const styles = StyleSheet.create({
-  podium: { overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 26, backgroundColor: colors.finish },
+  podium: { overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 26, backgroundColor: colors.ink },
   framed: { marginTop: 20, paddingTop: 20, borderRadius: 24 },
   podiumHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 },
   floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 178 },
   center: { alignItems: 'center' },
   award: { paddingTop: 14 },
-  plate: { alignItems: 'center', marginTop: 14, paddingHorizontal: 22, paddingVertical: 12, backgroundColor: colors.ink },
-  plateName: { fontFamily: fonts.number, fontSize: 38, lineHeight: 42, textAlign: 'center', color: colors.surface },
-  plateText: { fontSize: 15, lineHeight: 21, textAlign: 'center', color: colors.surface },
+  plate: { alignItems: 'center', marginTop: 14, paddingHorizontal: 22, paddingVertical: 12, backgroundColor: colors.finish },
+  plateName: { fontFamily: fonts.number, fontSize: 38, lineHeight: 42, textAlign: 'center' },
+  plateText: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   lanes: { marginHorizontal: -20, gap: 5 },
   next: { flexDirection: 'row', backgroundColor: colors.track },
   nextLane: { flex: 1, minHeight: 66, justifyContent: 'center', paddingLeft: 20, paddingRight: 10, paddingVertical: 9, borderRightWidth: 7, borderRightColor: colors.finish },

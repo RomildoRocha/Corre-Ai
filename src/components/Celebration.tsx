@@ -6,9 +6,10 @@ import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'rea
 import type { Prize, Size } from '../lib/celebrate';
 import { buzz, cheer, hush, prepare } from '../lib/cheer';
 import { checkPath, CHECKS, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
-import { colors, fonts } from '../theme';
-import { MEDAL_COLORS } from './Awards';
+import { ART, glintOf, medalArt, METAL_COLORS, trophyArt, type Stage as ArtStage } from '../lib/art';
+import { colors, fonts, NIGHT_LANE } from '../theme';
 import { Confetti } from './Confetti';
+import { Shapes } from './Shapes';
 import { T } from './ui';
 
 // Uma volta na pista desenha o C, e quando ela fecha o prêmio chega. Os sons em assets/sons têm estes mesmos tempos, em ms.
@@ -17,7 +18,6 @@ const TIMES: Record<Size, { lap: number; boom: number; text: number; end: number
   grande: { lap: 1900, boom: 2150, text: 2550, end: 8000 },
   maxima: { lap: 2700, boom: 3150, text: 3650, end: 11500 },
 };
-const NIGHT_LANE = '#1D3A8C';
 const LOOKS: Record<Size, { text: string; lane: string; ray: string; rayOpacity: number; line: string; fill: string; chip: string; chipText: string; button: string; buttonText: string }> = {
   comum: {
     text: colors.surface, lane: colors.trackEmptyOnTrack, ray: colors.surface, rayOpacity: 0.1, line: colors.surface, fill: colors.finish,
@@ -37,7 +37,6 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 /** Raios e arco do C, para saber o comprimento de cada raia. */
 const LANE_LENGTHS = [84, 130, 176].map((r) => (r * (360 - 84) * Math.PI) / 180);
-const CUP = 'M11 4h26v13c0 10-5 16-13 16S11 27 11 17z';
 const RAYS = Array.from({ length: 14 }, (_, i) => {
   const edge = (a: number) => `${(700 * Math.cos(a)).toFixed(0)} ${(700 * Math.sin(a)).toFixed(0)}`;
   return `M0 0L${edge((i * Math.PI) / 7 - 0.11)}L${edge((i * Math.PI) / 7 + 0.11)}z`;
@@ -184,7 +183,8 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
   }, [clock, big, boom, lap, text, later, tick, ready, look.rayOpacity]);
 
   const ring = Math.max(130, Math.min(W * 0.5, 220, H * 0.27));
-  const prizeSize = ring * (prize.kind === 'missoes' ? 1.05 : max ? 0.72 : big ? 0.68 : 0.62);
+  const piece = prize.kind === 'trofeu' || prize.kind === 'medalha';
+  const prizeSize = ring * (piece ? (big ? 1 : 0.92) : prize.kind === 'missoes' ? 1.05 : max ? 0.72 : big ? 0.68 : 0.62);
   const past = big ? prize.steps.slice(Math.max(0, prize.step - 7), prize.step - 1) : [];
   const [center, setCenter] = useState<number | null>(null);
   const nameSize = max ? 58 : big ? 52 : 44;
@@ -228,12 +228,14 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
           {past.map((label, i) => (
             <Animated.View key={label} style={[StyleSheet.absoluteFill, styles.center, move.past(i, past.length)]}>
               {prize.kind === 'medalha'
-                ? <View style={{ width: ring * 0.24, height: ring * 0.24, borderRadius: ring, backgroundColor: MEDAL_COLORS[i] }} />
+                ? <View style={{ width: ring * 0.24, height: ring * 0.24, borderRadius: ring, backgroundColor: METAL_COLORS[i] }} />
                 : <T allowFontScaling={false} style={{ fontFamily: fonts.number, fontSize: ring * 0.24, lineHeight: ring * 0.28, color: colors.surface }}>{label}</T>}
             </Animated.View>
           ))}
           <Animated.View style={[StyleSheet.absoluteFill, styles.center, { transform: [{ scale: Animated.multiply(move.prize, breath) }, { rotate: move.tilt }] }]}>
-            <PrizeArt prize={prize} size={prizeSize} line={look.line} fill={look.fill} shine={shine} />
+            {/* Ouro sobre o amarelo não aparece: no maior nível, a peça vem diante de um disco escuro. */}
+            {max && piece && <View style={{ position: 'absolute', width: ring * 1.16, height: ring * 1.16, borderRadius: ring, backgroundColor: colors.ink }} />}
+            <View><PrizeArt prize={prize} size={prizeSize} line={look.line} fill={look.fill} stage={big ? 'ink' : 'track'} shine={shine} /></View>
           </Animated.View>
         </View>
         <View style={styles.words} accessible accessibilityLiveRegion="polite" accessibilityLabel={`Nova conquista: ${prize.name}. ${prize.why}${prize.xp > 0 ? ` Mais ${prize.xp} XP.` : ''}`}>
@@ -283,45 +285,39 @@ function Layer({ opacity, children }: { opacity: Animated.AnimatedNode; children
   );
 }
 
-/** A mesma taça e a mesma medalha da tela Conquistas, nas cores do palco. */
-function PrizeArt({ prize, size, line, fill, shine }: { prize: Prize; size: number; line: string; fill: string; shine: Animated.Value }) {
-  const label = prize.steps[prize.step - 1];
-  const text = (y: number, fontSize: number) => (
-    <SvgText x={24} y={y} textAnchor="middle" fontFamily={fonts.number} fontSize={fontSize} fill={colors.ink}>{label}</SvgText>
-  );
-  const glint = (
-    <G clipPath="url(#premio)">
-      <AnimatedRect x={shine.interpolate({ inputRange: [0, 1], outputRange: [-14, 60] })} y={-6} width={9} height={60} fill={colors.surface} fillOpacity={0.75} transform="skewX(-9)" />
-    </G>
-  );
+/** O mesmo troféu e a mesma medalha da tela Conquistas, com um brilho que passa por cima. */
+function PrizeArt({ prize, size, line, fill, stage, shine }: { prize: Prize; size: number; line: string; fill: string; stage: ArtStage; shine: Animated.Value }) {
+  const { kind, id, step } = prize;
+  if (kind === 'trofeu' || kind === 'medalha') {
+    const place = { x: 0, y: 0, size: ART };
+    const { parts, x, y, scale } = glintOf(kind, id);
+    const wide = kind === 'trofeu' ? 48 : 140;
+    return (
+      <Svg width={size} height={size} viewBox={`0 0 ${ART} ${ART}`}>
+        <Shapes shapes={kind === 'trofeu' ? trophyArt(id, step, place, stage) : medalArt(id, step, place, stage)} width={ART} height={ART} />
+        <Defs>{parts.map((d, i) => <ClipPath key={i} id={`brilho${i}`}><Path d={d} /></ClipPath>)}</Defs>
+        <G transform={`translate(${x} ${y}) scale(${scale})`}>
+          {parts.map((_, i) => (
+            <G key={i} clipPath={`url(#brilho${i})`}>
+              <AnimatedRect x={shine.interpolate({ inputRange: [0, 1], outputRange: [-wide * 0.3, wide * 1.3] })} y={-6} width={wide * 0.18} height={wide * 1.3} fill={colors.surface} fillOpacity={0.75} transform="skewX(-9)" />
+            </G>
+          ))}
+        </G>
+      </Svg>
+    );
+  }
   return (
     <Svg width={size} height={size} viewBox="0 0 48 48">
-      <Defs><ClipPath id="premio">{prize.kind === 'trofeu' ? <Path d={CUP} /> : <Circle cx={24} cy={prize.kind === 'medalha' ? 29 : 24} r={prize.kind === 'medalha' ? 13 : 20} />}</ClipPath></Defs>
-      {prize.kind === 'trofeu' && (
+      {kind === 'nivel' ? (
         <>
-          <Path d="M12 9H4c0 9 3 13 10 14M36 9h8c0 9-3 13-10 14" fill="none" stroke={line} strokeWidth={3} />
-          <Path d="M24 32v7M14 43h20" stroke={line} strokeWidth={5} />
-          <Path d={CUP} fill={fill} stroke={line} strokeWidth={3} />
-          {glint}
-          {text(23, label.length > 2 ? 16 : 18)}
-        </>
-      )}
-      {prize.kind === 'medalha' && (
-        <>
-          <Path d="M14 0h20l-6 18h-8z" fill={line} />
-          <Circle cx={24} cy={29} r={14} fill={MEDAL_COLORS[prize.step - 1]} stroke={line} strokeWidth={3} />
-          {fill === colors.surface && <Circle cx={24} cy={29} r={10.5} fill="none" stroke={colors.surface} strokeWidth={4} />}
-          {glint}
-        </>
-      )}
-      {prize.kind === 'nivel' && (
-        <>
+          <Defs><ClipPath id="premio"><Circle cx={24} cy={24} r={20} /></ClipPath></Defs>
           <Circle cx={24} cy={24} r={21} fill={fill} stroke={line} strokeWidth={3} />
-          {glint}
-          {text(35, 33)}
+          <G clipPath="url(#premio)">
+            <AnimatedRect x={shine.interpolate({ inputRange: [0, 1], outputRange: [-14, 60] })} y={-6} width={9} height={60} fill={colors.surface} fillOpacity={0.75} transform="skewX(-9)" />
+          </G>
+          <SvgText x={24} y={35} textAnchor="middle" fontFamily={fonts.number} fontSize={33} fill={colors.ink}>{prize.steps[step - 1]}</SvgText>
         </>
-      )}
-      {prize.kind === 'missoes' && CHECKS.map(({ x, y }) => (
+      ) : CHECKS.map(({ x, y }) => (
         <G key={x}>
           <Circle cx={x} cy={y} r={7} fill={fill} stroke={line} strokeWidth={1.2} />
           <Path d={checkPath(x, y)} fill="none" stroke={colors.ink} strokeWidth={1.8} />

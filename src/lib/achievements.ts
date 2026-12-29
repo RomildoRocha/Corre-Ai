@@ -9,6 +9,8 @@ export type Achievement = {
   label: string;
   family: string;
   level: string;
+  /** O mesmo nível em número, a partir de 1. */
+  step: number;
   detail: string;
   /** A meta em poucas palavras, para a estante do perfil. */
   short: string;
@@ -50,7 +52,7 @@ export function achievements(runs: Run[], now = new Date(), invited = 0): Achiev
       let best = 0;
       const run = ordered.find((r) => (best = Math.max(best, value(r))) >= target) ?? null;
       return {
-        id: `${name}-${i + 1}`, family: name, level: ROMAN[i], label: `${name} ${ROMAN[i]}`, detail, short, run, done: run !== null,
+        id: `${name}-${i + 1}`, family: name, level: ROMAN[i], step: i + 1, label: `${name} ${ROMAN[i]}`, detail, short, run, done: run !== null,
         progress: run ? 1 : Math.min(1, (current ?? best) / target),
         left: run ? null : left?.(target - (current ?? best)) ?? null,
       };
@@ -67,7 +69,7 @@ export function achievements(runs: Run[], now = new Date(), invited = 0): Achiev
   const invites = (goals: number[]): Achievement[] => goals.map((n, i) => {
     const people = n === 1 ? '1 convidado' : `${n === 1000 ? '1.000' : n} convidados`;
     return {
-      id: `Pelotão-${i + 1}`, family: 'Pelotão', level: ROMAN[i], label: `Pelotão ${ROMAN[i]}`, short: people, run: null, done: invited >= n,
+      id: `Pelotão-${i + 1}`, family: 'Pelotão', level: ROMAN[i], step: i + 1, label: `Pelotão ${ROMAN[i]}`, short: people, run: null, done: invited >= n,
       detail: `Tenha ${people} pelo seu link que já ${n === 1 ? 'gravou' : 'gravaram'} uma corrida com GPS.`, progress: Math.min(1, invited / n),
       left: invited >= n ? null : `${n - invited} ${n - invited === 1 ? 'convidado' : 'convidados'}`,
     };

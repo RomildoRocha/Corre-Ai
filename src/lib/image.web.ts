@@ -49,6 +49,7 @@ export async function drawCard(shapes: Shape[], format: Format, photo: string | 
         const path = new Path2D(s.d);
         c.translate(s.x ?? 0, s.y ?? 0);
         c.scale(s.scale ?? 1, s.scale ?? 1);
+        if (s.clip) c.clip(new Path2D(s.clip));
         if (s.fill) {
           c.fillStyle = s.fill;
           c.fill(path);

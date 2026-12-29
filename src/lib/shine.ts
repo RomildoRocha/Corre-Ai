@@ -10,8 +10,6 @@ export type Latest = {
   id: string;
   /** O patamar, a partir de 1. */
   step: number;
-  /** Só nos troféus, em romanos. */
-  level?: string;
   name: string;
   why: string;
   /** O dia, por extenso; null no Pelotão, que não tem data. */
@@ -27,7 +25,7 @@ export function latestAward(all: Achievement[], medals: Medal[]): Latest | null 
     if (!best) continue;
     // O Pelotão depende dos convidados e não tem data: só aparece se for o único.
     won.push({
-      kind: 'trofeu', id: best.family, step, level: best.level, name: best.label, at: best.run ? Date.parse(best.run.startedAt) : 0,
+      kind: 'trofeu', id: best.family, step, name: best.label, at: best.run ? Date.parse(best.run.startedAt) : 0,
       why: best.short[0].toUpperCase() + best.short.slice(1), when: best.run ? formatFullDate(best.run.startedAt) : null,
     });
   }
