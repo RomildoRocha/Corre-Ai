@@ -72,7 +72,27 @@ it('só junta duas contas com o sim da pessoa', async () => {
   await sync(PHONE, ['local'], true);
   await sync((await entered({ token: token('ana') }))!, ['a']);
   expect(await reason(await enter({ token: token('ana') }, PHONE))).toEqual([409, 'other_account']);
-  expect(ids(await sync((await entered({ token: token('ana'), join: true }, PHONE))!, ['local']))).toEqual(['a', 'local']);
+  expect(await entered({ token: token('ana'), join: true }, PHONE)).toBeNull();
+  expect(ids(await sync(PHONE))).toEqual(['a', 'local']);
+});
+
+it('ao juntar, fica a conta que tem o perfil', async () => {
+  await sync(PHONE, ['velha'], true);
+  await db.query(`INSERT INTO profiles (key_hash, handle, name) VALUES ($1, 'ana', 'Ana')`, [createHash('sha256').update(PHONE).digest('hex')]);
+  const app = (await entered({ token: token('ana') }))!;
+  const other = (await entered({ token: token('ana') }))!;
+  // Conta Google ainda vazia: não há o que perguntar.
+  expect(await entered({ token: token('ana') }, PHONE)).toBeNull();
+  for (const code of [PHONE, app, other]) expect(ids(await sync(code))).toEqual(['velha']);
+  // Conta Google já com corridas e sem perfil.
+  await handleEnter(new Request('https://x', { method: 'DELETE', headers: auth(PHONE) }), query, 'app', keys, now);
+  const third = (await entered({ token: token('ana') }))!;
+  await sync(third, ['nova', 'velha']);
+  expect(await reason(await enter({ token: token('ana') }, PHONE))).toEqual([409, 'other_account']);
+  expect(await entered({ token: token('ana'), join: true }, PHONE)).toBeNull();
+  for (const code of [PHONE, app, third]) expect(await sync(code)).toMatchObject({ google: true, records: [{}, {}] });
+  expect((await db.query('SELECT handle FROM profiles')).rows).toEqual([{ handle: 'ana' }]);
+  expect((await db.query('SELECT 1 FROM sync_accounts')).rows).toHaveLength(1);
 });
 
 it('não pergunta nada quando a conta do aparelho está vazia', async () => {

@@ -70,7 +70,7 @@ function Entering({ answer }: { answer?: string }) {
       {step === 'done' && (
         <>
           <T accessibilityLiveRegion="polite">
-            {runs.length > 0 ? `Você tem ${count} na nuvem. ` : ''}As próximas serão guardadas sozinhas. Em outro celular, é só entrar com a mesma conta Google.
+            {runs.length > 0 ? `Você tem ${count} na nuvem. As próximas serão guardadas sozinhas.` : 'Esta conta ainda não tem corridas. As que você gravar serão guardadas sozinhas.'} Em outro celular, é só entrar com a mesma conta Google.
           </T>
           {home('Ir para o início')}
         </>
@@ -78,7 +78,7 @@ function Entering({ answer }: { answer?: string }) {
       {step === 'ask' && (
         <>
           <T>
-            Esta conta Google já guarda corridas de outra conta do Corre Aí. Se você juntar, este aparelho passa a usar aquela conta, com o perfil e os amigos dela, e {runs.length === 1 ? 'a corrida daqui vai' : 'as corridas daqui vão'} para lá.
+            Esta conta Google já guarda corridas de outra conta do Corre Aí. Se você juntar, as corridas das duas ficam em uma só. Se as duas tiverem perfil, fica o da conta Google, com os amigos dele.
           </T>
           <View style={{ gap: 12 }}>
             <Button label="Juntar" onPress={() => void enter(true)} />

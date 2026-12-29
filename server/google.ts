@@ -73,6 +73,29 @@ const exists = async (query: Query, key: string | null) =>
   key !== null && (await query('SELECT 1 FROM sync_accounts WHERE key_hash = $1', [key])).rows.length > 0;
 const newCode = () => codeFromBytes(randomBytes(CODE_LENGTH));
 
+/** O que há em uma conta, para decidir qual fica quando duas se juntam. */
+async function usage(query: Query, key: string): Promise<{ used: boolean; profile: boolean; google: boolean }> {
+  const { rows } = await query(
+    `SELECT EXISTS (SELECT 1 FROM sync_runs WHERE key_hash = $1 AND NOT deleted) AS runs,
+       EXISTS (SELECT 1 FROM profiles WHERE key_hash = $1) AS profile, EXISTS (SELECT 1 FROM google_accounts WHERE key_hash = $1) AS google`,
+    [key],
+  );
+  const { runs, profile, google } = rows[0];
+  return { used: runs === true || profile === true, profile: profile === true, google: google === true };
+}
+
+/** Leva as corridas e os códigos de uma conta para a outra. Os aparelhos da antiga continuam funcionando sem perceber. */
+async function absorb(query: Query, from: string, to: string): Promise<void> {
+  await query(
+    `INSERT INTO sync_runs (key_hash, id, updated_at, deleted, run, track)
+     SELECT $2, id, updated_at, deleted, run, track FROM sync_runs WHERE key_hash = $1
+     ON CONFLICT (key_hash, id) DO UPDATE SET track = COALESCE(sync_runs.track, excluded.track) WHERE NOT sync_runs.deleted`,
+    [from, to],
+  );
+  await query('UPDATE sync_aliases SET key_hash = $2 WHERE key_hash = $1', [from, to]);
+  await query('INSERT INTO sync_aliases (code_hash, key_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING', [from, to]);
+}
+
 /** `code` é o que o aparelho passa a usar; null quando ele já está na conta certa. */
 export type Entered = { code: string | null };
 
@@ -101,17 +124,19 @@ async function enter(req: Request, query: Query, clientId: string, keys: Keys, n
     if (!account) throw new Refused('google_failed', 401);
   }
   if (account === mine) return { code: null };
-  // A conta que o aparelho criou sozinho e ninguém usou não tem o que juntar.
-  const unused = mine !== null && (await query(
-    `DELETE FROM sync_accounts a WHERE key_hash = $1
-       AND NOT EXISTS (SELECT 1 FROM sync_runs r WHERE r.key_hash = a.key_hash)
-       AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.key_hash = a.key_hash)
-       AND NOT EXISTS (SELECT 1 FROM google_accounts g WHERE g.key_hash = a.key_hash)
-     RETURNING 1`,
-    [mine],
-  )).rows.length > 0;
-  // As corridas deste aparelho vão para a outra conta: só com o sim da pessoa.
-  if (mine && !unused && body?.join !== true) throw new Refused('other_account');
+  if (mine) {
+    const [here, there] = await Promise.all([usage(query, mine), usage(query, account)]);
+    // As corridas de uma conta vão para a outra: só com o sim da pessoa. Conta vazia não tem o que juntar.
+    if (here.used && there.used && body?.join !== true) throw new Refused('other_account');
+    // Fica a conta que tem perfil, para ninguém perder os amigos. Se as duas têm, vale a do Google.
+    if (here.used && !there.profile && !here.google) {
+      await absorb(query, account, mine);
+      await query('INSERT INTO google_accounts (sub, key_hash) VALUES ($1, $2) ON CONFLICT (sub) DO UPDATE SET key_hash = excluded.key_hash', [sub, mine]);
+      await query('DELETE FROM sync_accounts WHERE key_hash = $1', [account]);
+      return { code: null };
+    }
+    if (!here.used && !here.google) await query('DELETE FROM sync_accounts WHERE key_hash = $1', [mine]);
+  }
   const code = newCode();
   await query('INSERT INTO sync_aliases (code_hash, key_hash) VALUES ($1, $2)', [hashCode(code), account]);
   return { code };
