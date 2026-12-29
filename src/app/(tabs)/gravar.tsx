@@ -24,7 +24,7 @@ const GPS_ERRORS: Record<GpsError, string> = {
 };
 
 export default function Record() {
-  const { addRun } = useStore();
+  const { addRun, cloud } = useStore();
   const { rec, ready, background, accuracy, here, gpsError, cheers, kmStartMs } = useSession();
   const { social } = useSocial();
   const running = rec.status === 'running';
@@ -174,7 +174,10 @@ export default function Record() {
         {rec.status === 'paused' && !doubt && !resting && (
           <>
             {measured ? (
-              <Button label="Salvar corrida" onPress={save} />
+              <>
+                <Button label="Salvar corrida" onPress={save} />
+                {cloud === 'cloud' && <T variant="soft">Dá para salvar sem internet: a corrida fica neste aparelho e vai para a nuvem quando o sinal voltar.</T>}
+              </>
             ) : (
               <T>O GPS ainda não mediu distância suficiente para salvar. Continue correndo ou descarte.</T>
             )}

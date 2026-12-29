@@ -16,8 +16,13 @@ export function CloudCard() {
   useEffect(() => { loadCloudSeen().then(setSeen, () => undefined); }, []);
   // Quem já entrou com o Google não precisa mais deste cartão, nem ao abrir o app sem internet.
   useEffect(() => { if (sync.google) saveCloudSeen().catch(() => undefined); }, [sync.google]);
-  // Com conta, só a nuvem sabe se ela já abre com o Google: até a resposta, não oferece de novo.
-  if (seen || cloud !== 'cloud' || sync.google || (sync.code && !sync.lastAt)) return null;
+  // O resultado do último envio. Enquanto um novo está em andamento, o cartão não pisca.
+  const [reached, setReached] = useState<boolean | null>(null);
+  const now = sync.status === 'ok' ? true : sync.status === 'offline' ? false : reached;
+  if (now !== reached) setReached(now);
+  // Só a nuvem sabe se a conta já abre com o Google, e sem internet não dá para entrar: até ela responder, não oferece.
+  const waiting = sync.code || sync.status !== 'idle' ? now !== true : false;
+  if (seen || cloud !== 'cloud' || sync.google || waiting) return null;
   const close = () => { setSeen(true); saveCloudSeen().catch(() => undefined); };
   const link = (label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.tap}><T style={styles.link}>{label}</T></Pressable>
