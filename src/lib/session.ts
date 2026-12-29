@@ -2,11 +2,12 @@ import { useSyncExternalStore } from 'react';
 
 import { computeSplits } from './geo';
 import { pulse } from './live';
-import { KEEPS_RECORDING, setBackgroundHandler, startBackgroundGps, stopBackgroundGps, watchGps, type Fix, type GpsError } from './gps';
+import { KEEPS_RECORDING, setBackgroundHandler, startBackgroundGps, stopBackgroundGps, updateNotice, watchGps, type Fix, type GpsError } from './gps';
 import {
   elapsedMs, emptyRecording, recordingReducer, resumeDraft, toDraft, type Recording, type RecordingAction,
 } from './recorder';
 import { clearDraft, loadAutoPause, loadDraft, loadVoice, saveDraft } from './storage';
+import { noticeOf } from './notice';
 import { kmMessage, say } from './voice';
 
 // A gravação em andamento. Fica fora das telas: só para quando a pessoa toca em Parar,
@@ -62,6 +63,8 @@ export function keepDraft(): void {
   if (rec.status === 'idle') return;
   savedAt = Date.now();
   const draft = toDraft(rec, savedAt);
+  // No mesmo compasso do rascunho, para não acordar o celular mais vezes.
+  if (session.background && rec.status === 'running') updateNotice(...noticeOf(rec, savedAt));
   writes = writes.then(() => saveDraft(draft)).catch(() => undefined);
 }
 

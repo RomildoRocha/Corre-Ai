@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { requireOptionalNativeModule } from 'expo';
 import * as TaskManager from 'expo-task-manager';
 import { PermissionsAndroid, Platform } from 'react-native';
 
@@ -8,6 +9,11 @@ import { fixClock } from './recorder';
 /** `at` é a hora da leitura, no relógio do aparelho. */
 export type Fix = { lat: number; lon: number; accuracy: number | null; altitude: number | null; altitudeAccuracy: number | null; at: number };
 export type GpsError = 'denied' | 'unavailable';
+
+const native = requireOptionalNativeModule<{
+  updateNotice?(task: string, title: string, body: string): Promise<boolean>;
+  clearNotice?(task: string): Promise<void>;
+}>('CorreAiCompartilhar');
 
 const TASK = 'gravacao';
 const OPTIONS = { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 };
@@ -61,6 +67,11 @@ TaskManager.defineTask<{ locations?: Location.LocationObject[] }>(TASK, async ({
   await onBackgroundFixes?.((data?.locations ?? []).map(toFix));
 });
 
+/** Troca o texto do aviso fixo, sem mexer no GPS. */
+export function updateNotice(title: string, body: string): void {
+  native?.updateNotice?.(TASK, title, body).catch(() => undefined);
+}
+
 /** Mantém o GPS com a tela apagada, com um aviso fixo no celular. Devolve false se o aparelho não deixar. */
 export async function startBackgroundGps(): Promise<boolean> {
   try {
@@ -85,6 +96,7 @@ export async function startBackgroundGps(): Promise<boolean> {
 export async function stopBackgroundGps(): Promise<void> {
   try {
     if (await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
+    await native?.clearNotice?.(TASK);
   } catch (e) {
     console.warn('GPS em segundo plano não parou', e);
   }

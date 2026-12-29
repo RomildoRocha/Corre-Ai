@@ -99,15 +99,23 @@ export function Button({ label, onPress, kind = 'primary', disabled }: ButtonPro
 }
 
 /** Pede confirmação no próprio lugar; Alert não funciona na web. */
-export function ConfirmButton({ label, question, confirm, onConfirm }: { label: string; question: string; confirm: string; onConfirm: () => void }) {
+type ConfirmButtonProps = {
+  label: string; question: string; confirm: string; onConfirm: () => void;
+  /** O que a pessoa precisa marcar antes de poder confirmar. */
+  agree?: string | null;
+};
+
+export function ConfirmButton({ label, question, confirm, onConfirm, agree }: ConfirmButtonProps) {
   const [asking, setAsking] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   if (!asking) return <Button kind="danger" label={label} onPress={() => setAsking(true)} />;
   return (
     <View style={{ gap: 12 }}>
       <T accessibilityLiveRegion="polite">{question}</T>
+      {agree && <Check label={agree} checked={agreed} onChange={setAgreed} />}
       <View style={styles.row}>
-        <View style={styles.fill}><Button kind="secondary" label="Cancelar" onPress={() => setAsking(false)} /></View>
-        <View style={styles.fill}><Button kind="danger" label={confirm} onPress={onConfirm} /></View>
+        <View style={styles.fill}><Button kind="secondary" label="Cancelar" onPress={() => { setAsking(false); setAgreed(false); }} /></View>
+        <View style={styles.fill}><Button kind="danger" label={confirm} disabled={!!agree && !agreed} onPress={onConfirm} /></View>
       </View>
     </View>
   );

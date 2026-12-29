@@ -13,16 +13,20 @@ import { RouteLine, RouteMap } from '../../components/RouteMap';
 import { Button, ConfirmButton, ErrorText, goBack, Screen, Stat, T } from '../../components/ui';
 import { achievementsFrom } from '../../lib/achievements';
 import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/format';
+import { lossOf, lossText } from '../../lib/loss';
+import { useSocial } from '../../lib/social';
 import { loadTrack } from '../../lib/storage';
 import { useStore } from '../../lib/store';
 import type { Track } from '../../lib/types';
 import { useCover } from '../../lib/useCover';
 import { tooFast } from '../../lib/valid';
+import { NO_HELPING } from '../../lib/weekly';
 import { colors, fonts } from '../../theme';
 
 export default function RunDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { runs, sync, saveRun, removeRun } = useStore();
+  const { social } = useSocial();
   const [track, setTrack] = useState<Track | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +59,7 @@ export default function RunDetail() {
   }
 
   const medals = achievementsFrom(runs, run.id);
+  const losing = lossText(lossOf(runs, run.id, social?.missions ?? NO_HELPING));
   const fastest = track ? Math.min(...track.splits) : 0;
   const slowest = track ? Math.max(...track.splits) : 0;
 
@@ -143,7 +148,8 @@ export default function RunDetail() {
         <Button kind="secondary" label={run.note === '' ? 'Escrever uma anotação' : 'Editar anotação'} onPress={() => setEditing(true)} />
         <ConfirmButton
           label="Apagar corrida"
-          question="Apagar esta corrida? Não dá para desfazer."
+          question={losing ? 'Apagar esta corrida?' : 'Apagar esta corrida? Não dá para desfazer.'}
+          agree={losing}
           confirm="Apagar"
           onConfirm={async () => {
             try {

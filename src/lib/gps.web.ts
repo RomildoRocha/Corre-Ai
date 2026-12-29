@@ -22,6 +22,7 @@ export function watchGps(onFix: (fix: Fix) => void, onError: (error: GpsError) =
 
 // O navegador para o GPS quando a tela apaga; só o aplicativo instalado continua.
 export const KEEPS_RECORDING = false;
+export const updateNotice = (_title: string, _body: string): void => undefined;
 export const setBackgroundHandler = (_handler: (fixes: Fix[]) => Promise<void>): void => undefined;
 export const startBackgroundGps = async (): Promise<boolean> => false;
 export const stopBackgroundGps = async (): Promise<void> => undefined;

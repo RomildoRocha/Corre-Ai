@@ -33,6 +33,23 @@ class CompartilharModule : Module() {
       }
     }
 
+    // O aviso é um detalhe: nenhum erro nele pode chegar à gravação.
+    AsyncFunction("updateNotice") { task: String, title: String, body: String ->
+      try {
+        AvisoDaGravacao.update(context, task, title, body)
+      } catch (e: RuntimeException) {
+        false
+      }
+    }
+
+    AsyncFunction("clearNotice") { task: String ->
+      try {
+        AvisoDaGravacao.clear(context, task)
+      } catch (e: RuntimeException) {
+        // O serviço já tirou o aviso.
+      }
+    }
+
     AsyncFunction("shareImage") { url: String, text: String? ->
       // O provedor de arquivos vem do expo-sharing.
       val uri = FileProvider.getUriForFile(context, context.packageName + ".SharingFileProvider", fileAt(url))
