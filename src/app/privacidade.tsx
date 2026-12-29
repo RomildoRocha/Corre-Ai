@@ -16,7 +16,7 @@ const PRIVACY: Section[] = [
   {
     title: 'O que vai para a nuvem',
     lines: [
-      'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, anotações e meta semanal.',
+      'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, metros de subida, anotações e meta semanal.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios, denúncias e, se você entrou por um convite, quem convidou.',
       'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',
       'Se você escolher aparecer para os amigos, o app avisa a nuvem, a cada 2 minutos, que a corrida continua. Esse aviso leva só a hora em que ela começou, nunca o lugar, e é apagado quando a corrida para ou, se o sinal cair, em até 3 dias. Quem incentivou quem também é apagado em até 3 dias. As reações às corridas ficam guardadas enquanto a corrida existir. Também guardamos em quais semanas você reagiu ou incentivou, para as missões.',

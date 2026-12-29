@@ -10,7 +10,10 @@ export function watchGps(onFix: (fix: Fix) => void, onError: (error: GpsError) =
     return () => {};
   }
   const id = navigator.geolocation.watchPosition(
-    ({ coords }) => onFix({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: Date.now() }),
+    ({ coords }) => onFix({
+      lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy,
+      altitude: coords.altitude, altitudeAccuracy: coords.altitudeAccuracy, at: Date.now(),
+    }),
     (e) => onError(e.code === e.PERMISSION_DENIED ? 'denied' : 'unavailable'),
     { enableHighAccuracy: true, maximumAge: 0 },
   );

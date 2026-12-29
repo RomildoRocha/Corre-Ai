@@ -58,6 +58,12 @@ export default function RunDetail() {
   const fastest = track ? Math.min(...track.splits) : 0;
   const slowest = track ? Math.max(...track.splits) : 0;
 
+  const climbs = track?.climbs;
+  // O pedaço depois do último quilômetro completo; curto demais, o ritmo não diz nada.
+  const restM = track ? run.distanceM - track.splits.length * 1000 : 0;
+  const restS = track ? run.durationS - track.splits.reduce((a, b) => a + b, 0) : 0;
+  const restClimb = climbs?.[track?.splits.length ?? 0] ?? 0;
+
   const route = (track?.segments ?? []).some((s) => s.length > 1);
   const hero = (
     <Hero
@@ -86,6 +92,7 @@ export default function RunDetail() {
         <Stat label="Tempo" value={formatDuration(run.durationS)} />
         <Stat label="Ritmo médio" value={formatPace(run.distanceM, run.durationS)} unit="/km" />
         <Stat label="Velocidade" value={(run.distanceM / run.durationS * 3.6).toFixed(1).replace('.', ',')} unit="km/h" />
+        {climbs && <Stat label="Subida" value={String(climbs.reduce((a, b) => a + b, 0))} unit="m" />}
         {run.stoppedS ? <Stat label="Tempo parado" value={formatDuration(run.stoppedS)} /> : null}
       </View>
       {medals.length > 0 && (
@@ -113,9 +120,18 @@ export default function RunDetail() {
                 <View style={[styles.pace, { width: `${(s / slowest) * 100}%` }]} />
               </View>
               <T variant="number" style={{ fontSize: 20 }}>{formatDuration(Math.round(s))}</T>
-              <T variant="soft" style={{ width: 84 }}>{s === fastest && track.splits.length > 1 ? 'mais rápido' : ''}</T>
+              <View style={{ width: 84 }}>
+                {s === fastest && track.splits.length > 1 && <T variant="soft">mais rápido</T>}
+                {(climbs?.[i] ?? 0) > 0 && <T variant="soft">subiu {climbs?.[i]} m</T>}
+              </View>
             </View>
           ))}
+          {restM >= 200 && restS > 0 && (
+            <T>
+              Nos últimos {Math.round(restM / 10) * 10} metros, o ritmo foi {formatPace(restM, restS)}/km{restClimb > 0 ? `, com ${restClimb} m de subida` : ''}.
+            </T>
+          )}
+          {climbs && <T variant="soft">A subida é aproximada: o GPS do celular mede a altitude com menos precisão do que a distância.</T>}
         </View>
       )}
       <RunComparison run={run} runs={runs} />

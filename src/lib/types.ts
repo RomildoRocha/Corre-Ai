@@ -22,4 +22,6 @@ export type Track = {
   segments: TrackPoint[][];
   /** Duração, em segundos, de cada quilômetro completo. */
   splits: number[];
+  /** Metros subidos em cada quilômetro; o último item é o pedaço final. Só quando o GPS informa a altitude. */
+  climbs?: number[];
 };

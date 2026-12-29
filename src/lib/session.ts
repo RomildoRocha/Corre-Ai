@@ -21,6 +21,8 @@ type Session = {
   /** Se a gravação continua com a tela apagada. */
   background: boolean;
   accuracy: number | null;
+  /** A última posição, com a tela de gravação aberta. */
+  here: { lat: number; lon: number } | null;
   gpsError: GpsError | null;
   /** Quem incentivou nesta corrida, do primeiro ao mais recente. */
   cheers: string[];
@@ -28,7 +30,7 @@ type Session = {
   kmStartMs: number;
 };
 
-let session: Session = { rec: emptyRecording, ready: false, background: false, accuracy: null, gpsError: null, cheers: [], kmStartMs: 0 };
+let session: Session = { rec: emptyRecording, ready: false, background: false, accuracy: null, here: null, gpsError: null, cheers: [], kmStartMs: 0 };
 let voice = true;
 let autoPause = false;
 let savedAt = 0;
@@ -89,8 +91,8 @@ function act(action: RecordingAction): void {
   if (action.type !== 'point' || !before.still !== !rec.still) keepDraft();
 }
 
-function recordFix({ at, lat, lon, accuracy }: Fix): void {
-  act({ type: 'point', now: at, lat, lon, accuracy, autoPause });
+function recordFix({ at, ...fix }: Fix): void {
+  act({ type: 'point', now: at, ...fix, autoPause });
   // Mesmo parado no semáforo, para saber até quando a gravação estava viva.
   if (session.rec.status !== 'running') return;
   if (Date.now() - savedAt >= DRAFT_EVERY_MS) keepDraft();
@@ -124,7 +126,7 @@ function syncWatch(): void {
   if (wanted && !unwatch) {
     unwatch = watchGps(
       (fix) => {
-        set({ gpsError: null, accuracy: fix.accuracy ?? 0 });
+        set({ gpsError: null, accuracy: fix.accuracy ?? 0, here: { lat: fix.lat, lon: fix.lon } });
         recordFix(fix);
       },
       (gpsError) => set({ gpsError }),
@@ -132,7 +134,7 @@ function syncWatch(): void {
   } else if (!wanted && unwatch) {
     unwatch();
     unwatch = null;
-    set({ accuracy: null, gpsError: null });
+    set({ accuracy: null, here: null, gpsError: null });
   }
 }
 

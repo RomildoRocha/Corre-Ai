@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseBackup } from './backup';
 import { formatDuration, formatKmShort, formatPace, parseKm } from './format';
 import { buildTrack, computeSplits, distanceBetween } from './geo';
-import { elapsedMs, emptyRecording, fixClock, recordingReducer, resumeDraft, toDraft, type Recording } from './recorder';
+import { doubtOnResume, elapsedMs, emptyRecording, fixClock, recordingReducer, resumeDraft, toDraft, type Recording } from './recorder';
 import { startOfWeek, weeklyTotals } from './stats';
 import { isNewer } from './version';
 import type { Run, TrackPoint } from './types';
@@ -95,6 +95,34 @@ describe('backup', () => {
   });
 });
 
+it('uma primeira leitura antiga, de outro lugar, não vira distância', () => {
+  const point = (r: Recording, sec: number, meters: number, altitude?: number, altitudeAccuracy?: number) =>
+    recordingReducer(r, { type: 'point', now: sec * 1000, lat: meters * M, lon: 0, accuracy: 5, altitude, altitudeAccuracy });
+  let r = point(recordingReducer(emptyRecording, { type: 'start', now: 0 }), 1, 2900);
+  for (let s = 2; s <= 600; s++) r = point(r, s, s * 1.5);
+  expect(r.distanceM).toBeGreaterThan(880);
+  expect(r.distanceM).toBeLessThan(910);
+  // Depois de andar, um salto continua ignorado.
+  expect(point(r, 601, 9000)).toBe(r);
+  const high = point(point(r, 610, 950, 720, 6), 620, 965, 730, 40);
+  expect(high.heights.map((h) => h[2])).toEqual([720]);
+});
+
+it('pergunta antes de continuar uma gravação antiga ou de outro lugar', () => {
+  const S = 1000;
+  let r = recordingReducer(emptyRecording, { type: 'start', now: 0 });
+  r = recordingReducer(r, { type: 'point', now: S, lat: 0, lon: 0, accuracy: 5 });
+  r = recordingReducer(r, { type: 'point', now: 10 * S, lat: 20 * M, lon: 0, accuracy: 5 });
+  r = recordingReducer(r, { type: 'pause', now: 20 * S });
+  const here = (m: number) => ({ lat: m * M, lon: 0 });
+  expect([doubtOnResume(r, here(100), 60 * S), doubtOnResume(r, null, 60 * S)]).toEqual([null, null]);
+  expect([doubtOnResume(r, here(2000), 60 * S), doubtOnResume(r, here(20), 1900 * S)]).toEqual(['longe', 'antiga']);
+  // Fechado pelo celular logo no começo e reaberto depois: a corrida começa de novo, sem o pedaço.
+  const running = recordingReducer(r, { type: 'start', now: 30 * S });
+  const back = resumeDraft(toDraft(running, 40 * S), 1200 * S, true);
+  expect([back.status, back.distanceM, back.segments.length, back.startedAt]).toEqual(['running', 0, 1, 1200 * S]);
+});
+
 it('leituras que chegam em bloco mantêm a hora em que foram feitas', () => {
   const clock = fixClock();
   // O GPS está 60 s adiantado, e as três últimas leituras chegam juntas.
@@ -109,6 +137,7 @@ it('a corrida segue quando o app fecha e abre, até a pessoa parar', () => {
   const S = 1000;
   let r = recordingReducer(emptyRecording, { type: 'start', now: 0 });
   r = recordingReducer(r, { type: 'point', now: 10 * S, lat: 1, lon: 1, accuracy: 5 });
+  r = recordingReducer(r, { type: 'point', now: 40 * S, lat: 1 + 60 * M, lon: 1, accuracy: 5 });
   const draft = toDraft(r, 100 * S);
   const soon = resumeDraft(draft, 130 * S, true);
   expect([soon.status, elapsedMs(soon, 130 * S), soon.segments.length]).toEqual(['running', 130 * S, 1]);

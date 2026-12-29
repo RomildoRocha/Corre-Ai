@@ -11,7 +11,7 @@ import { runRecorded } from '../../lib/celebrate';
 import { formatDuration, formatKm, formatPace } from '../../lib/format';
 import { buildTrack } from '../../lib/geo';
 import type { GpsError } from '../../lib/gps';
-import { elapsedMs, MAX_ACCURACY_M } from '../../lib/recorder';
+import { doubtOnResume, elapsedMs, MAX_ACCURACY_M, MIN_RUN_M } from '../../lib/recorder';
 import { finish, openGps, start, stop, useSession } from '../../lib/session';
 import { useClock } from '../../lib/useClock';
 import { useStore } from '../../lib/store';
@@ -25,7 +25,7 @@ const GPS_ERRORS: Record<GpsError, string> = {
 
 export default function Record() {
   const { addRun } = useStore();
-  const { rec, ready, background, accuracy, gpsError, cheers, kmStartMs } = useSession();
+  const { rec, ready, background, accuracy, here, gpsError, cheers, kmStartMs } = useSession();
   const { social } = useSocial();
   const running = rec.status === 'running';
   const now = useClock(running);
@@ -40,30 +40,57 @@ export default function Record() {
   const elapsed = elapsedMs(rec, Math.max(now, rec.runningSince ?? 0));
   const seconds = Math.floor(elapsed / 1000);
   const idle = rec.status === 'idle';
-  const go = () => { setResting(false); start(Date.now()); };
-  const measured = rec.distanceM >= 50;
+  const [doubt, setDoubt] = useState<ReturnType<typeof doubtOnResume>>(null);
+  const [starting, setStarting] = useState(false);
+  const begin = () => { setResting(false); setDoubt(null); start(Date.now()); };
+  /** Uma gravação esquecida não pode virar o começo de outra corrida. */
+  const go = () => {
+    const why = rec.status === 'paused' ? doubtOnResume(rec, here, Date.now()) : null;
+    if (why) setDoubt(why);
+    else begin();
+  };
+  const measured = rec.distanceM >= MIN_RUN_M;
+
+  /** Guarda a gravação parada e deixa a tela pronta para outra. */
+  async function store(): Promise<string> {
+    const track = buildTrack(rec.segments, rec.heights);
+    const id = await addRun(
+      {
+        startedAt: new Date(rec.startedAt ?? Date.now()).toISOString(),
+        distanceM: Math.round(rec.distanceM),
+        durationS: Math.max(1, seconds),
+        stoppedS: Math.round(rec.stillMs / 1000) || undefined,
+        fastestKmS: track.splits.length > 0 ? Math.min(...track.splits) : undefined,
+        note: '',
+        source: 'gps',
+      },
+      track,
+    );
+    runRecorded(id);
+    await finish();
+    return id;
+  }
 
   async function save() {
     try {
-      const track = buildTrack(rec.segments);
-      const id = await addRun(
-        {
-          startedAt: new Date(rec.startedAt ?? Date.now()).toISOString(),
-          distanceM: Math.round(rec.distanceM),
-          durationS: Math.max(1, seconds),
-          stoppedS: Math.round(rec.stillMs / 1000) || undefined,
-          fastestKmS: track.splits.length > 0 ? Math.min(...track.splits) : undefined,
-          note: '',
-          source: 'gps',
-        },
-        track,
-      );
-      runRecorded(id);
-      await finish();
+      const id = await store();
       router.navigate('/');
       router.push({ pathname: '/corrida/[id]', params: { id } });
     } catch {
       setSaveError('Não foi possível salvar. O armazenamento do aparelho pode estar cheio.');
+    }
+  }
+
+  async function startOver() {
+    setStarting(true);
+    try {
+      if (measured) await store();
+      else await finish();
+      begin();
+    } catch {
+      setSaveError('Não foi possível salvar. O armazenamento do aparelho pode estar cheio.');
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -125,13 +152,26 @@ export default function Record() {
             <View style={{ flex: 1 }}><Button label="Parar" onPress={() => stop(Date.now())} /></View>
           </View>
         )}
-        {rec.status === 'paused' && resting && (
+        {rec.status === 'paused' && doubt && (
+          <View style={{ gap: 12 }}>
+            <View accessibilityLiveRegion="polite">
+              <T variant="heading">Continuar a corrida anterior?</T>
+              <T variant="soft">
+                {doubt === 'longe' ? 'Ela parou longe daqui.' : 'Ela parou há mais de 30 minutos.'}
+                {measured ? ` São ${distance} km, que ficam salvos se você começar outra.` : ' Ela é curta demais para salvar e some se você começar outra.'}
+              </T>
+            </View>
+            <Button label={measured ? 'Salvar e começar outra' : 'Começar outra'} disabled={starting} onPress={startOver} />
+            <Button kind="secondary" label="Continuar a anterior" disabled={starting} onPress={begin} />
+          </View>
+        )}
+        {rec.status === 'paused' && !doubt && resting && (
           <>
             <Button label="Continuar corrida" onPress={go} />
             <Button kind="secondary" label="Parar" onPress={() => setResting(false)} />
           </>
         )}
-        {rec.status === 'paused' && !resting && (
+        {rec.status === 'paused' && !doubt && !resting && (
           <>
             {measured ? (
               <Button label="Salvar corrida" onPress={save} />

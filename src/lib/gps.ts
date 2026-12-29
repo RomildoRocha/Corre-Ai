@@ -6,7 +6,7 @@ import { colors } from '../theme';
 import { fixClock } from './recorder';
 
 /** `at` é a hora da leitura, no relógio do aparelho. */
-export type Fix = { lat: number; lon: number; accuracy: number | null; at: number };
+export type Fix = { lat: number; lon: number; accuracy: number | null; altitude: number | null; altitudeAccuracy: number | null; at: number };
 export type GpsError = 'denied' | 'unavailable';
 
 const TASK = 'gravacao';
@@ -14,7 +14,7 @@ const OPTIONS = { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1
 
 const clock = fixClock();
 const toFix = ({ coords, timestamp }: Location.LocationObject): Fix => ({
-  lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: clock(timestamp, Date.now()),
+  lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, altitude: coords.altitude, altitudeAccuracy: coords.altitudeAccuracy, at: clock(timestamp, Date.now()),
 });
 
 /** O aviso fixo da gravação. Sem essa permissão a gravação funciona, só que ele não aparece. */

@@ -1,3 +1,4 @@
+import { climbsOf, type Height } from './climb';
 import type { Track, TrackPoint } from './types';
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -36,7 +37,7 @@ export function computeSplits(segments: TrackPoint[][]): number[] {
 }
 
 /** Reduz o trajeto para caber no armazenamento, mantendo o início e o fim de cada trecho. */
-export function buildTrack(segments: TrackPoint[][], minGapM = 15): Track {
+export function buildTrack(segments: TrackPoint[][], heights: Height[] = [], minGapM = 15): Track {
   const thinned = segments
     .filter((s) => s.length > 1)
     .map((segment) => {
@@ -49,7 +50,8 @@ export function buildTrack(segments: TrackPoint[][], minGapM = 15): Track {
         Number(lat.toFixed(5)), Number(lon.toFixed(5)), Math.round(t),
       ]);
     });
-  return { segments: thinned, splits: computeSplits(segments) };
+  const climbs = climbsOf(heights, segments.reduce((sum, s) => sum + s.slice(1).reduce((m, p, i) => m + distanceBetween(s[i], p), 0), 0));
+  return { segments: thinned, splits: computeSplits(segments), ...(climbs && { climbs }) };
 }
 
 /** Projeta o trajeto numa caixa, sem distorcer a proporção. */

@@ -1,3 +1,4 @@
+import type { Height } from './climb';
 import { distanceBetween } from './geo';
 import type { TrackPoint } from './types';
 
@@ -14,6 +15,11 @@ const STILL_ACCURACY_M = 20;
 /** Distância do ponto de parada que mostra que a pessoa voltou a andar. */
 const MOVING_AGAIN_M = 8;
 
+/** Menos que isto não dá para salvar como corrida. */
+export const MIN_RUN_M = 50;
+/** Leituras de altitude com margem maior que isto são ignoradas. */
+const MAX_HEIGHT_ERROR_M = 15;
+
 export type Recording = {
   status: 'idle' | 'running' | 'paused';
   startedAt: number | null;
@@ -27,14 +33,17 @@ export type Recording = {
   still: { since: number; at: number } | null;
   /** Tempo total descontado pela pausa automática. */
   stillMs: number;
+  heights: Height[];
+  /** Quando parou; null em andamento. */
+  pausedAt: number | null;
 };
 
 export type RecordingAction =
   | { type: 'start' | 'pause'; now: number }
-  | { type: 'point'; now: number; lat: number; lon: number; accuracy: number | null; autoPause?: boolean };
+  | { type: 'point'; now: number; lat: number; lon: number; accuracy: number | null; altitude?: number | null; altitudeAccuracy?: number | null; autoPause?: boolean };
 
 export const emptyRecording: Recording = {
-  status: 'idle', startedAt: null, activeMs: 0, runningSince: null, distanceM: 0, segments: [], still: null, stillMs: 0,
+  status: 'idle', startedAt: null, activeMs: 0, runningSince: null, distanceM: 0, segments: [], still: null, stillMs: 0, heights: [], pausedAt: null,
 };
 
 /**
@@ -64,10 +73,11 @@ export function recordingReducer(r: Recording, action: RecordingAction): Recordi
         runningSince: action.now,
         segments: [...r.segments, []],
         still: null,
+        pausedAt: null,
       };
     case 'pause':
       if (r.status !== 'running') return r;
-      return { ...r, status: 'paused', activeMs: elapsedMs(r, action.now), runningSince: null, still: null };
+      return { ...r, status: 'paused', activeMs: elapsedMs(r, action.now), runningSince: null, still: null, pausedAt: action.now };
     case 'point': {
       if (r.status !== 'running') return r;
       if (r.still) return whileStill(r, r.still, action);
@@ -90,10 +100,18 @@ export function recordingReducer(r: Recording, action: RecordingAction): Recordi
           // O relógio volta para quando a pessoa parou.
           return { ...r, activeMs: last[2], runningSince: null, still: { since: action.now - seconds * 1000, at: action.now } };
         }
-        if (seconds <= 0 || step / seconds > MAX_SPEED_MS) return r;
+        if (seconds <= 0 || step / seconds > MAX_SPEED_MS) {
+          // Ainda na primeira leitura não dá para saber qual das duas está errada, e o celular costuma começar
+          // com uma posição antiga: vale a mais nova. Nenhuma distância é contada.
+          return seconds > 0 && current.length === 1 ? { ...r, segments: [...r.segments.slice(0, -1), [point]] } : r;
+        }
       }
+      const { altitude, altitudeAccuracy } = action;
+      const high = typeof altitude === 'number' && (altitudeAccuracy ?? 0) <= MAX_HEIGHT_ERROR_M;
       return {
         ...r,
+        // O primeiro ponto ainda pode ser trocado; a altitude começa no segundo.
+        heights: high && last ? [...r.heights, [r.segments.length, r.distanceM + step, altitude]] : r.heights,
         distanceM: r.distanceM + step,
         segments: [...r.segments.slice(0, -1), [...current, point]],
       };
@@ -137,8 +155,20 @@ export function resumeDraft({ runningAt, ...saved }: Draft, now: number, keepsRe
   if (!keepsRecording || runningAt === undefined || now - runningAt > SAME_RUN_MS) return rec;
   // Um intervalo curto faz parte da corrida. Num longo ninguém mediu a distância, então ele também não conta no tempo.
   const short = now - runningAt <= SAME_STRETCH_MS;
-  if (short && still) return { ...rec, status: 'running', still };
+  if (short && still) return { ...rec, status: 'running', still, pausedAt: null };
+  // Uns passos dados antes de o app fechar não são o começo desta corrida.
+  if (!short && rec.distanceM < MIN_RUN_M) return recordingReducer(emptyRecording, { type: 'start', now });
   return short
-    ? { ...rec, status: 'running', runningSince: runningAt }
+    ? { ...rec, status: 'running', runningSince: runningAt, pausedAt: null }
     : recordingReducer(rec, { type: 'start', now });
+}
+
+const FAR_M = 300;
+const LONG_MS = 30 * 60_000;
+
+/** Por que uma gravação parada talvez não seja desta corrida; null quando dá para continuar sem perguntar. */
+export function doubtOnResume(r: Recording, here: { lat: number; lon: number } | null, now: number): 'longe' | 'antiga' | null {
+  const last = r.segments.flat().at(-1);
+  if (last && here && distanceBetween(last, [here.lat, here.lon]) > FAR_M) return 'longe';
+  return r.pausedAt !== null && now - r.pausedAt > LONG_MS ? 'antiga' : null;
 }
