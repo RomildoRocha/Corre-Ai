@@ -1,5 +1,7 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Medal, MedalShelf, Trophy, TrophyShelf } from '../../components/Awards';
 import { LevelProgress } from '../../components/Level';
@@ -10,6 +12,7 @@ import { achievements, families, trophyLevels, type Achievement } from '../../li
 import { formatFullDate } from '../../lib/format';
 import { LEVELS, medalLevels, medals, type Medal as MedalInfo } from '../../lib/medals';
 import { useSocial } from '../../lib/social';
+import { closest, latestAward, missing, type Latest } from '../../lib/shine';
 import { useStore } from '../../lib/store';
 import { missionXp, NO_HELPING, streakOf } from '../../lib/weekly';
 import { medalXp, totalXp, trophyXp } from '../../lib/xp';
@@ -20,19 +23,28 @@ export default function Achievements() {
   const { tipo } = useLocalSearchParams<{ tipo?: string }>();
   const { runs } = useStore();
   const { social } = useSocial();
+  const all = achievements(runs, undefined, social?.invited.ran);
+  const next = closest(all);
   const trophies = trophyLevels(runs, undefined, social?.invited.ran);
   const contests = medals(social?.results ?? []);
   const levels = medalLevels(social?.results ?? []);
   const streak = streakOf(runs, new Date()).count;
-  const family = tipo ? families(achievements(runs, undefined, social?.invited.ran)).find((f) => f[0].family === tipo) : undefined;
+  const family = tipo ? families(all).find((f) => f[0].family === tipo) : undefined;
   const medal = contests.find((m) => m.id === tipo);
   const open = (next?: string) => router.setParams({ tipo: next });
   return (
-    <Screen title="Conquistas" back={false} tab>
-      <T variant="title" accessibilityRole="header">Conquistas</T>
+    <Screen
+      title="Conquistas" back={false} tab
+      hero={<Podium latest={latestAward(all, contests)} won={Object.values(trophies).filter((n) => n > 0).length} of={Object.keys(trophies).length} onPick={open} />}>
+      {next.length > 0 && (
+        <View style={{ gap: 10 }}>
+          <T variant="heading">{next[0].progress > 0 ? 'Na reta final' : 'Por onde começar'}</T>
+          <View style={styles.lanes}>{next.map((a) => <NextTrophy key={a.id} trophy={a} onPress={() => open(a.family)} />)}</View>
+        </View>
+      )}
       <LevelProgress xp={totalXp(trophies, levels, missionXp(runs, social?.missions ?? NO_HELPING, new Date()))} />
-      <TrophyShelf levels={trophies} onPick={open} />
-      <MedalShelf levels={levels} onPick={open} />
+      <TrophyShelf levels={trophies} onPick={open} bleed />
+      <MedalShelf levels={levels} onPick={open} bleed />
       <View style={{ gap: 8 }}>
         {streak > 0 && <Link href="/sequencia" style={styles.link}>{`${streak} ${streakLabel(streak)}`}</Link>}
         <T variant="soft">Toque em um troféu ou medalha para ver o que falta. Troféus contam só corridas gravadas com GPS, e medalhas, só competições com GPS em que os dois lados aceitaram.</T>
@@ -40,6 +52,56 @@ export default function Achievements() {
       {family && <TrophySheet levels={family} onClose={() => open()} />}
       {medal && <MedalSheet medal={medal} hasProfile={Boolean(social?.profile)} onClose={() => open()} />}
     </Screen>
+  );
+}
+
+/** O topo: a conquista mais nova, no centro da pista. */
+function Podium({ latest, won, of, onPick }: { latest: Latest | null; won: number; of: number; onPick: (id: string) => void }) {
+  const insets = useSafeAreaInsets();
+  const framed = useWindowDimensions().width >= 600;
+  const plate = (
+    <>
+      <View style={styles.award}>
+        {latest?.kind === 'medalha'
+          ? <Medal level={latest.step} size={200} />
+          : <Trophy level={latest?.level} size={208} look={latest ? { line: colors.track, fill: colors.surface } : { line: colors.finishDeep, fill: colors.finish }} />}
+      </View>
+      <View style={styles.plate}>
+        <T maxFontSizeMultiplier={1.2} style={styles.plateName}>{latest?.name ?? 'Seu primeiro troféu'}</T>
+        <T style={styles.plateText}>{latest?.why ?? 'Grave uma corrida com GPS para ganhar.'}</T>
+        {latest?.when && <T style={styles.plateText}>{latest.when}</T>}
+      </View>
+    </>
+  );
+  return (
+    <View style={[styles.podium, framed ? styles.framed : { paddingTop: insets.top + 14 }]}>
+      <View style={styles.floor}>
+        <Svg width="100%" height="100%" viewBox="0 0 390 178" preserveAspectRatio="none" aria-hidden>
+          <Path d="M0 2.500H390M127 0L-145 178M161 0L25 178M195 0V178M229 0L365 178M263 0L535 178" fill="none" stroke={colors.surface} strokeWidth={5} />
+        </Svg>
+      </View>
+      <View style={styles.podiumHead}>
+        <T variant="title" accessibilityRole="header">Conquistas</T>
+        <T style={{ fontFamily: fonts.bodyBold }}>{won} de {of} troféus</T>
+      </View>
+      {latest
+        ? <Pressable accessibilityRole="button" accessibilityLabel={`Conquista mais nova: ${latest.name}. ${latest.why}${latest.when ? `, em ${latest.when}` : ''}`} onPress={() => onPick(latest.id)} style={styles.center}>{plate}</Pressable>
+        : <View style={styles.center}>{plate}</View>}
+    </View>
+  );
+}
+
+/** Uma raia até a linha de chegada, com o troféu esperando do outro lado. */
+function NextTrophy({ trophy, onPress }: { trophy: Achievement; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Próximo: ${trophy.label}. ${missing(trophy)}`} onPress={onPress} style={({ pressed }) => [styles.next, pressed && { opacity: 0.8 }]}>
+      <View style={styles.nextLane}>
+        <View style={[styles.nextDone, { width: `${Math.floor(trophy.progress * 100)}%` }]} />
+        <T style={styles.nextName}>{trophy.label}</T>
+        <T style={styles.nextText}>{missing(trophy)}</T>
+      </View>
+      <View style={styles.nextPrize}><Trophy level={trophy.level} size={46} look={{ line: colors.surface, fill: colors.track }} /></View>
+    </Pressable>
   );
 }
 
@@ -119,6 +181,22 @@ function Level({ level, text, xp, done }: { level: string; text: string; xp: num
 }
 
 const styles = StyleSheet.create({
+  podium: { overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 26, backgroundColor: colors.finish },
+  framed: { marginTop: 20, paddingTop: 20, borderRadius: 24 },
+  podiumHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 },
+  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 178 },
+  center: { alignItems: 'center' },
+  award: { paddingTop: 14 },
+  plate: { alignItems: 'center', marginTop: 14, paddingHorizontal: 22, paddingVertical: 12, backgroundColor: colors.ink },
+  plateName: { fontFamily: fonts.number, fontSize: 38, lineHeight: 42, textAlign: 'center', color: colors.surface },
+  plateText: { fontSize: 15, lineHeight: 21, textAlign: 'center', color: colors.surface },
+  lanes: { marginHorizontal: -20, gap: 5 },
+  next: { flexDirection: 'row', backgroundColor: colors.track },
+  nextLane: { flex: 1, minHeight: 66, justifyContent: 'center', paddingLeft: 20, paddingRight: 10, paddingVertical: 9, borderRightWidth: 7, borderRightColor: colors.finish },
+  nextDone: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: colors.trackDeep },
+  nextName: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.surface },
+  nextText: { fontSize: 15, lineHeight: 20, color: colors.surface },
+  nextPrize: { width: 76, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   lane: { height: 12, backgroundColor: colors.line, borderRightWidth: 4, borderRightColor: colors.finish },

@@ -74,6 +74,8 @@ export type Mission = {
   kind: 'vezes' | 'km' | 'longa' | 'tempo' | 'amigo';
   title: string;
   detail: string;
+  /** A meta em poucas letras, para dentro do anel. */
+  goal: string;
   done: boolean;
   /** De 0 a 1. */
   progress: number;
@@ -104,29 +106,29 @@ function missionsIn(weeks: Map<number, Sums>, week: number, { friendsSince, help
   const now = weeks.get(week) ?? NOTHING;
   const before = [1, 2, 3, 4].map((n) => weeks.get(week - n)).filter((w) => w !== undefined);
   const usual = (value: (w: Sums) => number) => (before.length === 0 ? 0 : before.reduce((sum, w) => sum + value(w), 0) / before.length);
-  const mission = (kind: Mission['kind'], title: string, value: number, target: number, detail: string): Mission =>
-    ({ kind, title, done: value >= target, progress: Math.min(1, value / target), detail: value >= target ? 'Feito' : detail });
+  const mission = (kind: Mission['kind'], title: string, value: number, target: number, detail: string, goal: string): Mission =>
+    ({ kind, title, goal, done: value >= target, progress: Math.min(1, value / target), detail: value >= target ? 'Feito' : detail });
 
   const run = (kind: (typeof KINDS)[number]): Mission => {
     if (kind === 'vezes') {
       const n = clamp(Math.round(usual((w) => w.count)), 2, 4);
-      return mission(kind, `Corra ${n} vezes`, now.count, n, `${now.count} de ${n}`);
+      return mission(kind, `Corra ${n} vezes`, now.count, n, `${now.count} de ${n}`, `${n}x`);
     }
     if (kind === 'tempo') {
       const min = clamp(Math.floor(usual((w) => w.durationS) / 300) * 5, 20, 300);
-      return mission(kind, `Some ${min} minutos correndo`, now.durationS, min * 60, `${Math.floor(now.durationS / 60)} de ${min} minutos`);
+      return mission(kind, `Some ${min} minutos correndo`, now.durationS, min * 60, `${Math.floor(now.durationS / 60)} de ${min} minutos`, `${min}`);
     }
     const total = kind === 'km';
     const km = total ? clamp(Math.floor(usual((w) => w.distanceM) / 1000), 3, 60) : clamp(Math.floor(usual((w) => w.longestM) / 1000), 2, 21);
     const value = total ? now.distanceM : now.longestM;
-    return mission(kind, total ? `Some ${km} km` : `Corra ${km} km de uma vez`, value, km * 1000 * SHORTFALL, `${formatKmShort(value)} de ${km} km`);
+    return mission(kind, total ? `Some ${km} km` : `Corra ${km} km de uma vez`, value, km * 1000 * SHORTFALL, `${formatKmShort(value)} de ${km} km`, `${km} km`);
   };
 
   const [first, second, spare] = [0, 1, 2].map((i) => KINDS[(week + i) % KINDS.length]);
   const social = helped.includes(week) || (friendsSince !== null && week > friendsSince);
   return [
     run(first), run(second),
-    social ? mission('amigo', 'Reaja à corrida de um amigo', helped.includes(week) ? 1 : 0, 1, 'Incentivar quem está correndo também vale') : run(spare),
+    social ? mission('amigo', 'Reaja à corrida de um amigo', helped.includes(week) ? 1 : 0, 1, 'Incentivar também vale', '') : run(spare),
   ];
 }
 
