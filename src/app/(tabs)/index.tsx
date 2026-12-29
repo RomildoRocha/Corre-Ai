@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AndroidDownload } from '../../components/AndroidDownload';
+import { CloudCard } from '../../components/CloudCard';
 import { CompetitionRow, Race, timeLeft } from '../../components/Competition';
 import { GroupRow } from '../../components/Group';
 import { ManualSeal } from '../../components/ManualSeal';
@@ -42,6 +43,7 @@ export default function Home() {
         <T variant="title" accessibilityRole="header">Corre Aí</T>
       </View>
       <UpdateNotice />
+      <CloudCard />
       <View style={wide ? styles.columns : styles.stack}>
         <View style={[styles.stack, wide && styles.column]}>
           <WeekTrack distanceM={week.distanceM} goalM={goalM} />

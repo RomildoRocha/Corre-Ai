@@ -19,7 +19,7 @@ function statusText({ status, lastAt }: SyncState): string {
 }
 
 export function SyncSettings() {
-  const { sync, cloud, syncNow, startSync, stopSync } = useStore();
+  const { sync, cloud, chooseCloud, syncNow, startSync, stopSync } = useStore();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -100,12 +100,14 @@ export function SyncSettings() {
           {sync.status === 'removed'
             ? 'Os dados da nuvem foram apagados em outro aparelho. Suas corridas continuam aqui.'
             : cloud === 'cloud'
-              ? 'Suas corridas vão para a nuvem assim que houver internet.'
+              ? 'Ligada. Suas corridas vão sozinhas para a nuvem, assim que houver internet.'
               : 'Suas corridas estão só neste aparelho. Se você desinstalar o app ou perder o celular, elas se perdem.'}
         </T>
       </View>
       {HAS_GOOGLE && <GoogleButton disabled={busy} />}
-      <Button kind={HAS_GOOGLE ? 'secondary' : 'primary'} label="Ativar sincronização" disabled={busy} onPress={() => run(() => startSync())} />
+      {cloud !== 'cloud' && (
+        <Button kind={HAS_GOOGLE ? 'secondary' : 'primary'} label="Ativar sincronização" disabled={busy} onPress={() => run(() => startSync())} />
+      )}
       <Field
         label="Já ativou em outro aparelho? Digite o código"
         value={typed} onChangeText={setTyped}
@@ -119,6 +121,7 @@ export function SyncSettings() {
           return run(() => startSync(code));
         }}
       />
+      {cloud === 'cloud' && <Button kind="secondary" label="Guardar só neste aparelho" disabled={busy} onPress={() => void chooseCloud(false)} />}
       <ErrorText>{error}</ErrorText>
     </View>
   );

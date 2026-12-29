@@ -34,8 +34,8 @@ export default function Download() {
             <T variant="heading">4. Leve suas corridas</T>
             <T variant="soft">
               {sync.code
-                ? 'Aqui no site, abra Ajustes e copie o código de sincronização. No aplicativo, abra Ajustes e conecte com esse código.'
-                : 'Aqui no site, abra Ajustes e ative a sincronização. No aplicativo, abra Ajustes e conecte com o código que apareceu.'}
+                ? 'Aqui no site, abra Ajustes e copie o código de sincronização. No aplicativo, abra Ajustes e conecte com esse código. Se você entrar com o Google nos dois, nem precisa do código.'
+                : 'Aqui no site, abra Ajustes e veja o código de sincronização. No aplicativo, abra Ajustes e conecte com ele. Se você entrar com o Google nos dois, nem precisa do código.'}
             </T>
           </View>
         </>

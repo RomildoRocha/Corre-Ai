@@ -1,5 +1,5 @@
 import { Link, router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { CompetitionRow } from '../../components/Competition';
@@ -19,10 +19,16 @@ import { colors, fonts } from '../../theme';
 const REFRESH_MS = 2 * 60_000;
 
 export default function Friends() {
-  const { sync, syncNow } = useStore();
+  const { sync, cloud, syncNow, startSync } = useStore();
   const { social, failed, act } = useSocial();
   // Traz pedidos, convites e placares novos sempre que a tela abre.
   useFocusEffect(useCallback(() => { void syncNow(); }, [syncNow]));
+  // Amigos precisa da conta na nuvem, mesmo antes da primeira corrida.
+  const [unreachable, setUnreachable] = useState(false);
+  const starting = !sync.code && cloud === 'cloud';
+  useFocusEffect(useCallback(() => {
+    if (starting) startSync().then(() => setUnreachable(false), () => setUnreachable(true));
+  }, [starting, startSync]));
   // Com a tela aberta, confere de tempos em tempos quem está correndo.
   const known = Boolean(social?.friends.length);
   useFocusEffect(useCallback(() => {
@@ -32,14 +38,14 @@ export default function Friends() {
     }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [known, act]));
-  const offline = failed || sync.status === 'offline';
+  const offline = failed || (starting && unreachable) || sync.status === 'offline';
   return (
     <Screen title="Amigos" back={false} tab>
       <View style={styles.head}>
         <T variant="title" accessibilityRole="header">Amigos</T>
         {social?.profile && <Link href="/adicionar" style={styles.link}>Adicionar</Link>}
       </View>
-      {!sync.code ? (
+      {!sync.code && !starting ? (
         <>
           <T>Para adicionar amigos e competir, suas corridas precisam estar na nuvem. Ative a sincronização e volte aqui.</T>
           <Button label="Ir para Ajustes" onPress={() => router.push('/ajustes')} />

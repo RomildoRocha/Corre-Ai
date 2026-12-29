@@ -25,10 +25,11 @@ const CELEBRATED = 'corridas:celebrated';
 const CELEBRATION_SOUND = 'corridas:celebration-sound';
 const REMINDER = 'corridas:reminder';
 const SYNC_CODE = 'corridas:sync-code';
-/** Se a pessoa quer guardar na nuvem. Sem resposta, o app pergunta. */
+/** Onde guardar as corridas. A nuvem vem ligada; só quem já tinha corridas de antes dela responde a uma pergunta. */
 const CLOUD = 'corridas:cloud';
 /** O código de uma conta que ainda não foi confirmada pela nuvem, para tentar de novo com o mesmo. */
 const NEW_CODE = 'corridas:new-code';
+const CLOUD_SEEN = 'corridas:cloud-seen';
 const GOOGLE_TRY = 'corridas:google-try';
 const TRACK_PREFIX = 'corridas:track:';
 const trackKey = (id: string) => TRACK_PREFIX + id;
@@ -56,6 +57,8 @@ export const clearSyncCode = () => AsyncStorage.removeItem(SYNC_CODE);
 export type CloudChoice = 'cloud' | 'local';
 export const loadCloud = () => read<CloudChoice | null>(CLOUD, null);
 export const saveCloud = (choice: CloudChoice) => write(CLOUD, choice);
+export const loadCloudSeen = () => read(CLOUD_SEEN, false);
+export const saveCloudSeen = () => write(CLOUD_SEEN, true);
 export const loadNewCode = () => read<string | null>(NEW_CODE, null);
 export const saveNewCode = (code: string) => write(NEW_CODE, code);
 export const clearNewCode = () => AsyncStorage.removeItem(NEW_CODE);

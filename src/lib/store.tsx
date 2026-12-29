@@ -33,7 +33,7 @@ type Store = {
   runs: Run[];
   goalM: number;
   sync: SyncState;
-  /** `ask` enquanto a pessoa não escolheu onde guardar as corridas. */
+  /** Vem ligada. `ask` só para quem já tinha corridas neste aparelho com a promessa de que elas ficariam aqui. */
   cloud: 'ask' | storage.CloudChoice;
   chooseCloud: (on: boolean) => Promise<void>;
   addRun: (run: Omit<Run, 'id'>, track?: Track) => Promise<string>;
@@ -59,7 +59,8 @@ export function StoreProvider({ children, onError }: PropsWithChildren<{ onError
   const [syncNow] = useState(() => coalesce(async () => {
     const saved = await storage.loadSyncCode();
     // Escolheu a nuvem, mas ainda não tem conta: cria agora ou quando a internet voltar.
-    if (!saved && (await storage.loadCloud()) !== 'cloud') return;
+    // A conta nasce com a primeira corrida, para quem só abre o site não deixar contas vazias.
+    if (!saved && ((await storage.loadCloud()) !== 'cloud' || (await storage.loadRuns()).length === 0)) return;
     const code = saved ?? (await newCode());
     setSync((s) => ({ ...s, code: saved, status: 'syncing' }));
     try {
@@ -88,8 +89,9 @@ export function StoreProvider({ children, onError }: PropsWithChildren<{ onError
 
   useEffect(() => {
     Promise.all([storage.loadRuns(), storage.loadGoal(), storage.loadSyncCode(), storage.loadCloud()])
-      .then(([loaded, goal, code, choice]) => {
-        setCloud(code ? 'cloud' : choice ?? 'ask');
+      .then(async ([loaded, goal, code, choice]) => {
+        if (!code && !choice && loaded.length === 0) await storage.saveCloud('cloud');
+        setCloud(code ? 'cloud' : choice ?? (loaded.length === 0 ? 'cloud' : 'ask'));
         setGoalM(goal);
         setRuns(loaded);
         setSync((s) => ({ ...s, code }));

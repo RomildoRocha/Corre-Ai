@@ -101,8 +101,17 @@ async function enter(req: Request, query: Query, clientId: string, keys: Keys, n
     if (!account) throw new Refused('google_failed', 401);
   }
   if (account === mine) return { code: null };
+  // A conta que o aparelho criou sozinho e ninguém usou não tem o que juntar.
+  const unused = mine !== null && (await query(
+    `DELETE FROM sync_accounts a WHERE key_hash = $1
+       AND NOT EXISTS (SELECT 1 FROM sync_runs r WHERE r.key_hash = a.key_hash)
+       AND NOT EXISTS (SELECT 1 FROM profiles p WHERE p.key_hash = a.key_hash)
+       AND NOT EXISTS (SELECT 1 FROM google_accounts g WHERE g.key_hash = a.key_hash)
+     RETURNING 1`,
+    [mine],
+  )).rows.length > 0;
   // As corridas deste aparelho vão para a outra conta: só com o sim da pessoa.
-  if (mine && body?.join !== true) throw new Refused('other_account');
+  if (mine && !unused && body?.join !== true) throw new Refused('other_account');
   const code = newCode();
   await query('INSERT INTO sync_aliases (code_hash, key_hash) VALUES ($1, $2)', [hashCode(code), account]);
   return { code };

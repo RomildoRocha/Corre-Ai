@@ -42,7 +42,7 @@ const sync = async (code: string, ids: string[] = [], create = false) => {
 const ids = (r: Awaited<ReturnType<typeof sync>>) => (typeof r === 'number' ? r : r.records.map((x) => x.id).sort());
 
 beforeAll(async () => {
-  for (const name of ['20261227150000_create_sync', '20261229010000_google']) await db.exec(readFileSync(`netlify/database/migrations/${name}.sql`, 'utf8'));
+  for (const name of ['20261227150000_create_sync', '20261227180000_create_social', '20261229010000_google']) await db.exec(readFileSync(`netlify/database/migrations/${name}.sql`, 'utf8'));
 }, 30000);
 beforeEach(async () => { await db.exec('DELETE FROM sync_accounts'); });
 
@@ -73,6 +73,13 @@ it('só junta duas contas com o sim da pessoa', async () => {
   await sync((await entered({ token: token('ana') }))!, ['a']);
   expect(await reason(await enter({ token: token('ana') }, PHONE))).toEqual([409, 'other_account']);
   expect(ids(await sync((await entered({ token: token('ana'), join: true }, PHONE))!, ['local']))).toEqual(['a', 'local']);
+});
+
+it('não pergunta nada quando a conta do aparelho está vazia', async () => {
+  await sync(PHONE, [], true);
+  await sync((await entered({ token: token('ana') }))!, ['a']);
+  expect(ids(await sync((await entered({ token: token('ana') }, PHONE))!))).toEqual(['a']);
+  expect(await sync(PHONE)).toBe(404);
 });
 
 it('uma conta só abre com um Google, até ser desligada', async () => {
