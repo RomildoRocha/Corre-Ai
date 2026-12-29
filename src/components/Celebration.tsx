@@ -198,8 +198,8 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
       {center !== null && (
         <Animated.View
           aria-hidden pointerEvents="none"
-          style={[styles.rays, { left: W / 2 - RAY, top: center - RAY, opacity: move.rays, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
-          <Svg width={RAY * 2} height={RAY * 2} viewBox="-700 -700 1400 1400"><Path d={RAYS} fill={look.ray} /></Svg>
+          style={[styles.rays, { left: W / 2 - RAY / 2, top: center - RAY / 2, opacity: move.rays, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }, { scale: 2 }] }]}>
+          <Svg width={RAY} height={RAY} viewBox="-700 -700 1400 1400"><Path d={RAYS} fill={look.ray} /></Svg>
         </Animated.View>
       )}
       <Animated.View style={[styles.show, { transform: [{ translateX: move.shakeX }, { translateY: move.shakeY }] }]}>
@@ -327,10 +327,11 @@ function PrizeArt({ prize, size, line, fill, stage, shine }: { prize: Prize; siz
   );
 }
 
+/** Desenhado na metade do tamanho e ampliado: o Android fecha o app se a imagem passa de 100 MB. */
 const RAY = 900;
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: 'hidden' },
-  rays: { position: 'absolute', width: RAY * 2, height: RAY * 2 },
+  rays: { position: 'absolute', width: RAY, height: RAY },
   show: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, gap: 14 },
   wave: { position: 'absolute', borderWidth: 6 },
   center: { alignItems: 'center', justifyContent: 'center' },

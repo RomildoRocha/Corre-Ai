@@ -43,29 +43,31 @@ const STEPS = 8;
 /** Uma pegada por semana: escura quando já houve corrida, só o contorno na atual sem corrida, apagada nas próximas. */
 function Footprints({ weeks }: { weeks: (WeekMark | 'next')[] }) {
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 336 58" style={{ aspectRatio: 336 / 58 }} aria-hidden>
-      {weeks.map((mark, i) => {
-        const x = 6 + i * 41.5;
-        const low = i % 2 === 1;
-        if (mark === 'shield') {
+    <View style={styles.steps}>
+      <Svg width="100%" height="100%" viewBox="0 0 336 58" style={StyleSheet.absoluteFill} aria-hidden>
+        {weeks.map((mark, i) => {
+          const x = 6 + i * 41.5;
+          const low = i % 2 === 1;
+          if (mark === 'shield') {
+            return (
+              <G key={i} transform={`translate(${x + 8} ${low ? 32 : 4})`}>
+                <Path d="M10 1.500L18.500 4.500V11c0 5.500-3.500 8.800-8.500 10.500C5 19.800 1.500 16.500 1.500 11V4.500z" fill={colors.ink} />
+              </G>
+            );
+          }
+          const open = mark === 'open';
+          const color = mark === 'next' ? colors.finishDeep : colors.ink;
+          const shape = open ? { fill: 'none', stroke: color, strokeWidth: 2 } : { fill: color };
           return (
-            <G key={i} transform={`translate(${x + 8} ${low ? 32 : 4})`}>
-              <Path d="M10 1.500L18.500 4.500V11c0 5.500-3.500 8.800-8.500 10.500C5 19.800 1.500 16.500 1.500 11V4.500z" fill={colors.ink} />
+            <G key={i} transform={`translate(${x} ${low ? 43 : 15}) rotate(${low ? 5 : -5}) scale(1 ${low ? 1 : -1})`}>
+              <Path d="M0-5C0-9 5-9 11-7L11 7C4 8 0 6 0 0z" {...shape} />
+              <Path d="M14-6.500C22-10 36-11 36-1 36 8 24 9 14 6.500z" {...shape} />
+              {!open && <Path d="M19-9V9M24-10V10M29-10V10" stroke={colors.finish} strokeWidth={1.8} />}
             </G>
           );
-        }
-        const open = mark === 'open';
-        const color = mark === 'next' ? colors.finishDeep : colors.ink;
-        const shape = open ? { fill: 'none', stroke: color, strokeWidth: 2 } : { fill: color };
-        return (
-          <G key={i} transform={`translate(${x} ${low ? 43 : 15}) rotate(${low ? 5 : -5}) scale(1 ${low ? 1 : -1})`}>
-            <Path d="M0-5C0-9 5-9 11-7L11 7C4 8 0 6 0 0z" {...shape} />
-            <Path d="M14-6.500C22-10 36-11 36-1 36 8 24 9 14 6.500z" {...shape} />
-            {!open && <Path d="M19-9V9M24-10V10M29-10V10" stroke={colors.finish} strokeWidth={1.8} />}
-          </G>
-        );
-      })}
-    </Svg>
+        })}
+      </Svg>
+    </View>
   );
 }
 
@@ -108,6 +110,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   number: { fontFamily: fonts.number, fontSize: 72, lineHeight: 74, color: colors.ink },
   hint: { fontSize: 15, lineHeight: 21 },
+  /** A proporção fica aqui: num Svg de altura 100%, o Android calcula um desenho enorme e fecha o app. */
+  steps: { width: '100%', aspectRatio: 336 / 58 },
   blocks: { flexDirection: 'row', gap: 4 },
   block: { flex: 1, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
   open: { backgroundColor: 'transparent', borderWidth: 2.5, borderColor: colors.track },
