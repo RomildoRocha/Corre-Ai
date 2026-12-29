@@ -75,7 +75,7 @@ const TERMS: Section[] = [
   {
     title: 'Elite',
     lines: [
-      'Entra na Elite, de graça, quem tem 10 convidados que criaram o perfil pelo link e já gravaram uma corrida com GPS.',
+      'Entra na Elite, de graça, quem tem 10 convidados que criaram o perfil pelo link e já somaram pelo menos 1 km cada, com GPS.',
       'Quem apoia o projeto com um Pix a partir de R$ 9,90 e escreve o @ na descrição recebe 3 meses de Elite. A liberação é feita à mão, depois que o Pix chega. Nada é cobrado de novo.',
       'O Pix acontece no seu banco. O Corre Aí não vê nem guarda seus dados bancários; quem administra vê, no extrato, o nome de quem pagou e a mensagem.',
       'Só contam pessoas de verdade. Contas criadas para somar convites podem ser suspensas, e a Elite de quem fez isso, encerrada.',

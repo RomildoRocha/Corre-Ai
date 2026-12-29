@@ -104,7 +104,7 @@ export type Social = {
   pushKey: string | null;
   /** O código do meu link de convite. Quem entra por ele vira meu amigo na hora. */
   inviteCode: string | null;
-  /** Quantas pessoas criaram o perfil pelo meu convite, e quantas delas já correram com GPS. */
+  /** Quantas pessoas criaram o perfil pelo meu convite, e quantas delas já somaram 1 km com GPS. */
   invited: { joined: number; ran: number };
   xp: number;
   missions: Helping;

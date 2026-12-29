@@ -4,7 +4,7 @@ import {
   type Reports, type Social, type Totals, type Visibility,
 } from '../src/lib/compete';
 import { eliteLevels, trophyLevels } from '../src/lib/achievements';
-import { isElite } from '../src/lib/elite';
+import { INVITED_MIN_M, isElite } from '../src/lib/elite';
 import { medalLevels } from '../src/lib/medals';
 import { answerGroup, BLOCKED, createGroup, leaveGroup, loadGroups } from './groups';
 import type { Run } from '../src/lib/types';
@@ -503,14 +503,14 @@ async function acceptInvite(me: Me, code: unknown, isNew: boolean, query: Query,
 }
 
 /**
- * Quem criou o perfil pelo convite de alguém, e quantos desses já correram com GPS.
+ * Quem criou o perfil pelo convite de alguém, e quantos desses já somaram 1 km com GPS.
  * Só os que correram contam para o troféu: criar perfis vazios não adianta.
  */
 async function loadInvited(id: string, query: Query): Promise<{ joined: number; ran: number }> {
   const { rows } = await query(
-    `SELECT count(*) AS joined, count(*) FILTER (WHERE EXISTS (
-       SELECT 1 FROM sync_runs r WHERE r.key_hash = p.key_hash AND NOT r.deleted AND ${VALID}
-     )) AS ran FROM invites i JOIN profiles p ON p.id = i.invited_id WHERE i.inviter_id = $1`,
+    `SELECT count(*) AS joined, count(*) FILTER (WHERE (
+       SELECT sum((run->>'distanceM')::float8) FROM sync_runs r WHERE r.key_hash = p.key_hash AND NOT r.deleted AND ${VALID}
+     ) >= ${INVITED_MIN_M}) AS ran FROM invites i JOIN profiles p ON p.id = i.invited_id WHERE i.inviter_id = $1`,
     [id],
   );
   return { joined: Number(rows[0].joined), ran: Number(rows[0].ran) };

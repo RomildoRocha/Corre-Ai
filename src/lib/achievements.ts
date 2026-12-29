@@ -64,7 +64,7 @@ const familyOf = (ordered: Run[], name: string, goals: Goal[]): Achievement[] =>
 
 const oldestFirst = (runs: Run[]): Run[] => runs.filter(isValid).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 
-/** `invited` é quantos convidados já correram. Só o servidor sabe. */
+/** `invited` é quantos convidados já somaram 1 km com GPS. Só o servidor sabe. */
 export function achievements(runs: Run[], now = new Date(), invited = 0): Achievement[] {
   const ordered = oldestFirst(runs);
 
@@ -74,7 +74,7 @@ export function achievements(runs: Run[], now = new Date(), invited = 0): Achiev
     const people = n === 1 ? '1 convidado' : `${n === 1000 ? '1.000' : n} convidados`;
     return {
       id: `Pelotão-${i + 1}`, family: 'Pelotão', level: ROMAN[i], step: i + 1, label: `Pelotão ${ROMAN[i]}`, short: people, run: null, done: invited >= n,
-      detail: `Tenha ${people} pelo seu link que já ${n === 1 ? 'gravou' : 'gravaram'} uma corrida com GPS.`, progress: Math.min(1, invited / n),
+      detail: `Tenha ${people} pelo seu link que já ${n === 1 ? 'somou pelo menos 1 km' : 'somaram pelo menos 1 km cada'}, com GPS.`, progress: Math.min(1, invited / n),
       left: invited >= n ? null : `${n - invited} ${n - invited === 1 ? 'convidado' : 'convidados'}`,
     };
   });

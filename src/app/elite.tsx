@@ -39,14 +39,14 @@ export default function EliteScreen() {
         <T style={styles.text}>
           {elite
             ? until
-              ? `Tudo o que está aqui embaixo é seu até ${formatFullDate(until)}. Com ${ELITE_AT} convidados que já correram, passa a ser sem prazo.`
+              ? `Tudo o que está aqui embaixo é seu até ${formatFullDate(until)}. Com ${ELITE_AT} convidados que já somaram 1 km cada, passa a ser sem prazo.`
               : 'Tudo o que está aqui embaixo é seu.'
-            : `Para quem traz gente para correr. Quando ${ELITE_AT} pessoas criarem o perfil pelo seu link e gravarem uma corrida com GPS, você ganha o troféu Pelotão II e entra de graça.`}
+            : `Para quem traz gente para correr. Quando ${ELITE_AT} pessoas criarem o perfil pelo seu link e somarem pelo menos 1 km cada, com GPS, você ganha o troféu Pelotão II e entra de graça.`}
         </T>
         {(!elite || until) && social?.profile && (
           <View style={{ alignSelf: 'stretch', gap: 4 }}>
             <EliteLane ran={ran} />
-            <T style={styles.text}>{ran === 0 ? 'Nenhum convidado correu ainda.' : ran === 1 ? `1 de ${ELITE_AT} convidados já correu.` : `${ran} de ${ELITE_AT} convidados já correram.`}</T>
+            <T style={styles.text}>{ran === 0 ? 'Nenhum convidado somou 1 km ainda.' : ran === 1 ? `1 de ${ELITE_AT} convidados já somou 1 km.` : `${ran} de ${ELITE_AT} convidados já somaram 1 km.`}</T>
           </View>
         )}
       </View>

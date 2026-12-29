@@ -563,7 +563,10 @@ it('convite com código faz a amizade valer na hora, e só quem correu com GPS c
   await addRun(CAIO, 'm', TODAY, 5000, 1800);
   await addRun(CAIO, 'r', TODAY, 5000, 300, 'gps');
   expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 1, ran: 0 });
-  await addRun(CAIO, 'g', TODAY, 5000, 1800, 'gps');
+  // Só conta quando as corridas somam 1 km.
+  await addRun(CAIO, 'g', TODAY, 600, 240, 'gps');
+  expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 1, ran: 0 });
+  await addRun(CAIO, 'h', TODAY, 400, 160, 'gps');
   expect((await ok(ANA, { action: 'state' })).invited).toEqual({ joined: 1, ran: 1 });
   const seen = await (await handleSocial(post(CAIO, { action: 'person', handle: 'ana' }), query, NOW)).response.json() as PersonProfile;
   expect(seen.trophies['Pelotão']).toBe(1);

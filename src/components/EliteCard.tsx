@@ -6,7 +6,7 @@ import { useSocial } from '../lib/social';
 import { colors, fonts } from '../theme';
 import { T } from './ui';
 
-/** Uma raia para cada convidado que já correu, até a linha de chegada. */
+/** Uma raia para cada convidado que já somou 1 km, até a linha de chegada. */
 export function EliteLane({ ran }: { ran: number }) {
   return (
     <View aria-hidden style={styles.lane}>
@@ -25,10 +25,10 @@ export function EliteCard() {
       <Pressable style={styles.card}>
         <T style={styles.name}>{elite ? 'Você é da Elite' : 'Entre na Elite'}</T>
         <T style={styles.text}>
-          {elite ? 'Plano de treino, análises, retrospectiva e visual exclusivo.' : `Traga ${ELITE_AT} pessoas para correr e libere plano de treino, análises, retrospectiva e troféus exclusivos.`}
+          {elite ? 'Plano de treino, análises, retrospectiva e visual exclusivo.' : `Traga ${ELITE_AT} pessoas para correr pelo menos 1 km cada e libere plano de treino, análises, retrospectiva e troféus exclusivos.`}
         </T>
         {!elite && social?.profile && <EliteLane ran={ran} />}
-        {!elite && social?.profile && <T style={styles.text}>{ran} de {ELITE_AT} convidados já correram</T>}
+        {!elite && social?.profile && <T style={styles.text}>{ran} de {ELITE_AT} convidados já somaram 1 km</T>}
       </Pressable>
     </Link>
   );

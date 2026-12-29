@@ -40,7 +40,7 @@ export function InviteLink({ profile, code, invited, canRenew = false }: {
         <>
           {invited.joined > 0 && (
             <T>
-              {invited.joined === 1 ? '1 pessoa entrou' : `${invited.joined} pessoas entraram`} pelo seu convite. {invited.ran === 1 ? '1 já correu' : `${invited.ran} já correram`} com GPS e {invited.ran === 1 ? 'conta' : 'contam'} para o troféu Pelotão{isElite(invited.ran) ? '' : ' e para a Elite'}.
+              {invited.joined === 1 ? '1 pessoa entrou' : `${invited.joined} pessoas entraram`} pelo seu convite. {invited.ran === 1 ? '1 já somou' : `${invited.ran} já somaram`} 1 km com GPS e {invited.ran === 1 ? 'conta' : 'contam'} para o troféu Pelotão{isElite(invited.ran) ? '' : ' e para a Elite'}.
             </T>
           )}
           <Button

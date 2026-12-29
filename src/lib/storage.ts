@@ -27,7 +27,7 @@ const CELEBRATED = 'corridas:celebrated';
 const CELEBRATION_SOUND = 'corridas:celebration-sound';
 const LOOK = 'corridas:look';
 const PLAN = 'corridas:plan';
-/** Quantos convidados já correram, para a Elite valer sem internet. */
+/** Quantos convidados já somaram 1 km, para a Elite valer sem internet. */
 const INVITED = 'corridas:invited';
 const REMINDER = 'corridas:reminder';
 const SYNC_CODE = 'corridas:sync-code';
