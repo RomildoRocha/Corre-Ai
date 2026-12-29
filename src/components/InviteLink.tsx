@@ -7,7 +7,9 @@ import { useAction } from '../lib/social';
 import { inviteUrl, shareText } from '../lib/share';
 import { Button, ConfirmButton, ErrorText, T } from './ui';
 
-export function InviteLink({ profile, code, invited }: { profile: Profile; code: string; invited: Social['invited'] }) {
+export function InviteLink({ profile, code, invited, canRenew = false }: {
+  profile: Profile; code: string; invited: Social['invited']; canRenew?: boolean;
+}) {
   const renew = useAction();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,11 +49,13 @@ export function InviteLink({ profile, code, invited }: { profile: Profile; code:
           />
           <Button kind="secondary" label={copied ? 'Link copiado' : 'Compartilhar o link de outro jeito'} onPress={share} />
           <ErrorText>{error ?? renew.error}</ErrorText>
-          <ConfirmButton
-            label="Trocar meu link de convite" confirm="Trocar"
-            question="O link e os QR codes que você já enviou deixam de funcionar. Seus amigos continuam. Trocar?"
-            onConfirm={() => void renew.run({ action: 'renewInvite' })}
-          />
+          {canRenew && (
+            <ConfirmButton
+              quiet label="Meu link caiu em mãos erradas" confirm="Trocar"
+              question="Trocar por um link novo? O link e os QR codes que você já enviou deixam de funcionar. Seus amigos e quem já entrou pelo seu convite continuam."
+              onConfirm={() => void renew.run({ action: 'renewInvite' })}
+            />
+          )}
         </>
       )}
     </View>

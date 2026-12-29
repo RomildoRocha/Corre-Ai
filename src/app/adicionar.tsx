@@ -17,7 +17,7 @@ export default function AddFriends() {
         <T>Seu @ é <T style={{ fontFamily: fonts.bodyBold }}>@{social.profile.handle}</T></T>
       </View>
       {social.inviteCode && (
-        <InviteLink key={social.inviteCode} profile={social.profile} code={social.inviteCode} invited={social.invited} />
+        <InviteLink canRenew key={social.inviteCode} profile={social.profile} code={social.inviteCode} invited={social.invited} />
       )}
       <FriendSearch social={social} />
       {social.outgoing.length > 0 && (

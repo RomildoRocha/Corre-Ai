@@ -103,11 +103,20 @@ type ConfirmButtonProps = {
   label: string; question: string; confirm: string; onConfirm: () => void;
   /** O que a pessoa precisa marcar antes de poder confirmar. */
   agree?: string | null;
+  /** Um texto no lugar do botão, para o que quase ninguém precisa. */
+  quiet?: boolean;
 };
 
-export function ConfirmButton({ label, question, confirm, onConfirm, agree }: ConfirmButtonProps) {
+export function ConfirmButton({ label, question, confirm, onConfirm, agree, quiet }: ConfirmButtonProps) {
   const [asking, setAsking] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  if (!asking && quiet) {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => setAsking(true)} style={styles.quiet}>
+        <T variant="soft" style={{ textDecorationLine: 'underline' }}>{label}</T>
+      </Pressable>
+    );
+  }
   if (!asking) return <Button kind="danger" label={label} onPress={() => setAsking(true)} />;
   return (
     <View style={{ gap: 12 }}>
@@ -192,6 +201,7 @@ export function Stat({ label, value, unit }: { label: string; value: string; uni
 }
 
 const styles = StyleSheet.create({
+  quiet: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   fill: { flex: 1 },
   row: { flexDirection: 'row', gap: 12 },
   content: { width: '100%', alignSelf: 'center', paddingHorizontal: 20, gap: 24, flexGrow: 1 },

@@ -14,7 +14,10 @@ export function CloudCard() {
   const { sync, cloud, chooseCloud } = useStore();
   const [seen, setSeen] = useState(true);
   useEffect(() => { loadCloudSeen().then(setSeen, () => undefined); }, []);
-  if (seen || cloud !== 'cloud' || sync.google) return null;
+  // Quem já entrou com o Google não precisa mais deste cartão, nem ao abrir o app sem internet.
+  useEffect(() => { if (sync.google) saveCloudSeen().catch(() => undefined); }, [sync.google]);
+  // Com conta, só a nuvem sabe se ela já abre com o Google: até a resposta, não oferece de novo.
+  if (seen || cloud !== 'cloud' || sync.google || (sync.code && !sync.lastAt)) return null;
   const close = () => { setSeen(true); saveCloudSeen().catch(() => undefined); };
   const link = (label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.tap}><T style={styles.link}>{label}</T></Pressable>
