@@ -739,3 +739,35 @@ it('uma reação por amigo em cada corrida, que dá para trocar e tirar sem repe
   await ok(BIA, { action: 'block', handle: 'ana' });
   expect((await ok(BIA, { action: 'state' })).reactions).toEqual([]);
 });
+
+it('missões: as corridas da semana dão XP, e a dos amigos começa na semana seguinte', async () => {
+  const at = (day: number) => new Date(Date.UTC(2026, 11, day, 15));
+  await ok(ANA, profile('ana'), at(28));
+  await ok(BIA, profile('bia'), at(28));
+  await befriend();
+  // Sem ninguém que mostre as corridas, não há missão com amigos.
+  expect((await ok(ANA, { action: 'state' }, at(28))).missions).toEqual({ friendsSince: null, helped: [] });
+  await ok(BIA, { action: 'shareRuns', share: true }, at(28));
+  const first = (await ok(ANA, { action: 'state' }, at(28))).missions.friendsSince;
+  expect(first).toBeGreaterThan(2900);
+  await addRun(BIA, 'b', at(28).toISOString(), 5000, 2000, 'gps');
+  const react = (kind: 'clap' | 'fire' | null): SocialAction => ({ action: 'react', handle: 'bia', run: 'b', kind });
+  expect((await ok(ANA, react('clap'), at(29))).missions.helped).toEqual([]);
+
+  // 4 de janeiro, segunda: a missão vale, uma vez por semana, e tirar a reação não desfaz.
+  const before = await ok(ANA, { action: 'state' }, at(35));
+  const after = await ok(ANA, react('fire'), at(35));
+  expect(after.missions).toEqual({ friendsSince: first, helped: [Number(first) + 1] });
+  expect(after.xp).toBe(before.xp + 1);
+  expect((await ok(ANA, react(null), at(36))).xp).toBe(after.xp);
+
+  // Duas corridas com GPS na semana: as outras duas missões também.
+  await addRun(ANA, 'x', at(35).toISOString(), 6000, 2400, 'gps');
+  await addRun(ANA, 'y', at(36).toISOString(), 6000, 2400, 'gps');
+  const done = await ok(ANA, { action: 'state' }, at(37));
+  const again = await ok(ANA, { action: 'state' }, at(50));
+  expect(again.xp).toBe(done.xp);
+  // Se Bia para de mostrar, o que já foi feito continua valendo.
+  await ok(BIA, { action: 'shareRuns', share: false }, at(37));
+  expect(await ok(ANA, { action: 'state' }, at(37))).toMatchObject({ xp: done.xp, missions: { friendsSince: null, helped: [Number(first) + 1] } });
+});

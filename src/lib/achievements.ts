@@ -1,7 +1,7 @@
 import { formatKmShort } from './format';
-import { startOfWeek } from './stats';
 import type { Run } from './types';
 import { isValid } from './valid';
+import { weekNumber } from './weekly';
 
 export type Achievement = {
   id: string;
@@ -26,22 +26,6 @@ const monthNumber = (date: Date) => date.getFullYear() * 12 + date.getMonth();
 
 /** O GPS pode medir uma prova de 5 km como 4,96 km. */
 const SHORTFALL = 0.99;
-
-/** Conta semanas de calendário, e não milissegundos, para o horário de verão não atrapalhar. */
-const weekNumber = (date: Date) => {
-  const monday = startOfWeek(date);
-  return Math.round(Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate()) / 604_800_000);
-};
-
-/** Semanas seguidas com corrida até agora. A semana atual ainda pode ser salva, então não quebra a sequência. */
-export function currentStreak(runs: Run[], now: Date): number {
-  const weeks = new Set(runs.filter(isValid).map((r) => weekNumber(new Date(r.startedAt))));
-  let week = weekNumber(now);
-  if (!weeks.has(week)) week -= 1;
-  let streak = 0;
-  while (weeks.has(week - streak)) streak += 1;
-  return streak;
-}
 
 type Goal = {
   target: number;

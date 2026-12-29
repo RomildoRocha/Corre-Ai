@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseBackup } from './backup';
-import { formatDuration, formatKmShort, formatPace, parseDateInput, parseKm, startOn } from './format';
+import { formatDuration, formatKmShort, formatPace, parseKm } from './format';
 import { buildTrack, computeSplits, distanceBetween } from './geo';
 import { elapsedMs, emptyRecording, fixClock, recordingReducer, resumeDraft, toDraft, type Recording } from './recorder';
 import { startOfWeek, weeklyTotals } from './stats';
@@ -25,20 +25,6 @@ describe('formatos', () => {
     expect(formatPace(5000, 1500)).toBe('5:00');
     expect(formatPace(1000, 359.7)).toBe('6:00');
     expect(formatPace(0, 100)).toBe('–:––');
-  });
-  it('recusa datas inexistentes', () => {
-    expect(parseDateInput('31/02/2026')).toBeNull();
-    expect(parseDateInput('27/12/2026')?.getMonth()).toBe(11);
-  });
-});
-
-describe('dia da corrida', () => {
-  const now = new Date(2026, 11, 27, 10);
-  const evening = new Date(2026, 11, 20, 20).toISOString();
-  it('mantém o horário e só recusa dias futuros', () => {
-    expect(startOn(new Date(2026, 11, 26, 12), evening, now)).toEqual(new Date(2026, 11, 26, 20));
-    expect(startOn(new Date(2026, 11, 27, 12), evening, now)).toEqual(now);
-    expect(startOn(new Date(2026, 11, 28, 12), undefined, now)).toBeNull();
   });
 });
 

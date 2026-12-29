@@ -7,9 +7,9 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Predictions, RunComparison } from '../../components/Insights';
 import { ManualSeal, Seal } from '../../components/ManualSeal';
+import { NoteForm } from '../../components/NoteForm';
 import { MyReactions } from '../../components/Reactions';
 import { RouteLine, RouteMap } from '../../components/RouteMap';
-import { RunForm } from '../../components/RunForm';
 import { Button, ConfirmButton, ErrorText, goBack, Screen, Stat, T } from '../../components/ui';
 import { achievementsFrom } from '../../lib/achievements';
 import { formatDuration, formatFullDate, formatKm, formatPace } from '../../lib/format';
@@ -40,19 +40,12 @@ export default function RunDetail() {
 
   if (editing) {
     return (
-      <Screen title="Editar corrida" back={false}>
-        <T variant="title" accessibilityRole="header">Editar corrida</T>
-        {run.source === 'gps' && (
-          <T variant="soft">
-            Se você mudar a distância, o tempo ou a data, esta corrida ganha o selo Manual e deixa de contar para troféus, medalhas e competições só com GPS. Mudar a anotação não tem problema.
-          </T>
-        )}
-        <RunForm
-          initial={run}
-          onSave={async (input) => {
-            const same = input.distanceM === run.distanceM && input.durationS === run.durationS && input.startedAt === run.startedAt;
-            // Números alterados à mão deixam de valer como gravação.
-            await saveRun({ ...run, ...input, source: same ? run.source : 'manual', stoppedS: same ? run.stoppedS : undefined, fastestKmS: same ? run.fastestKmS : undefined });
+      <Screen title="Editar anotação" back={false}>
+        <T variant="title" accessibilityRole="header">Editar anotação</T>
+        <NoteForm
+          initial={run.note}
+          onSave={async (note) => {
+            await saveRun({ ...run, note });
             setEditing(false);
           }}
         />
@@ -78,7 +71,7 @@ export default function RunDetail() {
       {run.source === 'manual' && (
         <View style={{ gap: 6, alignItems: 'flex-start' }}>
           <View><ManualSeal /></View>
-          <T variant="soft">Digitada ou alterada à mão, sem a medição do GPS. Ela não conta para troféus e medalhas, e o selo aparece para todos nos placares em que ela entra.</T>
+          <T variant="soft">Digitada ou alterada à mão em uma versão antiga do app, sem a medição do GPS. Ela não conta para troféus e medalhas, e o selo aparece para todos nos placares em que ela entra.</T>
         </View>
       )}
       {run.source === 'gps' && tooFast(run) && (
@@ -131,7 +124,7 @@ export default function RunDetail() {
       <View style={{ gap: 12 }}>
         {photo.cover && <Button kind="secondary" label="Tirar foto de capa" disabled={photo.busy} onPress={() => void photo.remove()} />}
         <T variant="soft">A foto de capa fica só neste aparelho e vira o fundo quando você compartilha a corrida.</T>
-        <Button kind="secondary" label="Editar corrida" onPress={() => setEditing(true)} />
+        <Button kind="secondary" label={run.note === '' ? 'Escrever uma anotação' : 'Editar anotação'} onPress={() => setEditing(true)} />
         <ConfirmButton
           label="Apagar corrida"
           question="Apagar esta corrida? Não dá para desfazer."

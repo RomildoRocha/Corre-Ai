@@ -13,6 +13,7 @@ import { medalLevels } from '../../lib/medals';
 import { useSocial } from '../../lib/social';
 import { newestFirst, weeklyTotals } from '../../lib/stats';
 import { useStore } from '../../lib/store';
+import { missionXp, NO_HELPING } from '../../lib/weekly';
 import { totalXp } from '../../lib/xp';
 import { colors, fonts } from '../../theme';
 
@@ -40,7 +41,7 @@ export default function MyProfileScreen() {
       </View>
       <View style={wide ? styles.columns : styles.stack}>
         <View style={[styles.stack, wide && styles.column]}>
-          <LevelProgress xp={totalXp(trophies, medals)} />
+          <LevelProgress xp={totalXp(trophies, medals, missionXp(runs, social?.missions ?? NO_HELPING, now))} />
           <TrophyShelf levels={trophies} onPick={openTrophy} />
           <MedalShelf levels={medals} onPick={openTrophy} />
           {profile ? <Button kind="secondary" label="Editar perfil" onPress={() => router.push('/editar-perfil')} /> : (

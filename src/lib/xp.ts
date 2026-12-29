@@ -1,7 +1,7 @@
 import type { Levels } from './achievements';
 
 /** XP em que cada nível começa. O primeiro é o de quem acabou de chegar. */
-export const LEVEL_STARTS = [0, 3, 8, 15, 25, 40, 60, 85, 120, 160];
+export const LEVEL_STARTS = [0, 3, 8, 15, 25, 40, 60, 85, 120, 160, 205, 255, 310, 370, 435, 505, 580, 660, 745, 835];
 
 /** Cada patamar vale o próprio número; nas medalhas, que são de competição, vale o dobro. */
 export const trophyXp = (level: number): number => level;
@@ -13,7 +13,8 @@ const upTo = (levels: Levels, xp: (level: number) => number): number =>
     return sum;
   }, 0);
 
-export const totalXp = (trophies: Levels, medals: Levels): number => upTo(trophies, trophyXp) + upTo(medals, medalXp);
+export const totalXp = (trophies: Levels, medals: Levels, missions: number): number =>
+  upTo(trophies, trophyXp) + upTo(medals, medalXp) + missions;
 
 export const levelOf = (xp: number): number => LEVEL_STARTS.filter((start) => xp >= start).length;
 

@@ -1,4 +1,4 @@
-import { Link, router, useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -7,9 +7,11 @@ import { CompetitionRow, Race, timeLeft } from '../../components/Competition';
 import { GroupRow } from '../../components/Group';
 import { ManualSeal } from '../../components/ManualSeal';
 import { Mark } from '../../components/Mark';
+import { Missions } from '../../components/Missions';
 import { RecordingNow } from '../../components/RecordingNow';
 import { RouteLine } from '../../components/RouteMap';
-import { Button, Screen, T } from '../../components/ui';
+import { StreakCard } from '../../components/Streak';
+import { Screen, T } from '../../components/ui';
 import { UpdateNotice } from '../../components/UpdateNotice';
 import { WeekTrack } from '../../components/WeekTrack';
 import { closestContest, metricLabel, resultText, type Competition } from '../../lib/compete';
@@ -19,6 +21,7 @@ import { newestFirst, weeklyTotals } from '../../lib/stats';
 import { loadTrack } from '../../lib/storage';
 import { useStore } from '../../lib/store';
 import type { Run, Track } from '../../lib/types';
+import { missionsOf, NO_HELPING, streakOf } from '../../lib/weekly';
 import { colors } from '../../theme';
 
 export default function Home() {
@@ -43,16 +46,15 @@ export default function Home() {
         <View style={[styles.stack, wide && styles.column]}>
           <WeekTrack distanceM={week.distanceM} goalM={goalM} />
           <RecordingNow />
-          <AndroidDownload />
+          <StreakCard streak={streakOf(runs, now)} />
+          {wide && <AndroidDownload />}
         </View>
         <View style={[styles.stack, wide && styles.column]}>
+          <Missions missions={missionsOf(runs, social?.missions ?? NO_HELPING, now)} now={now} />
           {last ? <LastRun key={last.id} run={last} now={now} /> : (
-            <View style={{ gap: 12 }}>
-              <View>
-                <T variant="heading">Nenhuma corrida ainda</T>
-                <T variant="soft">Toque em Correr para gravar a próxima com o GPS do celular, ou digite uma que você já fez.</T>
-              </View>
-              <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
+            <View>
+              <T variant="heading">Nenhuma corrida ainda</T>
+              <T variant="soft">Toque em Correr para gravar a primeira com o GPS do celular, e ela aparece aqui.</T>
             </View>
           )}
           {contest && (
@@ -64,6 +66,7 @@ export default function Home() {
           )}
         </View>
       </View>
+      {!wide && <AndroidDownload />}
     </Screen>
   );
 }

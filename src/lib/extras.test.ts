@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 
-import { achievements, achievementsFrom, currentStreak, trophyLevels } from './achievements';
+import { achievements, achievementsFrom, trophyLevels } from './achievements';
 import type { Run } from './types';
+import { streakOf } from './weekly';
 import { kmMessage, spokenDuration } from './voice';
 
 vi.mock('expo-speech', () => ({ speak: () => undefined, stop: () => undefined }));
@@ -31,11 +32,11 @@ it('por período: soma meses seguidos, atravessa o ano e mostra o andamento de a
 
 it('conta semanas seguidas, e a semana atual não quebra a sequência', () => {
   const weekly = ['2026-11-30', '2026-12-06', '2026-12-09', '2026-12-20', '2026-12-21'].map((d, i) => run(String(i), `${d}T12:00:00`));
-  expect(currentStreak(weekly, new Date('2026-12-27T12:00:00'))).toBe(4);
-  expect(currentStreak(weekly, new Date('2026-12-30T12:00:00'))).toBe(4);
-  expect(currentStreak(weekly, new Date('2027-01-05T12:00:00'))).toBe(0);
+  expect(streakOf(weekly, new Date('2026-12-27T12:00:00')).count).toBe(4);
+  expect(streakOf(weekly, new Date('2026-12-30T12:00:00')).count).toBe(4);
+  expect(streakOf(weekly, new Date('2027-01-12T12:00:00')).count).toBe(0);
   expect(got(weekly)['Constância-1']).toBe('4');
-  expect(currentStreak([], new Date())).toBe(0);
+  expect(streakOf([], new Date()).count).toBe(0);
 });
 
 it('fala o tempo por extenso', () => {
@@ -53,5 +54,5 @@ it('um nível traz os anteriores', () => {
 it('corrida manual não vale troféu nem sequência', () => {
   const runs: Run[] = [run('a', '2026-01-10T12:00:00', 5000), { ...run('b', '2026-01-11T12:00:00', 42195), source: 'manual' }];
   expect(trophyLevels(runs)).toMatchObject({ Passada: 2, Largada: 1 });
-  expect(currentStreak([{ ...runs[1] }], new Date('2026-01-11T13:00:00'))).toBe(0);
+  expect(streakOf([{ ...runs[1] }], new Date('2026-01-11T13:00:00')).count).toBe(0);
 });

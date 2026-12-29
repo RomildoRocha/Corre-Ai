@@ -10,9 +10,12 @@ import type { Run } from '../src/lib/types';
 import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
+import { loadHelping } from './missions';
 import { cheer, loadFeed, pulse, react, shareRuns } from './live';
 import { VALID } from './valid';
+import { missionXp, NO_HELPING } from '../src/lib/weekly';
 import { totalXp } from '../src/lib/xp';
+import { inBrazil } from './brazil';
 
 const MAX_FRIENDSHIPS = 300;
 const MAX_COMPETITIONS = 100;
@@ -380,12 +383,6 @@ async function findPerson(value: unknown, me: Me, query: Query): Promise<Me> {
   return rows[0] as Me;
 }
 
-/** O servidor roda em UTC. O mês e a semana de uma corrida são os do horário de Brasília. */
-const inBrazil = (at: string | Date): Date => {
-  const time = new Date(at);
-  return new Date(time.getTime() + (time.getTimezoneOffset() - 180) * 60_000);
-};
-
 /** O perfil que outra pessoa abre. Vale para quem ela pode encontrar; a conta é refeita a cada visita. */
 async function loadPerson(body: Row, key: string, query: Query, now: Date): Promise<PersonProfile> {
   const me = await loadMe(key, query);
@@ -410,7 +407,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
 
 /** Troféus, medalhas e XP de uma pessoa. O XP fica guardado, para os placares não refazerem a conta de todos. */
 async function loadAwards(id: string, query: Query, now: Date) {
-  const [runs, results, invited] = await Promise.all([
+  const [runs, results, invited, missions] = await Promise.all([
     query(
       `SELECT r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source, r.run->>'fastestKmS' AS km
        FROM sync_runs r JOIN profiles p ON p.key_hash = r.key_hash WHERE p.id = $1 AND NOT r.deleted`,
@@ -418,6 +415,7 @@ async function loadAwards(id: string, query: Query, now: Date) {
     ),
     loadResults(id, query, now),
     loadInvited(id, query),
+    loadHelping(id, query, now),
   ]);
   const list = runs.rows.map((r): Run => ({
     id: r.id as string, startedAt: inBrazil(r.at as string).toISOString(), distanceM: Number(r.m), durationS: Number(r.s),
@@ -425,9 +423,9 @@ async function loadAwards(id: string, query: Query, now: Date) {
   }));
   const trophies = trophyLevels(list, inBrazil(now), invited.ran);
   const medals = medalLevels(results);
-  const xp = totalXp(trophies, medals);
+  const xp = totalXp(trophies, medals, missionXp(list, missions, inBrazil(now)));
   await query('UPDATE profiles SET xp = $2 WHERE id = $1 AND xp IS DISTINCT FROM $2', [id, xp]);
-  return { trophies, medals, xp, results, invited };
+  return { trophies, medals, xp, results, invited, missions };
 }
 
 /** Quem entregou o código já disse sim: a amizade vale na hora. Devolve false se o convite não vale. */
@@ -538,13 +536,13 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
   if (!me) {
     return {
       profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
-      openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0,
+      openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0, missions: NO_HELPING,
       shareRuns: null, running: [], feed: [], reactions: [],
     };
   }
 
   // Antes do resto, para os placares desta resposta já virem com o meu nível de agora.
-  const { results, invited, xp } = await loadAwards(me.id, query, now);
+  const { results, invited, xp, missions } = await loadAwards(me.id, query, now);
 
   // Dos outros, só saem somas e, de quem escolheu mostrar, as corridas recentes: nunca trajetos ou anotações.
   const isAdmin = admin !== '' && me.handle === admin;
@@ -616,6 +614,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     results,
     invited,
     xp,
+    missions,
     shareRuns: me.share_runs,
     ...live,
     inviteCode: (code.rows[0]?.invite_code as string | undefined) ?? null,

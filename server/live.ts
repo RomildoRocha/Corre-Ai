@@ -1,6 +1,7 @@
 import { REACTIONS, type FeedRun, type LiveReply, type Reaction, type Social } from '../src/lib/compete';
 import { formatKm } from '../src/lib/format';
 import { Refused, type Query } from './http';
+import { recordHelp } from './missions';
 import type { Note } from './push';
 
 /** Sem sinal por este tempo, a pessoa deixa de aparecer como correndo. O celular avisa a cada 2 minutos. */
@@ -66,6 +67,7 @@ export async function cheer(me: Me, other: Me, query: Query, now: Date): Promise
     [me.id, other.id, new Date(now.getTime() - GONE_MS).toISOString()],
   );
   if (rows.length === 0) throw new Refused('not_running');
+  await recordHelp(me.id, query, now);
 }
 
 /** Uma reação por corrida, que dá para trocar ou tirar. O dono é avisado só na primeira vez. */
@@ -82,6 +84,7 @@ export async function react(body: Row, me: Me & { name: string }, other: Me, que
     [me.id, other.id, body.run, body.kind, new Date(now.getTime() - FEED_DAYS * DAY_MS).toISOString()],
   );
   if (rows.length === 0) throw new Refused('unknown_run', 404);
+  if (reaction) await recordHelp(me.id, query, now);
   if (rows[0].first === true && reaction) {
     notes.push({
       to: other.id, title: `${me.name} reagiu à sua corrida`, body: `${reaction.emoji} nos seus ${formatKm(Number(rows[0].m))} km. Toque para ver.`,

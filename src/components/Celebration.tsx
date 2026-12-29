@@ -5,7 +5,7 @@ import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'rea
 
 import type { Prize, Size } from '../lib/celebrate';
 import { buzz, cheer, hush, prepare } from '../lib/cheer';
-import { FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
+import { checkPath, CHECKS, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
 import { colors, fonts } from '../theme';
 import { MEDAL_COLORS } from './Awards';
 import { Confetti } from './Confetti';
@@ -82,7 +82,9 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
   const [phase, setPhase] = useState<'waiting' | 'playing' | 'done'>('waiting');
   const [calm, setCalm] = useState(false);
 
-  const later = big ? prize.step * 80 + 300 : 0;
+  // Os vinte níveis não podem demorar mais do que os sete patamares do maior troféu.
+  const tick = Math.min(80, 560 / prize.step);
+  const later = big ? prize.step * tick + 300 : 0;
   const ready = text + 850 + later;
 
   useEffect(() => {
@@ -169,7 +171,7 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
       tier: { opacity: ease(text + 320, 250, 0, 1) },
       xp: { opacity: ease(text + 260 + later, 200, 0, 1), transform: [{ scale: keys([text + 260 + later, 0.6], [text + 476 + later, 1.12], [text + 620 + later, 1]) }] },
       end: rise(ready),
-      step: (i: number) => ({ transform: [{ scaleY: keys([text + 380 + i * 80, 0], [text + 524 + i * 80, 1.9], [text + 620 + i * 80, 1]) }] }),
+      step: (i: number) => ({ transform: [{ scaleY: keys([text + 380 + i * tick, 0], [text + 524 + i * tick, 1.9], [text + 620 + i * tick, 1]) }] }),
       past: (i: number, count: number) => {
         const slot = (lap - 250) / count;
         const from = 150 + i * slot;
@@ -179,11 +181,11 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
         };
       },
     };
-  }, [clock, big, boom, lap, text, later, ready, look.rayOpacity]);
+  }, [clock, big, boom, lap, text, later, tick, ready, look.rayOpacity]);
 
   const ring = Math.max(130, Math.min(W * 0.5, 220, H * 0.27));
-  const prizeSize = ring * (max ? 0.72 : big ? 0.68 : 0.62);
-  const past = big ? prize.steps.slice(0, prize.step - 1) : [];
+  const prizeSize = ring * (prize.kind === 'missoes' ? 1.05 : max ? 0.72 : big ? 0.68 : 0.62);
+  const past = big ? prize.steps.slice(Math.max(0, prize.step - 7), prize.step - 1) : [];
   const [center, setCenter] = useState<number | null>(null);
   const nameSize = max ? 58 : big ? 52 : 44;
 
@@ -242,10 +244,10 @@ function Stage({ prizes, sound, onShare, onClose }: Props) {
           {big && (
             <Animated.View style={[styles.tier, move.tier]}>
               <View style={styles.dots}>
-                {prize.steps.map((s, i) => <Animated.View key={s} style={[styles.dot, { backgroundColor: i < prize.step ? look.text : look.lane }, i < prize.step && move.step(i)]} />)}
+                {prize.steps.map((s, i) => <Animated.View key={s} style={[styles.dot, { width: Math.min(22, 280 / prize.steps.length - 5) }, { backgroundColor: i < prize.step ? look.text : look.lane }, i < prize.step && move.step(i)]} />)}
               </View>
               <T style={[styles.centered, { color: look.text, fontFamily: fonts.bodyBold }]}>
-                {max ? 'Você chegou ao topo' : `${prize.kind === 'nivel' ? 'Nível' : prize.kind === 'medalha' ? 'Medalha' : 'Patamar'} ${prize.step} de ${prize.steps.length}`}
+                {prize.step === prize.steps.length ? 'Você chegou ao topo' : `${prize.kind === 'nivel' ? 'Nível' : prize.kind === 'medalha' ? 'Medalha' : 'Patamar'} ${prize.step} de ${prize.steps.length}`}
               </T>
             </Animated.View>
           )}
@@ -319,6 +321,12 @@ function PrizeArt({ prize, size, line, fill, shine }: { prize: Prize; size: numb
           {text(35, 33)}
         </>
       )}
+      {prize.kind === 'missoes' && CHECKS.map(({ x, y }) => (
+        <G key={x}>
+          <Circle cx={x} cy={y} r={7} fill={fill} stroke={line} strokeWidth={1.2} />
+          <Path d={checkPath(x, y)} fill="none" stroke={colors.ink} strokeWidth={1.8} />
+        </G>
+      ))}
     </Svg>
   );
 }

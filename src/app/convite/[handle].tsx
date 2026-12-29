@@ -51,7 +51,7 @@ export default function Invite() {
       return (
         <>
           <T>
-            O Corre Aí registra suas corridas a pé, com GPS ou digitando, e deixa você competir com amigos. É grátis e não pede e-mail.
+            O Corre Aí registra suas corridas a pé, com GPS, e deixa você competir com amigos. É grátis e não pede e-mail.
           </T>
           <T variant="soft">
             Para ter amigos, suas corridas são guardadas na nuvem. Leia como cuidamos dos seus dados em{' '}

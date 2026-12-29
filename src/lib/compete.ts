@@ -1,4 +1,5 @@
 import type { Result } from './medals';
+import type { Helping } from './weekly';
 
 export type Metric = 'distance' | 'time' | 'pace' | 'general';
 export type SingleMetric = Exclude<Metric, 'general'>;
@@ -98,6 +99,7 @@ export type Social = {
   /** Quantas pessoas criaram o perfil pelo meu convite, e quantas delas já correram com GPS. */
   invited: { joined: number; ran: number };
   xp: number;
+  missions: Helping;
   /** Se meus amigos veem quando corro e minhas corridas recentes; null enquanto não respondi. */
   shareRuns: boolean | null;
   running: Running[];

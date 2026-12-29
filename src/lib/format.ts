@@ -72,28 +72,10 @@ export function toDateInput(d: Date): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
-/** Aceita dd/mm/aaaa. Devolve null para datas que não existem, como 31/02. */
-export function parseDateInput(text: string): Date | null {
-  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
-  if (!match) return null;
-  const [day, month, year] = match.slice(1).map(Number);
-  const d = new Date(year, month - 1, day, 12);
-  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d : null;
-}
-
 /** Aceita vírgula ou ponto: "5,2" vira 5200 metros. */
 export function parseKm(text: string): number | null {
   const clean = text.trim().replace(',', '.');
   if (!/^\d+(\.\d+)?$/.test(clean)) return null;
   const meters = Math.round(Number(clean) * 1000);
   return meters > 0 ? meters : null;
-}
-
-/** Início da corrida no dia escolhido, mantendo o horário original. Null se o dia ainda não chegou. */
-export function startOn(day: Date, original: string | undefined, now: Date): Date | null {
-  const start = original ? new Date(original) : new Date(now);
-  start.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
-  if (start <= now) return start;
-  // Hoje, num horário que ainda não chegou: fica com o horário atual.
-  return start.toDateString() === now.toDateString() ? new Date(now) : null;
 }

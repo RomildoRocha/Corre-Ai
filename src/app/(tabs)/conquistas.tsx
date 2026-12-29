@@ -1,15 +1,17 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Medal, MedalShelf, Trophy, TrophyShelf } from '../../components/Awards';
 import { LevelProgress } from '../../components/Level';
 import { Sheet } from '../../components/Sheet';
+import { streakLabel } from '../../components/Streak';
 import { Button, Screen, T } from '../../components/ui';
-import { achievements, currentStreak, families, trophyLevels, type Achievement } from '../../lib/achievements';
+import { achievements, families, trophyLevels, type Achievement } from '../../lib/achievements';
 import { formatFullDate } from '../../lib/format';
 import { LEVELS, medalLevels, medals, type Medal as MedalInfo } from '../../lib/medals';
 import { useSocial } from '../../lib/social';
 import { useStore } from '../../lib/store';
+import { missionXp, NO_HELPING, streakOf } from '../../lib/weekly';
 import { medalXp, totalXp, trophyXp } from '../../lib/xp';
 import { colors, fonts } from '../../theme';
 
@@ -21,18 +23,18 @@ export default function Achievements() {
   const trophies = trophyLevels(runs, undefined, social?.invited.ran);
   const contests = medals(social?.results ?? []);
   const levels = medalLevels(social?.results ?? []);
-  const streak = currentStreak(runs, new Date());
+  const streak = streakOf(runs, new Date()).count;
   const family = tipo ? families(achievements(runs, undefined, social?.invited.ran)).find((f) => f[0].family === tipo) : undefined;
   const medal = contests.find((m) => m.id === tipo);
   const open = (next?: string) => router.setParams({ tipo: next });
   return (
     <Screen title="Conquistas" back={false} tab>
       <T variant="title" accessibilityRole="header">Conquistas</T>
-      <LevelProgress xp={totalXp(trophies, levels)} />
+      <LevelProgress xp={totalXp(trophies, levels, missionXp(runs, social?.missions ?? NO_HELPING, new Date()))} />
       <TrophyShelf levels={trophies} onPick={open} />
       <MedalShelf levels={levels} onPick={open} />
       <View style={{ gap: 8 }}>
-        {streak > 0 && <T style={{ fontFamily: fonts.bodyMedium }}>{streak === 1 ? '1 semana na sequência' : `${streak} semanas seguidas correndo`}</T>}
+        {streak > 0 && <Link href="/sequencia" style={styles.link}>{`${streak} ${streakLabel(streak)}`}</Link>}
         <T variant="soft">Toque em um troféu ou medalha para ver o que falta. Troféus contam só corridas gravadas com GPS, e medalhas, só competições criadas com a opção Só com GPS.</T>
       </View>
       {family && <TrophySheet levels={family} onClose={() => open()} />}
@@ -117,6 +119,7 @@ function Level({ level, text, xp, done }: { level: string; text: string; xp: num
 }
 
 const styles = StyleSheet.create({
+  link: { color: colors.track, fontFamily: fonts.bodyBold, fontSize: 16, paddingVertical: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   lane: { height: 12, backgroundColor: colors.line, borderRightWidth: 4, borderRightColor: colors.finish },
   done: { height: 12, backgroundColor: colors.track, borderTopRightRadius: 4, borderBottomRightRadius: 4 },

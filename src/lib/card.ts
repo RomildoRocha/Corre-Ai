@@ -4,7 +4,7 @@ import type { Prize } from './celebrate';
 import { formatDuration, formatFullDate, formatKm, formatPace } from './format';
 import { projectTrack } from './geo';
 import { personalRecords } from './insights';
-import { FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
+import { checkPath, CHECKS, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
 import { qrPath } from './qr';
 import type { Run, TrackPoint } from './types';
 
@@ -51,6 +51,8 @@ export type Highlight = {
   number?: string;
   /** Cor da medalha. */
   color?: string;
+  /** Os três certos das missões da semana. */
+  checks?: boolean;
 };
 
 /** O que esta corrida tem de especial: troféus novos e recordes que ainda são dela. */
@@ -319,7 +321,7 @@ export function buildPrizeCard(prize: Prize, format: Format): Shape[] {
   mark(out, MARGIN, top - 20, 70, line);
   out.push({ kind: 'text', x: MARGIN + 88, y: top + 36, color: line, parts: [{ text: 'Corre Aí', size: 64, font: fonts.number }] });
   const label = prize.steps[prize.step - 1];
-  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { level: label } : prize.kind === 'nivel' ? { number: label } : { color: [colors.bronze, colors.silver, colors.finish][prize.step - 1] };
+  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { level: label } : prize.kind === 'nivel' ? { number: label } : prize.kind === 'missoes' ? { checks: true } : { color: [colors.bronze, colors.silver, colors.finish][prize.step - 1] };
   drawAward(out, { id: prize.id, title: prize.name, detail: prize.why, ...award }, W / 2 - 230, middle - 400, 460, line, gold);
   // A frase da medalha tem duas partes.
   const lines = prize.kind === 'medalha' ? prize.why.split(/(?<=\.) /) : [prize.why];
@@ -354,6 +356,12 @@ function drawAward(out: Shape[], h: Highlight, x: number, y: number, size: numbe
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.46, fill: line });
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.41, fill: disc });
     out.push({ kind: 'text', x: x + size / 2, y: y + size * 0.72, color: colors.ink, anchor: 'middle', parts: [{ text: h.number, size: size * 0.65, font: fonts.number }] });
+  } else if (h.checks) {
+    for (const c of CHECKS) {
+      out.push({ kind: 'circle', x: x + c.x * at.scale, y: y + c.y * at.scale, r: 7.6 * at.scale, fill: line });
+      out.push({ kind: 'circle', x: x + c.x * at.scale, y: y + c.y * at.scale, r: 6.4 * at.scale, fill: disc });
+      out.push({ kind: 'path', d: checkPath(c.x, c.y), ...at, stroke: colors.ink, width: 1.8 });
+    }
   } else {
     if (h.color) out.push({ kind: 'circle', x: x + size / 2, y: y + size * 0.65, r: size * 0.35, fill: line });
     out.push({ kind: 'path', d: 'M14 2h20l-6 18h-8z', ...at, fill: line });

@@ -1,15 +1,16 @@
 import { achievements, families, trophyLevels, type Levels } from './achievements';
 import { LEVELS, medalLevels, medals, type Result } from './medals';
 import type { Run } from './types';
+import { missionsOf, missionXp, NO_HELPING, weekNumber, type Helping } from './weekly';
 import { LEVEL_STARTS, levelOf, medalXp, totalXp, trophyXp } from './xp';
 
 // O que mudou entre dois momentos: é o que merece comemoração.
 
-export type PrizeKind = 'trofeu' | 'medalha' | 'nivel';
+export type PrizeKind = 'trofeu' | 'medalha' | 'nivel' | 'missoes';
 export type Size = 'comum' | 'grande' | 'maxima';
 export type Prize = {
   kind: PrizeKind;
-  /** A família do troféu ou o id da medalha; vazio no nível. */
+  /** A família do troféu ou o id da medalha; vazio nos outros. */
   id: string;
   /** O patamar, a partir de 1. */
   step: number;
@@ -22,7 +23,7 @@ export type Prize = {
 };
 
 /** O que a pessoa já tem. As conquistas que dependem da nuvem só valem para o perfil de `handle`. */
-export type Standing = { handle: string | null; trophies: Levels; medals: Levels };
+export type Standing = { handle: string | null; trophies: Levels; medals: Levels; helping: Helping; missions: { week: number; done: number; xp: number } };
 
 const INVITES = 'Pelotão';
 const TROPHIES = families(achievements([]));
@@ -31,6 +32,9 @@ const MEDALS = medals([]);
 /** Os três últimos patamares são grandes, e o último é o maior. O primeiro é sempre comum. */
 export const sizeOf = (step: number, steps: number): Size =>
   step === 1 ? 'comum' : step === steps ? 'maxima' : step >= steps - 2 ? 'grande' : 'comum';
+
+/** Nos níveis, a festa cresce a partir do 8, e a cada cinco é a maior. */
+const levelSize = (level: number): Size => (level < 8 ? 'comum' : level % 5 === 0 ? 'maxima' : 'grande');
 
 const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -66,21 +70,24 @@ export function prizeOf(kind: PrizeKind, id: string, step: number): Prize | null
     const why = MEDAL_WHY[id]?.(medal.steps[step - 1]) ?? '';
     return { kind, id, step, steps: [...LEVELS], size: sizeOf(step, LEVELS.length), name: medal.label, why: `Medalha de ${level.toLowerCase()}. ${why}`, xp: medalXp(step) };
   }
+  if (kind === 'missoes') return { kind, id: '', step: 1, steps: ['1'], size: 'comum', name: 'Missões cumpridas', why: 'Você cumpriu as três missões da semana.', xp: 3 };
   const start = LEVEL_STARTS[step - 1];
   // O tipo pode vir de um endereço digitado.
   if (kind !== 'nivel' || start === undefined) return null;
-  return { kind, id: '', step, steps: LEVEL_STARTS.map((_, i) => String(i + 1)), size: sizeOf(step, LEVEL_STARTS.length), name: `Nível ${step}`, why: `Você já juntou ${start} XP.`, xp: 0 };
+  return { kind, id: '', step, steps: LEVEL_STARTS.map((_, i) => String(i + 1)), size: levelSize(step), name: `Nível ${step}`, why: `Você já juntou ${start} XP.`, xp: 0 };
 }
 
 /** Sem o perfil à mão, como na rua sem internet, o que veio da nuvem continua como estava. */
-export function standingNow(runs: Run[], cloud: { handle: string; results: Result[]; invited: number } | null, last: Standing | null): Standing {
+export function standingNow(runs: Run[], cloud: { handle: string; results: Result[]; invited: number; helping: Helping } | null, last: Standing | null, date = new Date()): Standing {
   const trophies = trophyLevels(runs, undefined, cloud?.invited);
-  if (cloud) return { handle: cloud.handle, trophies, medals: medalLevels(cloud.results) };
-  return { handle: last?.handle ?? null, trophies: { ...trophies, [INVITES]: last?.trophies[INVITES] ?? 0 }, medals: last?.medals ?? {} };
+  const helping = cloud?.helping ?? last?.helping ?? NO_HELPING;
+  const missions = { week: weekNumber(date), done: missionsOf(runs, helping, date).filter((m) => m.done).length, xp: missionXp(runs, helping, date) };
+  if (cloud) return { handle: cloud.handle, trophies, medals: medalLevels(cloud.results), helping, missions };
+  return { handle: last?.handle ?? null, trophies: { ...trophies, [INVITES]: last?.trophies[INVITES] ?? 0 }, medals: last?.medals ?? {}, helping, missions };
 }
 
 const RANK: Record<Size, number> = { maxima: 2, grande: 1, comum: 0 };
-const KIND: Record<PrizeKind, number> = { trofeu: 2, medalha: 1, nivel: 0 };
+const KIND: Record<PrizeKind, number> = { trofeu: 3, medalha: 2, missoes: 1, nivel: 0 };
 
 /**
  * Os prêmios novos, do maior para o menor. Corridas que chegam de outro aparelho ou de um backup não são novidade:
@@ -99,8 +106,14 @@ export function newPrizes(last: Standing, now: Standing, recorded: boolean): Pri
   };
   add('trofeu', last.trophies, now.trophies, trophyXp, (id) => (id === INVITES ? sameProfile : recorded));
   add('medalha', last.medals, now.medals, medalXp, () => sameProfile);
-  const [before, after] = [last, now].map((s) => levelOf(totalXp(s.trophies, s.medals)));
-  const level = won.length > 0 && after > before ? prizeOf('nivel', '', after) : null;
+  // As missões avançam ao gravar uma corrida ou ao reagir à de um amigo; as que vêm de outro aparelho não são novidade.
+  const { week, done } = now.missions;
+  const helped = sameProfile && now.helping.helped.includes(week) && !last.helping.helped.includes(week);
+  const advanced = (recorded || helped) && now.missions.xp > last.missions.xp;
+  const missions = advanced && done === 3 && !(last.missions.week === week && last.missions.done === 3) ? prizeOf('missoes', '', 1) : null;
+  if (missions) won.push(missions);
+  const [before, after] = [last, now].map((s) => levelOf(totalXp(s.trophies, s.medals, s.missions.xp)));
+  const level = (won.length > 0 || advanced) && after > before ? prizeOf('nivel', '', after) : null;
   if (level) won.push(level);
   return won.sort((a, b) => RANK[b.size] - RANK[a.size] || KIND[b.kind] - KIND[a.kind] || b.step - a.step);
 }

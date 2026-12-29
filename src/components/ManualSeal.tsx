@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { colors, fonts } from '../theme';
 import { T } from './ui';
 
-/** Marca o que não veio do GPS: corridas digitadas, ou com distância, tempo ou data alterados à mão. */
+/** Marca o que não veio do GPS: corridas digitadas ou alteradas à mão, o que só as versões antigas do app permitiam. */
 export function ManualSeal({ count }: { count?: number }) {
   if (count === 0) return null;
   const text = count === undefined ? 'Manual' : count === 1 ? '1 manual' : `${count} manuais`;

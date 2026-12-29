@@ -30,8 +30,8 @@ export function CompetitionOptions({ rules, onChange, group }: { rules: Rules; o
           <T style={{ fontFamily: fonts.bodyBold }}>{gpsOnly ? 'Vale medalha' : 'Não vale medalha'}</T>
           <T variant="soft">
             {gpsOnly
-              ? 'Corridas digitadas, ou com distância, tempo ou data alterados à mão, e as rápidas demais para uma pessoa não contam.'
-              : 'Contam as gravadas com GPS e as digitadas.'}
+              ? 'Não contam as rápidas demais para uma pessoa nem as digitadas em versões antigas do app.'
+              : 'Contam também as rápidas demais para uma pessoa e as digitadas em versões antigas do app.'}
           </T>
           {gpsOnly && group && (
             <T variant="soft">

@@ -118,12 +118,7 @@ export default function Record() {
         </View>
       )}
       <View style={{ gap: 12 }}>
-        {idle && (
-          <>
-            <Button label="Iniciar corrida" disabled={!ready} onPress={go} />
-            <Button kind="secondary" label="Digitar uma corrida" onPress={() => router.push('/nova')} />
-          </>
-        )}
+        {idle && <Button label="Iniciar corrida" disabled={!ready} onPress={go} />}
         {running && (
           <View style={styles.pair}>
             <View style={{ flex: 1 }}><Button kind="secondary" label="Pausar" onPress={() => { setResting(true); stop(Date.now(), true); }} /></View>
@@ -141,15 +136,9 @@ export default function Record() {
             {measured ? (
               <Button label="Salvar corrida" onPress={save} />
             ) : (
-              <>
-                <T>O GPS não mediu distância suficiente. Você pode continuar ou digitar os quilômetros.</T>
-                <Button
-                  label="Digitar a distância"
-                  onPress={() => router.push({ pathname: '/nova', params: { segundos: String(seconds) } })}
-                />
-              </>
+              <T>O GPS ainda não mediu distância suficiente para salvar. Continue correndo ou descarte.</T>
             )}
-            <Button kind="secondary" label="Continuar corrida" onPress={go} />
+            <Button kind={measured ? 'secondary' : 'primary'} label="Continuar corrida" onPress={go} />
             <ConfirmButton label="Descartar" question="Descartar esta gravação? Não dá para desfazer." confirm="Descartar" onConfirm={discard} />
           </>
         )}
