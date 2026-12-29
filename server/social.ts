@@ -54,7 +54,7 @@ export async function handleSocial(req: Request, query: Query, now = new Date(),
 }
 
 async function respond(req: Request, query: Query, now: Date, notes: Note[], admin: string): Promise<Response> {
-  const key = accountKey(req);
+  const key = await accountKey(req, query);
   if (!key) return fail(401, 'invalid_code');
   if (req.method !== 'POST') return fail(405, 'method_not_allowed');
   const body = (await readJson(req)) as Row | null | undefined;

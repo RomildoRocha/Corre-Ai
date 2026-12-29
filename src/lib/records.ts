@@ -5,7 +5,8 @@ export type RunRecord = { id: string; updatedAt: number; run: Run | null };
 export type Goal = { meters: number; updatedAt: number };
 
 export type SyncRequest = { create: boolean; records: RunRecord[]; goal: Goal | null };
-export type SyncResponse = { records: RunRecord[]; goal: Goal | null; tracks: string[] };
+/** `google` diz se a conta também abre com o Google. */
+export type SyncResponse = { records: RunRecord[]; goal: Goal | null; tracks: string[]; google?: boolean };
 
 /** Vence a mudança mais recente; no empate, a exclusão. */
 function newer(a: RunRecord, b: RunRecord): RunRecord {

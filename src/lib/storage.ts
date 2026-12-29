@@ -25,6 +25,11 @@ const CELEBRATED = 'corridas:celebrated';
 const CELEBRATION_SOUND = 'corridas:celebration-sound';
 const REMINDER = 'corridas:reminder';
 const SYNC_CODE = 'corridas:sync-code';
+/** Se a pessoa quer guardar na nuvem. Sem resposta, o app pergunta. */
+const CLOUD = 'corridas:cloud';
+/** O código de uma conta que ainda não foi confirmada pela nuvem, para tentar de novo com o mesmo. */
+const NEW_CODE = 'corridas:new-code';
+const GOOGLE_TRY = 'corridas:google-try';
 const TRACK_PREFIX = 'corridas:track:';
 const trackKey = (id: string) => TRACK_PREFIX + id;
 
@@ -47,6 +52,18 @@ export async function saveGoal(meters: number): Promise<void> {
 export const loadSyncCode = () => read<string | null>(SYNC_CODE, null);
 export const saveSyncCode = (code: string) => write(SYNC_CODE, code);
 export const clearSyncCode = () => AsyncStorage.removeItem(SYNC_CODE);
+
+export type CloudChoice = 'cloud' | 'local';
+export const loadCloud = () => read<CloudChoice | null>(CLOUD, null);
+export const saveCloud = (choice: CloudChoice) => write(CLOUD, choice);
+export const loadNewCode = () => read<string | null>(NEW_CODE, null);
+export const saveNewCode = (code: string) => write(NEW_CODE, code);
+export const clearNewCode = () => AsyncStorage.removeItem(NEW_CODE);
+
+/** O segredo do login com o Google que está aberto. */
+export const loadGoogleTry = () => read<string | null>(GOOGLE_TRY, null);
+export const saveGoogleTry = (verifier: string) => write(GOOGLE_TRY, verifier);
+export const clearGoogleTry = () => AsyncStorage.removeItem(GOOGLE_TRY);
 
 export const loadPushToken = () => read<string | null>(PUSH_TOKEN, null);
 export const savePushToken = (token: string) => write(PUSH_TOKEN, token);

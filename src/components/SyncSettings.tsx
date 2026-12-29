@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { ApiError } from '../lib/api';
+import { HAS_GOOGLE, leaveGoogle } from '../lib/google';
 import { formatCode, normalizeCode } from '../lib/records';
 import { useStore, type SyncState } from '../lib/store';
 import { colors } from '../theme';
+import { GoogleButton } from './GoogleButton';
 import { Button, ConfirmButton, ErrorText, Field, T } from './ui';
 
 function statusText({ status, lastAt }: SyncState): string {
@@ -17,7 +19,7 @@ function statusText({ status, lastAt }: SyncState): string {
 }
 
 export function SyncSettings() {
-  const { sync, syncNow, startSync, stopSync } = useStore();
+  const { sync, cloud, syncNow, startSync, stopSync } = useStore();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +48,13 @@ export function SyncSettings() {
           <T variant="heading">Sincronização</T>
           <T variant="soft" accessibilityLiveRegion="polite">{statusText(sync)}</T>
         </View>
+        {sync.google && <T>Sua conta abre com o Google. Em outro celular, entre com a mesma conta e tudo volta.</T>}
+        {!sync.google && HAS_GOOGLE && sync.lastAt && (
+          <View style={{ gap: 8 }}>
+            <GoogleButton label="Ligar à conta Google" />
+            <T variant="soft">Assim você recupera tudo em outro celular sem precisar do código.</T>
+          </View>
+        )}
         <View style={styles.code}>
           <T variant="soft">Digite este código no outro aparelho</T>
           <T variant="number" selectable style={styles.codeText}>{code}</T>
@@ -58,6 +67,14 @@ export function SyncSettings() {
           />
         )}
         <Button kind="secondary" label="Sincronizar agora" disabled={sync.status === 'syncing'} onPress={() => void syncNow()} />
+        {sync.google && (
+          <ConfirmButton
+            label="Desligar do Google"
+            question="Desligar da conta Google? Suas corridas continuam na nuvem, mas em outro aparelho você vai precisar do código."
+            confirm="Desligar"
+            onConfirm={() => run(async () => { await leaveGoogle(sync.code ?? ''); await syncNow(); })}
+          />
+        )}
         <ConfirmButton
           label="Parar neste aparelho"
           question="Parar de sincronizar aqui? As corridas continuam neste aparelho e na nuvem. Para voltar, você vai precisar do código."
@@ -82,10 +99,13 @@ export function SyncSettings() {
         <T variant="soft">
           {sync.status === 'removed'
             ? 'Os dados da nuvem foram apagados em outro aparelho. Suas corridas continuam aqui.'
-            : 'Veja as mesmas corridas no celular e no computador. Ative em um aparelho e digite o código no outro.'}
+            : cloud === 'cloud'
+              ? 'Suas corridas vão para a nuvem assim que houver internet.'
+              : 'Suas corridas estão só neste aparelho. Se você desinstalar o app ou perder o celular, elas se perdem.'}
         </T>
       </View>
-      <Button label="Ativar sincronização" disabled={busy} onPress={() => run(() => startSync())} />
+      {HAS_GOOGLE && <GoogleButton disabled={busy} />}
+      <Button kind={HAS_GOOGLE ? 'secondary' : 'primary'} label="Ativar sincronização" disabled={busy} onPress={() => run(() => startSync())} />
       <Field
         label="Já ativou em outro aparelho? Digite o código"
         value={typed} onChangeText={setTyped}

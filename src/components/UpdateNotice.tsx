@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 
 import { useSession } from '../lib/session';
+import { useStore } from '../lib/store';
 import { hasUpdate, updateUrl } from '../lib/update';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 import { Button, ErrorText, T } from './ui';
 
 export function UpdateNotice() {
   const { rec } = useSession();
+  const { runs, sync } = useStore();
+  const onlyHere = runs.length > 0 && sync.status !== 'ok' && sync.status !== 'syncing';
   const [available, setAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +28,7 @@ export function UpdateNotice() {
       <View>
         <T variant="heading">Tem versão nova do Corre Aí</T>
         <T variant="soft">Baixe, abra o arquivo e toque em Atualizar. Suas corridas continuam aqui.</T>
+        {onlyHere && <T style={{ fontFamily: fonts.bodyBold }}>Não desinstale o app atual: ainda há corridas sem cópia na nuvem.</T>}
       </View>
       <ErrorText>{error}</ErrorText>
       <Button

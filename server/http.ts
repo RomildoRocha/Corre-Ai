@@ -10,10 +10,14 @@ const MAX_BODY = 3_000_000;
 
 export const fail = (status: number, error: string) => Response.json({ error }, { status });
 
+export const hashCode = (code: string): string => createHash('sha256').update(code).digest('hex');
+
 /** Identifica a conta pelo código de sincronização. O código em si nunca é guardado. */
-export function accountKey(req: Request): string | null {
+export async function accountKey(req: Request, query: Query): Promise<string | null> {
   const code = normalizeCode((req.headers.get('authorization') ?? '').replace(/^Bearer /, ''));
-  return code && createHash('sha256').update(code).digest('hex');
+  if (!code) return null;
+  const { rows } = await query('SELECT key_hash FROM sync_aliases WHERE code_hash = $1', [hashCode(code)]);
+  return (rows[0]?.key_hash as string | undefined) ?? hashCode(code);
 }
 
 export async function readJson(req: Request): Promise<unknown> {

@@ -4,12 +4,12 @@ import type { SyncRequest, SyncResponse } from './records';
 import * as storage from './storage';
 import type { Run } from './types';
 
-export async function syncOnce(code: string, create = false): Promise<{ runs: Run[]; goalM: number; tracks: string[] }> {
+export async function syncOnce(code: string, create = false): Promise<{ runs: Run[]; goalM: number; tracks: string[]; google: boolean }> {
   const body: SyncRequest = { create, records: await storage.loadRecords(), goal: await storage.loadSyncGoal() };
   const remote = (await api(code, 'POST', '/sync', body)) as SyncResponse;
   const runs = await storage.applyRecords(remote.records);
   const goalM = await storage.applyGoal(remote.goal);
-  return { runs, goalM, tracks: remote.tracks };
+  return { runs, goalM, tracks: remote.tracks, google: remote.google === true };
 }
 
 /** Envia e baixa os trajetos que faltam de cada lado. */

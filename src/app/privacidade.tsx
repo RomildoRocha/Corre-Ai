@@ -8,7 +8,7 @@ const PRIVACY: Section[] = [
   {
     title: 'O que fica só no seu aparelho',
     lines: [
-      'Sem a sincronização ativada, suas corridas, trajetos e anotações ficam apenas neste aparelho. Ninguém mais tem acesso.',
+      'Se você escolher guardar só neste aparelho, suas corridas, trajetos e anotações ficam apenas neste aparelho. Ninguém mais tem acesso. Se você desinstalar o app, elas se perdem.',
       'O lembrete de treino fica agendado só no celular.',
       'As fotos de capa das corridas ficam sempre só no aparelho, mesmo com a sincronização. Elas saem dele quando você compartilha ou baixa a imagem.',
     ],
@@ -16,13 +16,14 @@ const PRIVACY: Section[] = [
   {
     title: 'O que vai para a nuvem',
     lines: [
-      'Com a sincronização ativada, guardamos suas corridas, trajetos do GPS, metros de subida, anotações e meta semanal.',
+      'Se você escolher guardar na nuvem, enviamos sozinho e guardamos suas corridas, trajetos do GPS, metros de subida, anotações e meta semanal.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios, denúncias e, se você entrou por um convite, quem convidou.',
       'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',
       'Se você escolher aparecer para os amigos, o app avisa a nuvem, a cada 2 minutos, que a corrida continua. Esse aviso leva só a hora em que ela começou, nunca o lugar, e é apagado quando a corrida para ou, se o sinal cair, em até 3 dias. Quem incentivou quem também é apagado em até 3 dias. As reações às corridas ficam guardadas enquanto a corrida existir. Também guardamos em quais semanas você reagiu ou incentivou, para as missões.',
       'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
       'No aplicativo Android, o GPS continua ligado com a tela apagada só durante uma gravação, e um aviso fixo no celular mostra isso.',
-      'Não pedimos e-mail, telefone nem documento.',
+      'Se você entrar com o Google, guardamos só o número que identifica sua conta para este app. Não recebemos seu e-mail, seu nome, sua foto nem sua senha. O Google fica sabendo que você usou a conta para entrar no Corre Aí. Você pode desligar em Ajustes.',
+      'Não pedimos telefone nem documento.',
     ],
   },
   {
@@ -52,7 +53,7 @@ const PRIVACY: Section[] = [
       'Em Editar perfil, você apaga o perfil, os amigos, as competições e as medalhas de competição.',
       'Em Ajustes, você apaga tudo o que está na nuvem. Cópias de segurança da hospedagem podem levar mais algum tempo para sumir.',
       'Em Ajustes, você também baixa uma cópia das suas corridas.',
-      'O código de sincronização é a chave da sua conta. Não conseguimos recuperar se você perder, e quem tiver o código entra na sua conta.',
+      'O código de sincronização é a chave da sua conta. Não conseguimos recuperar se você perder, e quem tiver o código entra na sua conta. Com a conta Google ligada, você entra sem ele.',
     ],
   },
 ];
@@ -84,7 +85,7 @@ export default function Privacy() {
     <Screen title="Privacidade e termos">
       <View>
         <T variant="title" accessibilityRole="header">Privacidade e termos de uso</T>
-        <T variant="soft">Atualizado em 28 de dezembro de 2026</T>
+        <T variant="soft">Atualizado em 29 de dezembro de 2026</T>
       </View>
       {[...PRIVACY, ...TERMS].map((s) => (
         <View key={s.title} style={{ gap: 8 }}>

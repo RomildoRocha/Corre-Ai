@@ -1,0 +1,112 @@
+/// <reference types="node" />
+import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
+
+import { APP_SCHEME } from '../src/lib/google-login';
+import { CODE_LENGTH, codeFromBytes } from '../src/lib/records';
+import { accountKey, fail, hashCode, readJson, Refused, type Query } from './http';
+
+export type Keys = () => Promise<(JsonWebKey & { kid?: string })[]>;
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+let cached: { keys: Awaited<ReturnType<Keys>>; until: number } | null = null;
+/** As chaves públicas com que o Google assina. Mudam de tempos em tempos. */
+export const googleKeys: Keys = async () => {
+  if (cached && cached.until > Date.now()) return cached.keys;
+  const res = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+  if (!res.ok) throw new Error(`Chaves do Google: ${res.status}`);
+  const { keys } = (await res.json()) as { keys: Awaited<ReturnType<Keys>> };
+  cached = { keys, until: Date.now() + 3_600_000 };
+  return keys;
+};
+
+const JWT = /^[\w-]+\.[\w-]+\.[\w-]+$/;
+const part = (text: string): Record<string, unknown> => JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
+
+/** Quem entrou, segundo o Google. Recusa o que não foi assinado por ele, para este app e para este pedido. */
+export async function googleSub(token: unknown, verifier: unknown, clientId: string, keys: Keys, now: Date): Promise<string> {
+  const refused = new Refused('google_failed', 401);
+  if (typeof token !== 'string' || token.length > 8000 || !JWT.test(token)) throw refused;
+  if (typeof verifier !== 'string' || !/^[0-9a-f]{64}$/.test(verifier) || clientId === '') throw refused;
+  const [head, body, signature] = token.split('.');
+  let header, claims;
+  try {
+    header = part(head);
+    claims = part(body);
+  } catch {
+    throw refused;
+  }
+  const jwk = header.alg === 'RS256' ? (await keys()).find((k) => k.kid === header.kid) : undefined;
+  if (!jwk) throw refused;
+  const signed = verify('RSA-SHA256', Buffer.from(`${head}.${body}`), createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(signature, 'base64url'));
+  const seconds = now.getTime() / 1000;
+  if (
+    !signed || claims.aud !== clientId || !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss as string) ||
+    typeof claims.exp !== 'number' || claims.exp < seconds || claims.nonce !== sha256(verifier) ||
+    typeof claims.sub !== 'string' || claims.sub === '' || claims.sub.length > 255
+  ) throw refused;
+  return claims.sub;
+}
+
+/** O Google manda a resposta para cá, e daqui ela volta para o aplicativo ou para o site. Sozinha, ela não abre conta nenhuma. */
+export async function googleReturn(req: Request): Promise<Response> {
+  const form = req.method === 'POST' ? new URLSearchParams((await req.text()).slice(0, 20_000)) : new URLSearchParams();
+  const token = form.get('id_token') ?? '';
+  const answer = JWT.test(token) ? `token=${token}` : 'erro=1';
+  // Depois do #, o navegador não envia para nenhum servidor.
+  const location = form.get('state') === 'app' ? `${APP_SCHEME}://entrar?${answer}` : `/entrar#${answer}`;
+  return new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+}
+
+const exists = async (query: Query, key: string | null) =>
+  key !== null && (await query('SELECT 1 FROM sync_accounts WHERE key_hash = $1', [key])).rows.length > 0;
+const newCode = () => codeFromBytes(randomBytes(CODE_LENGTH));
+
+/** `code` é o que o aparelho passa a usar; null quando ele já está na conta certa. */
+export type Entered = { code: string | null };
+
+async function enter(req: Request, query: Query, clientId: string, keys: Keys, now: Date): Promise<Entered> {
+  const body = (await readJson(req)) as { token?: unknown; verifier?: unknown; join?: unknown } | null | undefined;
+  const sub = await googleSub(body?.token, body?.verifier, clientId, keys, now);
+  const sent = await accountKey(req, query);
+  const mine = (await exists(query, sent)) ? sent : null;
+
+  const owner = async () => (await query('SELECT key_hash FROM google_accounts WHERE sub = $1', [sub])).rows[0]?.key_hash as string | undefined;
+  let account = await owner();
+  if (!account && mine) {
+    // Este aparelho já tem conta: ela passa a abrir também com o Google.
+    await query('INSERT INTO google_accounts (sub, key_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING', [sub, mine]);
+    account = await owner();
+    if (!account) throw new Refused('other_google');
+  }
+  if (!account) {
+    const code = newCode();
+    await query('INSERT INTO sync_accounts (key_hash) VALUES ($1)', [hashCode(code)]);
+    await query('INSERT INTO google_accounts (sub, key_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING', [sub, hashCode(code)]);
+    account = await owner();
+    if (account === hashCode(code)) return { code };
+    // Entrou em dois aparelhos ao mesmo tempo: fica a conta que chegou antes.
+    await query('DELETE FROM sync_accounts WHERE key_hash = $1', [hashCode(code)]);
+    if (!account) throw new Refused('google_failed', 401);
+  }
+  if (account === mine) return { code: null };
+  // As corridas deste aparelho vão para a outra conta: só com o sim da pessoa.
+  if (mine && body?.join !== true) throw new Refused('other_account');
+  const code = newCode();
+  await query('INSERT INTO sync_aliases (code_hash, key_hash) VALUES ($1, $2)', [hashCode(code), account]);
+  return { code };
+}
+
+export async function handleEnter(req: Request, query: Query, clientId: string, keys: Keys = googleKeys, now = new Date()): Promise<Response> {
+  try {
+    if (req.method === 'POST') return Response.json(await enter(req, query, clientId, keys, now));
+    if (req.method !== 'DELETE') return fail(405, 'method_not_allowed');
+    const key = await accountKey(req, query);
+    if (!key) return fail(401, 'invalid_code');
+    await query('DELETE FROM google_accounts WHERE key_hash = $1', [key]);
+    return Response.json({ ok: true });
+  } catch (error) {
+    if (error instanceof Refused) return fail(error.status, error.code);
+    throw error;
+  }
+}

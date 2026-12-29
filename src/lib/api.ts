@@ -10,12 +10,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(syncCode: string, method: string, path: string, body?: unknown): Promise<unknown> {
+export async function api(syncCode: string | null, method: string, path: string, body?: unknown): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(API + path, {
       method,
-      headers: { authorization: `Bearer ${syncCode}`, 'content-type': 'application/json' },
+      headers: { ...(syncCode && { authorization: `Bearer ${syncCode}` }), 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {

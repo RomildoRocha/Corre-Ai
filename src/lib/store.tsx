@@ -16,12 +16,26 @@ export type SyncState = {
   code: string | null;
   status: 'idle' | 'syncing' | 'ok' | 'offline' | 'removed';
   lastAt: Date | null;
+  /** Se a conta também abre com o Google. */
+  google: boolean;
 };
+
+const NO_SYNC: SyncState = { code: null, status: 'idle', lastAt: null, google: false };
+
+/** Sempre o mesmo código até a nuvem confirmar, para uma resposta perdida não criar duas contas. */
+async function newCode(): Promise<string> {
+  const code = (await storage.loadNewCode()) ?? codeFromBytes(getRandomBytes(CODE_LENGTH));
+  await storage.saveNewCode(code);
+  return code;
+}
 
 type Store = {
   runs: Run[];
   goalM: number;
   sync: SyncState;
+  /** `ask` enquanto a pessoa não escolheu onde guardar as corridas. */
+  cloud: 'ask' | storage.CloudChoice;
+  chooseCloud: (on: boolean) => Promise<void>;
   addRun: (run: Omit<Run, 'id'>, track?: Track) => Promise<string>;
   saveRun: (run: Run) => Promise<void>;
   removeRun: (id: string) => Promise<void>;
@@ -40,30 +54,42 @@ const StoreContext = createContext<Store | null>(null);
 export function StoreProvider({ children, onError }: PropsWithChildren<{ onError: () => void }>) {
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [goalM, setGoalM] = useState(storage.DEFAULT_GOAL_M);
-  const [sync, setSync] = useState<SyncState>({ code: null, status: 'idle', lastAt: null });
+  const [sync, setSync] = useState<SyncState>(NO_SYNC);
+  const [cloud, setCloud] = useState<'ask' | storage.CloudChoice>('ask');
   const [syncNow] = useState(() => coalesce(async () => {
-    const code = await storage.loadSyncCode();
-    if (!code) return;
-    setSync((s) => ({ ...s, code, status: 'syncing' }));
+    const saved = await storage.loadSyncCode();
+    // Escolheu a nuvem, mas ainda não tem conta: cria agora ou quando a internet voltar.
+    if (!saved && (await storage.loadCloud()) !== 'cloud') return;
+    const code = saved ?? (await newCode());
+    setSync((s) => ({ ...s, code: saved, status: 'syncing' }));
     try {
-      const result = await syncOnce(code);
+      const result = await syncOnce(code, !saved);
+      if (!saved) {
+        await storage.saveSyncCode(code);
+        await storage.clearNewCode();
+        setSync((s) => ({ ...s, code }));
+      }
       setRuns(result.runs);
       setGoalM(result.goalM);
       await syncTracks(code, result.tracks);
-      setSync((s) => (s.code === code ? { code, status: 'ok', lastAt: new Date() } : s));
+      setSync((s) => (s.code === code ? { code, status: 'ok', lastAt: new Date(), google: result.google } : s));
     } catch (e) {
       if (e instanceof ApiError && e.code === 'unknown_code') {
         await storage.clearSyncCode();
-        setSync({ code: null, status: 'removed', lastAt: null });
+        // Apagou a nuvem em outro aparelho: não é para criar outra conta sozinho.
+        await storage.saveCloud('local');
+        setCloud('local');
+        setSync({ ...NO_SYNC, status: 'removed' });
       } else {
-        setSync((s) => (s.code === code ? { ...s, status: 'offline' } : s));
+        setSync((s) => (s.code === saved ? { ...s, status: 'offline' } : s));
       }
     }
   }));
 
   useEffect(() => {
-    Promise.all([storage.loadRuns(), storage.loadGoal(), storage.loadSyncCode()])
-      .then(([loaded, goal, code]) => {
+    Promise.all([storage.loadRuns(), storage.loadGoal(), storage.loadSyncCode(), storage.loadCloud()])
+      .then(([loaded, goal, code, choice]) => {
+        setCloud(code ? 'cloud' : choice ?? 'ask');
         setGoalM(goal);
         setRuns(loaded);
         setSync((s) => ({ ...s, code }));
@@ -77,7 +103,7 @@ export function StoreProvider({ children, onError }: PropsWithChildren<{ onError
   }, [onError, syncNow]);
 
   // Ficou sem enviar: tenta de novo sozinho, até a internet voltar.
-  const waiting = sync.code !== null && sync.status === 'offline';
+  const waiting = sync.status === 'offline';
   useEffect(() => {
     if (!waiting) return undefined;
     const retry = () => { void syncNow(); };
@@ -96,6 +122,13 @@ export function StoreProvider({ children, onError }: PropsWithChildren<{ onError
         goalM,
         sync,
         syncNow,
+        cloud,
+        chooseCloud: async (on) => {
+          if (on) await newCode();
+          await storage.saveCloud(on ? 'cloud' : 'local');
+          setCloud(on ? 'cloud' : 'local');
+          void syncNow();
+        },
         addRun: async (run, track) => {
           const id = randomUUID();
           setRuns(await storage.putRun({ ...run, id }, track));
@@ -122,18 +155,23 @@ export function StoreProvider({ children, onError }: PropsWithChildren<{ onError
           return result.added;
         },
         startSync: async (existingCode) => {
-          const code = existingCode ?? codeFromBytes(getRandomBytes(CODE_LENGTH));
+          const code = existingCode ?? (await newCode());
           await syncOnce(code, existingCode === undefined);
           await storage.saveSyncCode(code);
+          await storage.clearNewCode();
+          await storage.saveCloud('cloud');
+          setCloud('cloud');
           await syncNow();
         },
         stopSync: async ({ deleteCloud }) => {
           if (deleteCloud && sync.code) await deleteCloudData(sync.code);
           await storage.clearSyncCode();
-          setSync({ code: null, status: 'idle', lastAt: null });
+          await storage.saveCloud('local');
+          setCloud('local');
+          setSync(NO_SYNC);
         },
       },
-    [runs, goalM, sync, syncNow],
+    [runs, goalM, sync, cloud, syncNow],
   );
 
   return store && <StoreContext value={store}>{children}</StoreContext>;

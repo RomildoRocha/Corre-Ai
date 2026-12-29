@@ -29,7 +29,7 @@ function parseGoal(value: unknown): Goal | null {
 }
 
 export async function handleSync(req: Request, trackId: string | undefined, query: Query): Promise<Response> {
-  const key = accountKey(req);
+  const key = await accountKey(req, query);
   if (!key) return fail(401, 'invalid_code');
 
   if (trackId !== undefined) return handleTrack(req, trackId, key, query);
@@ -78,7 +78,11 @@ export async function handleSync(req: Request, trackId: string | undefined, quer
 
   const [runs, goals] = await Promise.all([
     query('SELECT id, updated_at, run, track IS NOT NULL AS has_track FROM sync_runs WHERE key_hash = $1', [key]),
-    query('SELECT goal_m, goal_at FROM sync_accounts WHERE key_hash = $1', [key]),
+    query(
+      `SELECT goal_m, goal_at, EXISTS (SELECT 1 FROM google_accounts g WHERE g.key_hash = a.key_hash) AS google
+       FROM sync_accounts a WHERE key_hash = $1`,
+      [key],
+    ),
   ]);
   const saved = goals.rows[0];
   const response: SyncResponse = {
@@ -86,6 +90,7 @@ export async function handleSync(req: Request, trackId: string | undefined, quer
       id: r.id as string, updatedAt: Number(r.updated_at), run: (r.run ?? null) as RunRecord['run'],
     })),
     goal: saved?.goal_m ? { meters: Number(saved.goal_m), updatedAt: Number(saved.goal_at) } : null,
+    google: saved?.google === true,
     tracks: runs.rows.filter((r) => r.has_track).map((r) => r.id as string),
   };
   return Response.json(response);

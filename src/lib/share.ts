@@ -1,6 +1,7 @@
 import { Share } from 'react-native';
 
-export const SITE = 'https://corre-ai-gdvc.netlify.app';
+import { SITE } from './site';
+
 export const siteUrl = () => SITE;
 
 /** O código faz a amizade valer na hora, sem pedido. */

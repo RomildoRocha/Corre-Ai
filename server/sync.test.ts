@@ -11,7 +11,7 @@ const CODE = 'ABCD1234EFGH5678JKMN';
 const OTHER = 'ZZZZ1234EFGH5678JKMN';
 
 beforeAll(async () => {
-  await db.exec(readFileSync('netlify/database/migrations/20261227150000_create_sync.sql', 'utf8'));
+  for (const name of ['20261227150000_create_sync', '20261229010000_google']) await db.exec(readFileSync(`netlify/database/migrations/${name}.sql`, 'utf8'));
 }, 30000);
 beforeEach(async () => { await db.exec('DELETE FROM sync_accounts'); });
 
