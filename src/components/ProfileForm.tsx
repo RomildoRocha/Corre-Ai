@@ -15,6 +15,7 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
   const [city, setCity] = useState(initial?.city ?? '');
   const [state, setState] = useState(initial?.state ?? '');
   const [placeVisibility, setPlaceVisibility] = useState<PlaceVisibility>(initial?.placeVisibility ?? 'friends');
+  const [photoVisibility, setPhotoVisibility] = useState<PlaceVisibility>(initial?.photoVisibility ?? 'friends');
   const [silent, setSilent] = useState<'sim' | 'nao'>(initial?.allowSilent === false ? 'nao' : 'sim');
   const { run, busy, error, setError } = useAction();
   const [invite, setInvite] = useState<PendingInvite | null>(null);
@@ -34,7 +35,7 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
     if (!clean) return setError('O @ precisa ter de 3 a 20 letras sem acento, números, ponto ou sublinhado.');
     return run({
       action: 'saveProfile', handle: clean, name: name.trim(), allowSilent: silent === 'sim',
-      visibility, city: city.trim(), state: state.trim(), placeVisibility, ...(invite && { invite: invite.code }),
+      visibility, city: city.trim(), state: state.trim(), placeVisibility, photoVisibility, ...(invite && { invite: invite.code }),
     }, () => {
       if (invite) void clearInvite().catch(() => undefined);
       onSaved?.();
@@ -49,6 +50,18 @@ export function ProfileForm({ initial, onSaved }: { initial?: Profile; onSaved?:
         <Choices label="Quem pode encontrar você?" options={VISIBILITIES} value={visibility} onChange={setVisibility} />
         <T variant="soft" accessibilityLiveRegion="polite">{VISIBILITIES.find((v) => v.value === visibility)?.detail}</T>
       </View>
+      {initial && (
+        <View style={{ gap: 8 }}>
+          <Choices
+            label="Quem vê sua foto?"
+            options={[{ value: 'friends', label: 'Só amigos' }, { value: 'everyone', label: 'Todos' }]}
+            value={photoVisibility} onChange={setPhotoVisibility}
+          />
+          <T variant="soft" accessibilityLiveRegion="polite">
+            {photoVisibility === 'friends' ? 'Quem ainda não é seu amigo vê só a inicial do seu nome.' : 'Aparece também para quem encontrar você na busca ou receber um pedido seu.'}
+          </T>
+        </View>
+      )}
       <Field label="Cidade (opcional)" value={city} onChangeText={setCity} maxLength={40} />
       <Field label="Estado (opcional)" value={state} onChangeText={setState} maxLength={40} />
       <View style={{ gap: 8 }}>

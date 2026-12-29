@@ -1,6 +1,7 @@
 import { REACTIONS, type FeedRun, type LiveReply, type Reaction, type Social } from '../src/lib/compete';
 import { formatKm } from '../src/lib/format';
 import { Refused, type Query } from './http';
+import { PHOTO } from './photo';
 import { recordHelp } from './missions';
 import type { Note } from './push';
 
@@ -97,7 +98,7 @@ export async function react(body: Row, me: Me & { name: string }, other: Me, que
 export async function loadFeed(me: Me, query: Query, now: Date): Promise<Pick<Social, 'running' | 'feed' | 'reactions'>> {
   const [live, recent, mine] = await Promise.all([
     query(
-      `SELECT p.handle, p.name, p.xp, l.started_at, EXISTS (
+      `SELECT p.handle, p.name, p.xp, ${PHOTO}, l.started_at, EXISTS (
          SELECT 1 FROM cheers c WHERE c.to_id = p.id AND c.from_id = $1 AND c.started_at = l.started_at) AS cheered
        FROM live_runs l JOIN profiles p ON p.id = l.profile_id
        WHERE p.share_runs AND l.seen_at > $2::timestamptz AND p.id IN (${FRIENDS})
@@ -105,7 +106,7 @@ export async function loadFeed(me: Me, query: Query, now: Date): Promise<Pick<So
       [me.id, new Date(now.getTime() - GONE_MS).toISOString()],
     ),
     query(
-      `SELECT p.handle, p.name, p.xp, r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source,
+      `SELECT p.handle, p.name, p.xp, ${PHOTO}, r.id, r.run->>'startedAt' AS at, r.run->>'distanceM' AS m, r.run->>'durationS' AS s, r.run->>'source' AS source,
          (SELECT jsonb_object_agg(k.kind, k.n) FROM (
            SELECT kind, count(*) AS n FROM run_reactions x WHERE x.owner_id = p.id AND x.run_id = r.id AND kind IS NOT NULL GROUP BY kind) k) AS reactions,
          (SELECT kind FROM run_reactions x WHERE x.owner_id = p.id AND x.run_id = r.id AND x.from_id = $1) AS my_reaction
@@ -121,7 +122,7 @@ export async function loadFeed(me: Me, query: Query, now: Date): Promise<Pick<So
       [me.id],
     ),
   ]);
-  const who = (r: Row) => ({ handle: r.handle as string, name: r.name as string, ...(typeof r.xp === 'number' && { xp: r.xp }) });
+  const who = (r: Row) => ({ handle: r.handle as string, name: r.name as string, ...(typeof r.photo === 'string' && { photo: r.photo }), ...(typeof r.xp === 'number' && { xp: r.xp }) });
   return {
     running: live.rows.map((r) => ({
       person: who(r), cheered: r.cheered as boolean,

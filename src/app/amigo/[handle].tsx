@@ -2,6 +2,7 @@ import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-rou
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Avatar } from '../../components/Avatar';
 import { MedalShelf, TrophyShelf } from '../../components/Awards';
 import { CompetitionRow, metricValue } from '../../components/Competition';
 import { LevelProgress } from '../../components/Level';
@@ -48,10 +49,13 @@ export default function PersonScreen() {
 
   return (
     <Screen title={person.name}>
-      <View>
-        <T variant="title" accessibilityRole="header">{person.name}</T>
-        <T variant="soft">@{person.handle}</T>
-        {person.place && <T variant="soft">{person.place}</T>}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <Avatar name={person.name} photo={person.photo} size={76} />
+        <View style={{ flex: 1 }}>
+          <T variant="title" accessibilityRole="header">{person.name}</T>
+          <T variant="soft">@{person.handle}</T>
+          {person.place && <T variant="soft">{person.place}</T>}
+        </View>
       </View>
       {(profile?.person.xp ?? person.xp) !== undefined && <LevelProgress xp={profile?.person.xp ?? person.xp ?? 0} />}
       <TrophyShelf levels={profile?.trophies ?? null} />

@@ -8,6 +8,7 @@ import { isValid, PACE_LIMITS } from '../src/lib/valid';
 import { finishedGroupNotes } from './groups';
 import { cleanLive } from './live';
 import { deliver, parseSubscription, sendToApp, type Note } from './push';
+import { servePhoto } from './photo';
 import { finishedNotes, recordFinished, recordResults } from './results';
 import { handleSocial } from './social';
 import { handleSync } from './sync';
@@ -41,9 +42,9 @@ const addRun = (code: string, id: string, startedAt: string, distanceM: number, 
     create: true, goal: null,
     records: [{ id, updatedAt: 1, run: { id, startedAt, distanceM, durationS, note: 'segredo', source } }],
   }), undefined, query);
-const profile = (handle: string, more: Partial<Profile> = {}): SocialAction => ({
+const profile = (handle: string, more: Partial<Omit<Profile, 'photo'>> = {}): SocialAction => ({
   action: 'saveProfile', handle, name: handle.toUpperCase(), allowSilent: true,
-  visibility: 'handle', city: '', state: '', placeVisibility: 'friends', ...more,
+  visibility: 'handle', city: '', state: '', placeVisibility: 'friends', photoVisibility: 'friends', ...more,
 });
 const find = async (code: string, text: string, offset = 0) => {
   const res = (await handleSocial(post(code, { action: 'search', text, offset }), query, NOW)).response;
@@ -770,4 +771,51 @@ it('missões: as corridas da semana dão XP, e a dos amigos começa na semana se
   // Se Bia para de mostrar, o que já foi feito continua valendo.
   await ok(BIA, { action: 'shareRuns', share: false }, at(37));
   expect(await ok(ANA, { action: 'state' }, at(37))).toMatchObject({ xp: done.xp, missions: { friendsSince: null, helped: [Number(first) + 1] } });
+});
+
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 7), Buffer.from([0xff, 0xd9])]).toString('base64');
+
+it('a foto começa só para amigos, e quem escolhe abre para todos', async () => {
+  const mine = (await ok(ANA, { action: 'setPhoto', image: JPEG })).profile!.photo!;
+  await ok(ANA, profile('ana', { visibility: 'public' }));
+  expect((await find(BIA, 'ana'))[0].photo).toBeUndefined();
+  const res = await servePhoto(mine, query);
+  expect(res.headers.get('content-type')).toBe('image/jpeg');
+  expect(Buffer.from(await res.arrayBuffer()).toString('base64')).toBe(JPEG);
+  await ok(ANA, profile('ana', { visibility: 'public', photoVisibility: 'everyone' }));
+  expect((await find(BIA, 'ana'))[0].photo).toBe(mine);
+  // Voltar atrás muda o endereço: o antigo não abre mais.
+  const closed = (await ok(ANA, profile('ana', { photoVisibility: 'friends' }))).profile!.photo!;
+  expect(closed).not.toBe(mine);
+  expect((await servePhoto(mine, query)).status).toBe(404);
+  await befriend();
+  expect((await ok(BIA, { action: 'state' })).friends[0].photo).toBe(closed);
+  const theirs = (await ok(BIA, { action: 'setPhoto', image: JPEG })).profile!.photo!;
+  await ok(ANA, { action: 'removeFriend', handle: 'bia' });
+  expect((await servePhoto(theirs, query)).status).toBe(404);
+  expect((await servePhoto(closed, query)).status).toBe(404);
+});
+
+it('recusa o que não é foto, troca, remove e apaga com o perfil', async () => {
+  for (const image of ['', 'oi', Buffer.from('<svg onload=alert(1)>'.repeat(20)).toString('base64'), JPEG.repeat(2000)]) {
+    expect(await refused(ANA, { action: 'setPhoto', image })).toBe('bad_photo');
+  }
+  const one = (await ok(ANA, { action: 'setPhoto', image: JPEG })).profile!.photo!;
+  const two = (await ok(ANA, { action: 'setPhoto', image: JPEG })).profile!.photo!;
+  expect((await servePhoto(one, query)).status).toBe(404);
+  await ok(ANA, { action: 'deleteProfile' });
+  expect((await servePhoto(two, query)).status).toBe(404);
+  await ok(BIA, { action: 'setPhoto', image: JPEG });
+  expect((await ok(BIA, { action: 'setPhoto', image: null })).profile!.photo).toBeNull();
+  expect((await servePhoto('../x', query)).status).toBe(404);
+});
+
+it('só quem administra remove a foto de outra pessoa', async () => {
+  await ok(ANA, { action: 'setPhoto', image: JPEG });
+  await ok(BIA, { action: 'report', handle: 'ana', reason: 'photo', details: '', block: false });
+  expect(await refused(BIA, { action: 'removePhoto', handle: 'ana' })).toBe('forbidden');
+  expect((await ok(ANA, { action: 'state' })).profile!.photo).not.toBeNull();
+  await query("UPDATE profiles SET handle = 'dona' WHERE handle = 'caio'", []);
+  await ok(CAIO, { action: 'removePhoto', handle: 'ana' });
+  expect((await ok(ANA, { action: 'state' })).profile!.photo).toBeNull();
 });

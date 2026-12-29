@@ -2,6 +2,7 @@ import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '../../components/Avatar';
 import { CompetitionRow } from '../../components/Competition';
 import { RecentRuns, RunningNow } from '../../components/Feed';
 import { GroupRow } from '../../components/Group';
@@ -112,8 +113,13 @@ function FriendsHome({ social }: { social: Social }) {
           ))}
           {social.incoming.map((p) => (
             <View key={p.handle} style={styles.invite}>
-              <T style={{ fontFamily: fonts.bodyBold }}>{p.name} quer ser seu amigo</T>
-              {p.place && <T variant="soft">{p.place}</T>}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Avatar name={p.name} photo={p.photo} />
+                <View style={{ flex: 1 }}>
+                  <T style={{ fontFamily: fonts.bodyBold }}>{p.name} quer ser seu amigo</T>
+                  {p.place && <T variant="soft">{p.place}</T>}
+                </View>
+              </View>
               <T>@{p.handle} vai ver seus totais de corrida, se você aceitar.</T>
               <Link href={{ pathname: '/amigo/[handle]', params: { handle: p.handle } }} style={styles.link}>Ver perfil</Link>
               <Answer busy={answer.busy} onAnswer={(accept) => answer.run({ action: 'answerFriend', handle: p.handle, accept })} />
@@ -148,6 +154,7 @@ function FriendsHome({ social }: { social: Social }) {
         {social.friends.map((f) => (
           <Link key={f.handle} href={{ pathname: '/amigo/[handle]', params: { handle: f.handle } }} asChild>
             <Pressable style={styles.row}>
+              <Avatar name={f.name} photo={f.photo} />
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <T style={{ flexShrink: 1, fontFamily: fonts.bodyMedium }}>{f.name}</T>

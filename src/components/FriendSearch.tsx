@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { MIN_SEARCH, type People, type Person, type Social } from '../lib/compete';
 import { errorText, useAction, useSocial } from '../lib/social';
 import { colors, fonts } from '../theme';
+import { Avatar } from './Avatar';
 import { LevelTag } from './Level';
 import { SafetyLink } from './SafetyLink';
 import { Button, ErrorText, Field, T } from './ui';
@@ -95,6 +96,7 @@ const has = (list: Person[], p: Person) => list.some((x) => x.handle === p.handl
 function PersonRow({ person: p, social, busy, onAdd }: { person: Person; social: Social; busy: boolean; onAdd: () => void }) {
   return (
     <View style={styles.row}>
+      <Avatar name={p.name} photo={p.photo} />
       <View style={{ flex: 1 }}>
         <Link href={{ pathname: '/amigo/[handle]', params: { handle: p.handle } }} asChild>
           <Pressable accessibilityLabel={`Ver perfil de ${p.name}`}>

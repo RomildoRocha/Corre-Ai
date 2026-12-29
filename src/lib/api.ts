@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 // Na web, a API fica no mesmo endereço do site.
 const API = Platform.OS === 'web' ? '/api' : 'https://corre-ai-gdvc.netlify.app/api';
 
+export const photoUrl = (id: string): string => `${API}/foto/${id}`;
+
 /** `code` é o motivo que o servidor deu, ou "offline" quando não houve resposta que preste. */
 export class ApiError extends Error {
   constructor(readonly code: string) {

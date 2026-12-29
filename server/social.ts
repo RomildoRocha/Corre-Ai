@@ -11,6 +11,7 @@ import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } fr
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
 import { loadHelping } from './missions';
+import { movePhoto, PHOTO, setPhoto } from './photo';
 import { cheer, loadFeed, pulse, react, shareRuns } from './live';
 import { VALID } from './valid';
 import { missionXp, NO_HELPING } from '../src/lib/weekly';
@@ -26,7 +27,7 @@ const REMOVES_CONTESTS = new Set(['deleteProfile', 'removeFriend', 'removeCompet
 export const TEST_TAG = 'teste';
 
 type Me = { id: string; handle: string; name: string; allow_silent: boolean };
-type MyProfile = Me & { suspended: boolean; visibility: Visibility; city: string; state: string; place_visibility: PlaceVisibility; share_runs: boolean | null };
+type MyProfile = Me & { suspended: boolean; visibility: Visibility; city: string; state: string; place_visibility: PlaceVisibility; photo: string | null; photo_visibility: PlaceVisibility; share_runs: boolean | null };
 type Row = Record<string, unknown>;
 
 const totals = (r: Row, prefix: string): Totals => ({
@@ -38,7 +39,7 @@ const totals = (r: Row, prefix: string): Totals => ({
 const person = (r: Row, isFriend = false): Person => {
   const place = [r.city, r.state].filter(Boolean).join(', ');
   const visible = place !== '' && (isFriend || r.place_visibility === 'everyone');
-  return { handle: r.handle as string, name: r.name as string, ...(visible && { place }), ...(typeof r.xp === 'number' && { xp: r.xp }) };
+  return { handle: r.handle as string, name: r.name as string, ...(visible && { place }), ...(typeof r.photo === 'string' && (isFriend || r.photo_visibility === 'everyone') && { photo: r.photo }), ...(typeof r.xp === 'number' && { xp: r.xp }) };
 };
 
 type Result = { response: Response; notes: Note[] };
@@ -81,7 +82,7 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
 }
 
 async function loadMe(key: string, query: Query): Promise<MyProfile | null> {
-  const { rows } = await query('SELECT id, handle, name, allow_silent, suspended, visibility, city, state, place_visibility, share_runs FROM profiles WHERE key_hash = $1', [key]);
+  const { rows } = await query(`SELECT id, handle, name, allow_silent, suspended, visibility, city, state, place_visibility, share_runs, ${PHOTO} FROM profiles p WHERE key_hash = $1`, [key]);
   return (rows[0] as MyProfile | undefined) ?? null;
 }
 
@@ -108,6 +109,9 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
     case 'renewInvite':
       await query("UPDATE profiles SET invite_code = substr(replace(gen_random_uuid()::text, '-', ''), 1, 12) WHERE id = $1", [me.id]);
       return;
+    case 'setPhoto':
+      if (me.suspended && body.image !== null) throw new Refused('suspended', 403);
+      return setPhoto(body.image, me.id, query);
     case 'shareRuns': return shareRuns(body, me, query);
     case 'cheer': return cheer(me, await findPerson(body.handle, me, query), query, now);
     case 'react': return react(body, me, await findPerson(body.handle, me, query), query, now, notes);
@@ -131,6 +135,7 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
          WHERE ((from_id = $1 AND to_id = $2) OR (from_id = $2 AND to_id = $1)) AND status <> 'declined'`,
         [me.id, other.id],
       );
+      await movePhoto([me.id, other.id], query);
       return;
     }
     case 'createCompetition': return createCompetition(body, me, query, now, notes);
@@ -176,6 +181,10 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
       requireAdmin(me, admin);
       if (!isUuid(body.id)) throw new Refused('invalid_body', 400);
       await query('UPDATE reports SET closed = TRUE WHERE id = $1', [body.id]);
+      return;
+    case 'removePhoto':
+      requireAdmin(me, admin);
+      await query('DELETE FROM profile_photos USING profiles p WHERE profile_id = p.id AND p.handle = $1', [normalizeHandle(String(body.handle))]);
       return;
     case 'setSuspended': {
       requireAdmin(me, admin);
@@ -236,6 +245,7 @@ const deleteCompetitions = (a: Me, b: Me, query: Query) =>
 async function block(me: Me, other: Me, query: Query): Promise<void> {
   if (other.id === me.id) throw new Refused('self');
   await query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [me.id, other.id]);
+  await movePhoto([me.id, other.id], query);
   await deleteCompetitions(me, other, query);
   await query('DELETE FROM run_reactions WHERE (owner_id = $1 AND from_id = $2) OR (owner_id = $2 AND from_id = $1)', [me.id, other.id]);
   await query(
@@ -277,7 +287,7 @@ async function loadReports(key: string, query: Query, admin: string): Promise<Re
   const [open, suspended] = await Promise.all([
     query(
       `SELECT r.id, r.reason, r.details, r.created_at, r.reported_name, r.reported_handle,
-         p.handle, p.name, w.handle AS by_handle, w.name AS by_name
+         p.handle, p.name, ${PHOTO}, w.handle AS by_handle, w.name AS by_name
        FROM reports r JOIN profiles p ON p.id = r.reported_id JOIN profiles w ON w.id = r.reporter_id
        WHERE NOT r.closed ORDER BY r.created_at DESC LIMIT 100`,
       [],
@@ -288,7 +298,8 @@ async function loadReports(key: string, query: Query, admin: string): Promise<Re
     reports: open.rows.map((r) => ({
       id: r.id as string, reason: r.reason as ReportReason, details: r.details as string,
       createdAt: new Date(r.created_at as string).toISOString(),
-      person: { handle: r.handle as string, name: r.name as string },
+      // Quem analisa precisa ver a foto, mesmo que ela seja só para amigos.
+      person: person(r, true),
       seenAs: { handle: r.reported_handle as string, name: r.reported_name as string },
       reporter: { handle: r.by_handle as string, name: r.by_name as string },
     })),
@@ -315,7 +326,7 @@ async function search(body: Row, key: string, query: Query): Promise<People> {
   const offset = Number.isInteger(body.offset) ? Math.min(Math.max(body.offset as number, 0), 100_000) : 0;
   if (text !== '' && text.replace(/^@/, '').length < MIN_SEARCH) throw new Refused('short_search', 400);
   const { rows } = await query(
-    `SELECT handle, name, city, state, place_visibility, xp FROM profiles p
+    `SELECT handle, name, city, state, place_visibility, xp, ${PHOTO} FROM profiles p
      WHERE id <> $1 AND NOT suspended AND NOT ${BLOCKED('$1')} AND (
        (visibility <> 'private' AND handle = $2)
        OR (visibility = 'public' AND ($3 = '' OR starts_with(handle, $2) OR (NOT $4 AND strpos(${PLAIN('name')}, ${PLAIN('$3::text')}) > 0)))
@@ -342,24 +353,29 @@ async function saveProfile(body: Row, key: string, query: Query, admin: string, 
     throw new Refused('invalid_body', 400);
   }
 
+  const photoVisibility = body.photoVisibility ?? null;
+  if (photoVisibility !== null && photoVisibility !== 'everyone' && photoVisibility !== 'friends') throw new Refused('invalid_body', 400);
+
   const before = await loadMe(key, query);
   if (handle === admin && before?.handle !== admin) throw new Refused('handle_taken');
   const taken = await query('SELECT 1 FROM profiles WHERE handle = $1 AND key_hash <> $2', [handle, key]);
   if (taken.rows.length > 0) throw new Refused('handle_taken');
   const saved = await query(
-    `INSERT INTO profiles (key_hash, handle, name, allow_silent, visibility, city, state, place_visibility)
-     VALUES ($1, $2, $3, $4, COALESCE($5, 'handle'), COALESCE($6, ''), COALESCE($7, ''), COALESCE($8, 'friends'))
+    `INSERT INTO profiles (key_hash, handle, name, allow_silent, visibility, city, state, place_visibility, photo_visibility)
+     VALUES ($1, $2, $3, $4, COALESCE($5, 'handle'), COALESCE($6, ''), COALESCE($7, ''), COALESCE($8, 'friends'), COALESCE($9, 'friends'))
      ON CONFLICT (key_hash) DO UPDATE SET
        handle = excluded.handle, name = excluded.name, allow_silent = excluded.allow_silent,
        visibility = COALESCE($5, profiles.visibility), city = COALESCE($6, profiles.city),
-       state = COALESCE($7, profiles.state), place_visibility = COALESCE($8, profiles.place_visibility)
+       state = COALESCE($7, profiles.state), place_visibility = COALESCE($8, profiles.place_visibility),
+       photo_visibility = COALESCE($9, profiles.photo_visibility)
      RETURNING id`,
-    [key, handle, name, allowSilent, visibility, city, state, placeVisibility],
+    [key, handle, name, allowSilent, visibility, city, state, placeVisibility, photoVisibility],
   ).catch((e: { code?: string }) => {
     // Duas pessoas escolheram o mesmo @ ao mesmo tempo.
     if (e.code === '23505') throw new Refused('handle_taken');
     throw e;
   });
+  if (before?.photo_visibility === 'everyone' && photoVisibility === 'friends') await movePhoto([before.id], query);
   if (!allowSilent) {
     await query('DELETE FROM competitions WHERE opponent_id = $1 AND silent', [saved.rows[0].id]);
   }
@@ -390,7 +406,7 @@ async function loadPerson(body: Row, key: string, query: Query, now: Date): Prom
   const other = await findPerson(body.handle, me, query);
   const [about, awards] = await Promise.all([
     query(
-      `SELECT handle, name, city, state, place_visibility, key_hash = $2 OR EXISTS (
+      `SELECT handle, name, city, state, place_visibility, ${PHOTO}, key_hash = $2 OR EXISTS (
          SELECT 1 FROM friendships f WHERE f.status = 'accepted'
            AND ((f.from_id = $3 AND f.to_id = p.id) OR (f.from_id = p.id AND f.to_id = $3))
        ) AS close FROM profiles p WHERE id = $1`,
@@ -557,7 +573,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     ),
     isAdmin ? query('SELECT count(*) AS n FROM reports WHERE NOT closed', []) : null,
     query(
-      `SELECT p.handle, p.name, p.city, p.state, p.place_visibility, p.xp, p.allow_silent, f.status, f.from_id = $1 AS mine, s.*
+      `SELECT p.handle, p.name, p.city, p.state, p.place_visibility, p.xp, ${PHOTO}, p.allow_silent, f.status, f.from_id = $1 AS mine, s.*
        FROM friendships f
        JOIN profiles p ON p.id = CASE WHEN f.from_id = $1 THEN f.to_id ELSE f.from_id END
        LEFT JOIN LATERAL (
@@ -623,7 +639,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     openReports: open && Number(open.rows[0].n),
     profile: {
       handle: me.handle, name: me.name, allowSilent: me.allow_silent, visibility: me.visibility,
-      city: me.city, state: me.state, placeVisibility: me.place_visibility,
+      city: me.city, state: me.state, placeVisibility: me.place_visibility, photoVisibility: me.photo_visibility, photo: me.photo,
     },
     friends: accepted.map((r): Friend => ({
       ...person(r, true), allowsSilent: r.allow_silent as boolean,

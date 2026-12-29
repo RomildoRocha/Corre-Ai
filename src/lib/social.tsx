@@ -113,6 +113,7 @@ const MESSAGES: Record<string, string> = {
   invalid_profile: 'O @ precisa ter de 3 a 20 letras sem acento, números, ponto ou sublinhado.',
   unknown_handle: 'Não encontramos esse @. Confira com a pessoa.',
   short_search: 'Digite pelo menos 3 letras.',
+  bad_photo: 'Não foi possível usar essa foto. Tente com outra.',
   self: 'Esse é o seu próprio @.',
   bad_invite: 'Este convite não vale mais. Peça um link novo para a pessoa.',
   suspended: 'Seu perfil está suspenso e não pode enviar pedidos de amizade.',

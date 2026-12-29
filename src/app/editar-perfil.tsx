@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { NeedsSocial } from '../components/NeedsSocial';
+import { PhotoField } from '../components/PhotoField';
 import { ProfileForm } from '../components/ProfileForm';
 import { Button, ConfirmButton, ErrorText, goBack, Screen, T } from '../components/ui';
 import { useAction, useSocial } from '../lib/social';
@@ -13,6 +14,7 @@ export default function ProfileScreen() {
   return (
     <Screen title="Editar perfil">
       <T variant="title" accessibilityRole="header">Editar perfil</T>
+      <PhotoField profile={social.profile} />
       <ProfileForm initial={social.profile} onSaved={goBack} />
       {social.blocked.length > 0 && (
         <View>

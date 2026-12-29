@@ -72,7 +72,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Corre Aí usa a foto que você escolher como capa da corrida.",
+          "photosPermission": "O Corre Aí usa a foto que você escolher no seu perfil ou como capa da corrida.",
           "cameraPermission": false,
           "microphonePermission": false
         }

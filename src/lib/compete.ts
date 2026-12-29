@@ -21,12 +21,17 @@ export type Profile = {
   city: string;
   state: string;
   placeVisibility: PlaceVisibility;
+  photoVisibility: PlaceVisibility;
+  /** O id da foto, para o endereço dela; null sem foto. */
+  photo: string | null;
 };
 export type Person = {
   handle: string;
   name: string;
   /** Cidade e estado, só quando a pessoa deixa você ver. */
   place?: string;
+  /** O id da foto, só quando a pessoa tem uma e deixa você ver. */
+  photo?: string;
   /** Falta em quem ainda não abriu o app desde que o XP existe. */
   xp?: number;
 };
@@ -113,7 +118,10 @@ export type PersonProfile = { person: Person; trophies: Record<string, number>; 
 
 export type SocialAction =
   | { action: 'state' }
-  | ({ action: 'saveProfile'; invite?: string } & Profile)
+  | ({ action: 'saveProfile'; invite?: string } & Omit<Profile, 'photo'>)
+  /** JPEG em base64; null tira a foto. */
+  | { action: 'setPhoto'; image: string | null }
+  | { action: 'removePhoto'; handle: string }
   | { action: 'acceptInvite'; code: string }
   | { action: 'renewInvite' }
   | { action: 'shareRuns'; share: boolean }
@@ -160,9 +168,10 @@ export const VISIBILITIES: { value: Visibility; label: string; detail: string }[
   { value: 'private', label: 'Ninguém', detail: 'Você não aparece na lista nem na busca. Para ter amigos novos, é você quem envia o pedido.' },
 ];
 
-export type ReportReason = 'name' | 'impersonation' | 'harassment' | 'cheating' | 'other';
+export type ReportReason = 'name' | 'photo' | 'impersonation' | 'harassment' | 'cheating' | 'other';
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'name', label: 'Nome ofensivo' },
+  { value: 'photo', label: 'Foto imprópria' },
   { value: 'impersonation', label: 'Finge ser outra pessoa' },
   { value: 'harassment', label: 'Assédio ou incômodo' },
   { value: 'cheating', label: 'Corridas falsas' },

@@ -18,6 +18,7 @@ const PRIVACY: Section[] = [
     lines: [
       'A nuvem vem ligada: o app envia sozinho e guardamos suas corridas, trajetos do GPS, metros de subida, anotações e meta semanal. Na tela Início ou em Ajustes, você pode escolher guardar só neste aparelho.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, bloqueios, denúncias e, se você entrou por um convite, quem convidou.',
+      'Se você colocar uma foto de perfil, guardamos uma cópia pequena dela, sem o local onde foi feita. Ela é apagada quando você remove a foto ou apaga o perfil.',
       'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',
       'Se você escolher aparecer para os amigos, o app avisa a nuvem, a cada 2 minutos, que a corrida continua. Esse aviso leva só a hora em que ela começou, nunca o lugar, e é apagado quando a corrida para ou, se o sinal cair, em até 3 dias. Quem incentivou quem também é apagado em até 3 dias. As reações às corridas ficam guardadas enquanto a corrida existir. Também guardamos em quais semanas você reagiu ou incentivou, para as missões.',
       'Se você ativar as notificações, guardamos o endereço que o navegador ou o aplicativo cria para enviar avisos a este aparelho. O envio passa pelo serviço do seu navegador, como Google ou Apple. No aplicativo Android, passa pelo Expo e pelo Google.',
@@ -35,9 +36,10 @@ const PRIVACY: Section[] = [
       'Quem entra pelo seu link ou QR code de convite vira seu amigo na hora e passa a ver seus totais. Você pode trocar o link em Amigos, e o antigo deixa de funcionar.',
       'Quem participa de uma competição em grupo vê o nome, o @, o nível e os totais de quem aceitou participar, mesmo sem ser amigo.',
       'Um amigo pode competir com seus totais sem avisar você. Dá para desligar isso em Editar perfil.',
-      'Trajetos, lugares, fotos e anotações nunca aparecem para outras pessoas no app. Os horários, só se você escolher aparecer.',
+      'Sua foto de perfil aparece só para seus amigos, a não ser que você escolha “Todos” em Editar perfil.',
+      'Trajetos, lugares, fotos das corridas e anotações nunca aparecem para outras pessoas no app. Os horários, só se você escolher aparecer.',
       'Seu nome, seu @, sua cidade e seu estado aparecem para quem você escolher em Editar perfil.',
-      'Quem administra o app vê as denúncias e quem enviou, e tem acesso técnico ao banco de dados. Esse acesso serve só para manter o app funcionando e cuidar de abusos.',
+      'Quem administra o app vê as denúncias, quem enviou e a foto de quem foi denunciado, pode remover essa foto, e tem acesso técnico ao banco de dados. Esse acesso serve só para manter o app funcionando e cuidar de abusos.',
     ],
   },
   {
@@ -62,7 +64,7 @@ const TERMS: Section[] = [
   {
     title: 'Regras de convivência',
     lines: [
-      'Use um nome que não ofenda e não finja ser outra pessoa.',
+      'Use um nome e uma foto que não ofendam e não finjam ser outra pessoa. Não use foto de quem não autorizou.',
       'Não use pedidos, convites ou nomes de grupo para incomodar alguém.',
       'Registre só corridas que você fez a pé. As rápidas demais para uma pessoa não contam para troféus e medalhas.',
       'Perfis que quebram as regras podem ser suspensos.',

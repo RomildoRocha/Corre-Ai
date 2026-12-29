@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Avatar } from '../components/Avatar';
 import { NeedsSocial } from '../components/NeedsSocial';
 import { Button, ConfirmButton, ErrorText, Screen, T } from '../components/ui';
 import { REPORT_REASONS, type Reports, type SocialAction } from '../lib/compete';
@@ -40,6 +41,12 @@ export default function ReportsScreen() {
             )}
             <T variant="soft">Enviada por @{r.reporter.handle}, {formatDay(r.createdAt)}</T>
           </View>
+          {r.person.photo && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+              <Avatar name={r.person.name} photo={r.person.photo} size={104} />
+              <View style={{ flex: 1 }}><Button kind="danger" label="Remover foto" disabled={busy} onPress={() => void decide({ action: 'removePhoto', handle: r.person.handle })} /></View>
+            </View>
+          )}
           {r.details !== '' && <T>{r.details}</T>}
           <Button kind="secondary" label="Arquivar" disabled={busy} onPress={() => void decide({ action: 'closeReport', id: r.id })} />
           <ConfirmButton

@@ -1,7 +1,8 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Avatar } from '../../components/Avatar';
 import { MedalShelf, TrophyShelf } from '../../components/Awards';
 import { Records } from '../../components/Insights';
 import { LevelProgress } from '../../components/Level';
@@ -32,7 +33,12 @@ export default function MyProfileScreen() {
   return (
     <Screen title="Perfil" back={false} tab wide={wide}>
       <View style={styles.head}>
-        <View style={{ flexShrink: 1 }}>
+        {profile && (
+          <Pressable accessibilityRole="button" accessibilityLabel={profile.photo ? 'Trocar foto de perfil' : 'Colocar foto de perfil'} onPress={() => router.push('/editar-perfil')}>
+            <Avatar name={profile.name} photo={profile.photo} size={76} />
+          </Pressable>
+        )}
+        <View style={{ flex: 1 }}>
           <T variant="title" accessibilityRole="header">{profile?.name ?? 'Seu perfil'}</T>
           {profile && <T variant="soft">@{profile.handle}</T>}
           {place !== '' && <T variant="soft">{place}</T>}
