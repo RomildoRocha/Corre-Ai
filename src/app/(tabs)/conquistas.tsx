@@ -35,7 +35,7 @@ export default function Achievements() {
       <MedalShelf levels={levels} onPick={open} />
       <View style={{ gap: 8 }}>
         {streak > 0 && <Link href="/sequencia" style={styles.link}>{`${streak} ${streakLabel(streak)}`}</Link>}
-        <T variant="soft">Toque em um troféu ou medalha para ver o que falta. Troféus contam só corridas gravadas com GPS, e medalhas, só competições criadas com a opção Só com GPS.</T>
+        <T variant="soft">Toque em um troféu ou medalha para ver o que falta. Troféus contam só corridas gravadas com GPS, e medalhas, só competições com GPS em que os dois lados aceitaram.</T>
       </View>
       {family && <TrophySheet levels={family} onClose={() => open()} />}
       {medal && <MedalSheet medal={medal} hasProfile={Boolean(social?.profile)} onClose={() => open()} />}
