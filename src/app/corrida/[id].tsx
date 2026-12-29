@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -169,23 +169,29 @@ type HeroProps = { title: string; date: string; cover: string | null; track: Tra
 
 /** O topo da corrida: a foto de capa ou, sem ela, o trajeto sobre a pista azul. */
 function Hero({ title, date, cover, track, busy, onPhoto }: HeroProps) {
+  const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.hero, { paddingTop: insets.top + 12, minHeight: insets.top + (cover ? 340 : 170) }]}>
-      <StatusBar style="light" />
+      {focused && <StatusBar style="light" />}
       {cover && (
         <>
           <Image source={{ uri: cover }} accessibilityLabel="Foto de capa da corrida" resizeMode="cover" style={StyleSheet.absoluteFill} />
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} aria-hidden>
-            <Defs>
-              <LinearGradient id="sombra-da-capa" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={colors.ink} stopOpacity={0.6} />
-                <Stop offset="0.35" stopColor={colors.ink} stopOpacity={0.1} />
-                <Stop offset="1" stopColor={colors.ink} stopOpacity={0.85} />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#sombra-da-capa)" />
-          </Svg>
+          {/* Escurece só onde há texto branco, que sumiria em uma foto clara. No Android, 100% desconta a margem de quem está em volta: a sombra precisa de uma caixa sem margem. */}
+          <View aria-hidden style={StyleSheet.absoluteFill}>
+            <Svg width="100%" height="100%">
+              <Defs>
+                <LinearGradient id="sombra-da-capa" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={colors.ink} stopOpacity={0.6} />
+                  <Stop offset="0.3" stopColor={colors.ink} stopOpacity={0} />
+                  <Stop offset="0.5" stopColor={colors.ink} stopOpacity={0} />
+                  <Stop offset="0.75" stopColor={colors.ink} stopOpacity={0.6} />
+                  <Stop offset="1" stopColor={colors.ink} stopOpacity={0.75} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#sombra-da-capa)" />
+            </Svg>
+          </View>
         </>
       )}
       <View style={styles.bar}>

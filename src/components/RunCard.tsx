@@ -11,7 +11,7 @@ export function RunCard({ shapes, format, photo, onPhoto, ref }: Props) {
   // Várias imagens cabem na mesma tela, e os degradês não podem se misturar.
   const id = useId().replace(/\W/g, '');
   return (
-    <Svg ref={ref} width="100%" height="100%" viewBox={`0 0 ${width} ${height}`}>
+    <Svg ref={ref} width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice">
       <Defs>
         {shapes.map((s, i) => s.kind === 'gradient' && (
           <LinearGradient key={i} id={`g${id}${i}`} x1="0" y1="0" x2="0" y2="1">

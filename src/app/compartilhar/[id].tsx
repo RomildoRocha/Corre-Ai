@@ -36,7 +36,8 @@ export default function ShareRun() {
 function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null }) {
   const { social } = useSocial();
   const photo = useCover(run.id);
-  const [track, setTrack] = useState<Track | null>(null);
+  // undefined até ler.
+  const [track, setTrack] = useState<Track | null | undefined>(undefined);
   const [format, setFormat] = useState<Format>('feed');
   const [layout, setLayout] = useState<Layout>(won ? 'destaque' : 'grande');
   // Até a pessoa escolher, vale a foto da corrida, se houver.
@@ -129,6 +130,7 @@ function Editor({ run, runs, won }: { run: Run; runs: Run[]; won: string | null 
             </View>
           );
         })}
+        {track !== undefined && !segments && <T variant="soft">Os modelos com o trajeto aparecem nas corridas gravadas com o GPS. Esta não tem trajeto guardado neste aparelho.</T>}
         {WITH_ROUTE.includes(model) && (
           <T variant="soft">O desenho não tem mapa nem nome de rua, mas quem conhece a região pode reconhecer onde você corre.</T>
         )}
