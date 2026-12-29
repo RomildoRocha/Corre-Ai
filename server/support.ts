@@ -1,8 +1,8 @@
 import { normalizeHandle, type EliteGrant } from '../src/lib/compete';
 import { formatFullDate } from '../src/lib/format';
-import { GRANT_MONTHS, parseSupport, type SupportPage } from '../src/lib/support';
+import { goalProgress, GRANT_MONTHS, MAX_CENTS, nextGoal, parseSupport, type PublicSupport, type Receipt, type SupportPage } from '../src/lib/support';
 import { inBrazil } from './brazil';
-import { fail, Refused, type Query } from './http';
+import { fail, isUuid, Refused, type Query } from './http';
 import type { Note } from './push';
 
 /** Só quem administra vê a página enquanto ela está fechada. */
@@ -14,7 +14,11 @@ export async function loadSupport(query: Query, all = false): Promise<SupportPag
 
 export async function serveSupport(req: Request, query: Query): Promise<Response> {
   if (req.method !== 'GET') return fail(405, 'method_not_allowed');
-  return Response.json({ page: await loadSupport(query) });
+  const page = await loadSupport(query);
+  if (!page) return Response.json({ page: null });
+  const receipts = await loadReceipts(query);
+  const shown: PublicSupport = { ...page, goals: goalProgress(page.goals, receipts), raisedCents: receipts.reduce((sum, r) => sum + r.cents, 0) };
+  return Response.json({ page: shown });
 }
 
 export async function saveSupport(value: unknown, query: Query): Promise<void> {
@@ -25,6 +29,25 @@ export async function saveSupport(value: unknown, query: Query): Promise<void> {
      ON CONFLICT (id) DO UPDATE SET page = excluded.page, updated_at = now()`,
     [JSON.stringify(page)],
   );
+}
+
+export async function loadReceipts(query: Query): Promise<Receipt[]> {
+  const { rows } = await query('SELECT id, goal, cents, created_at FROM support_receipts ORDER BY created_at DESC, id', []);
+  return rows.map((r) => ({ id: r.id as string, goal: r.goal as string | null, cents: Number(r.cents), at: new Date(r.created_at as string).toISOString() }));
+}
+
+/** O Pix vai inteiro para a meta mais barata que ainda falta. O que passar do valor dela não conta para a seguinte: o dinheiro já foi gasto. */
+export async function addReceipt(value: unknown, query: Query): Promise<void> {
+  if (!Number.isInteger(value) || (value as number) <= 0 || (value as number) > MAX_CENTS) throw new Refused('invalid_body', 400);
+  const page = await loadSupport(query, true);
+  if (!page) throw new Refused('invalid_support', 400);
+  const goal = nextGoal(goalProgress(page.goals, await loadReceipts(query)));
+  await query('INSERT INTO support_receipts (goal, cents) VALUES ($1, $2)', [goal?.id ?? null, value]);
+}
+
+export async function removeReceipt(id: unknown, query: Query): Promise<void> {
+  if (!isUuid(id)) throw new Refused('invalid_body', 400);
+  await query('DELETE FROM support_receipts WHERE id = $1', [id]);
 }
 
 /** Soma os meses ao prazo que a pessoa ainda tem. Zero encerra. Quem chegou ao Pelotão II continua na Elite de qualquer jeito. */

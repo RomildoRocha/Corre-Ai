@@ -12,7 +12,7 @@ import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } fr
 import { loadKeys, parseSubscription, type Note } from './push';
 import { loadResults, recordResults } from './results';
 import { loadHelping } from './missions';
-import { grantElite, listElite, loadSupport, saveSupport } from './support';
+import { addReceipt, grantElite, listElite, loadReceipts, loadSupport, removeReceipt, saveSupport } from './support';
 import { movePhoto, PHOTO, setPhoto } from './photo';
 import { cheer, loadFeed, pulse, react, shareRuns } from './live';
 import { VALID } from './valid';
@@ -73,7 +73,7 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
       const me = await loadMe(key, query);
       if (!me) throw new Refused('no_profile');
       requireAdmin(me, admin);
-      return Response.json({ support: await loadSupport(query, true), elite: await listElite(query, now) });
+      return Response.json({ support: await loadSupport(query, true), receipts: await loadReceipts(query), elite: await listElite(query, now) });
     }
     if (body.action === 'person') return Response.json(await loadPerson(body, key, query, now));
     if (body.action === 'live') {
@@ -202,6 +202,12 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
     case 'saveSupport':
       requireAdmin(me, admin);
       return saveSupport(body.page, query);
+    case 'addReceipt':
+      requireAdmin(me, admin);
+      return addReceipt(body.cents, query);
+    case 'removeReceipt':
+      requireAdmin(me, admin);
+      return removeReceipt(body.id, query);
     case 'setSuspended': {
       requireAdmin(me, admin);
       const handle = normalizeHandle(String(body.handle));

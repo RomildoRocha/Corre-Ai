@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { isElite } from './elite';
 import { pixCode, pixKey } from './pix';
-import { formatMoney, goalProgress, parseMoney, parseSupport } from './support';
+import { formatMoney, goalProgress, nextGoal, parseMoney, parseSupport } from './support';
 
 const KEY = '123e4567-e12b-12d1-a456-426655440000';
 
@@ -30,10 +30,22 @@ it('a chave aceita os tipos que podem ficar públicos e recusa CPF', () => {
   for (const bad of ['123.456.789-09', '12345678909', '11912345678', 'abc', '']) expect(pixKey(bad)).toBeNull();
 });
 
-it('o dinheiro completa uma meta de cada vez', () => {
-  const goals = [100, 300, 200].map((cents) => ({ title: 'a', detail: '', cents }));
-  expect(goalProgress({ goals, raisedCents: 250 }).map((g) => [g.gotCents, g.done])).toEqual([[100, true], [150, false], [0, false]]);
-  expect(goalProgress({ goals, raisedCents: 9999 }).every((g) => g.done)).toBe(true);
+it('as metas vão da mais barata para a mais cara, e o que sobra em uma não passa para a outra', () => {
+  const goals = [300, 100, 200].map((cents) => ({ id: `m${cents}`, title: 'a', detail: '', cents }));
+  const receipts: { goal: string | null; cents: number }[] = [];
+  const pay = (cents: number) => {
+    receipts.push({ goal: nextGoal(goalProgress(goals, receipts))?.id ?? null, cents });
+    return goalProgress(goals, receipts).map((g) => g.gotCents);
+  };
+  expect(pay(60)).toEqual([60, 0, 0]);
+  expect(pay(90)).toEqual([100, 0, 0]);
+  expect(pay(20)).toEqual([100, 20, 0]);
+  expect(pay(180)).toEqual([100, 200, 0]);
+  expect(pay(500)).toEqual([100, 200, 300]);
+  expect(nextGoal(goalProgress(goals, receipts))).toBeNull();
+  // Uma meta nova e barata não mexe no que as outras já receberam.
+  goals.push({ id: 'nova', title: 'b', detail: '', cents: 50 });
+  expect(pay(10)).toEqual([10, 100, 200, 300]);
 });
 
 it('lê e escreve valores em reais', () => {
@@ -43,9 +55,9 @@ it('lê e escreve valores em reais', () => {
 });
 
 it('a página só é guardada completa', () => {
-  const page = { open: true, key: KEY, name: 'Ana', city: 'Recife', raisedCents: 0, goals: [{ title: 'Loja', detail: '', cents: 100 }] };
+  const page = { open: true, key: KEY, name: 'Ana', city: 'Recife', goals: [{ id: 'a', title: 'Loja', detail: '', cents: 100 }] };
   expect(parseSupport(page)).toEqual(page);
-  for (const bad of [null, { ...page, key: '12345678909' }, { ...page, name: '' }, { ...page, raisedCents: -1 }, { ...page, goals: [{ title: '', detail: '', cents: 1 }] }, { ...page, goals: [null] }]) expect(parseSupport(bad)).toBeNull();
+  for (const bad of [null, { ...page, key: '12345678909' }, { ...page, name: '' }, { ...page, goals: [page.goals[0], page.goals[0]] }, { ...page, goals: [{ id: 'a', title: '', detail: '', cents: 1 }] }, { ...page, goals: [null] }]) expect(parseSupport(bad)).toBeNull();
 });
 
 it('a Elite dada tem data para acabar; a do Pelotão II, não', () => {

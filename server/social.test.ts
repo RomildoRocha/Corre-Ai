@@ -622,8 +622,8 @@ it('dez convidados que correram abrem a Elite, que aparece para os amigos e não
 it('só quem administra dá Elite pelo @, com prazo, e cuida da página de apoio', async () => {
   await db.exec("UPDATE profiles SET handle = 'dona' WHERE handle = 'caio'");
   await befriend();
-  const page = { open: false, key: '123e4567-e12b-12d1-a456-426655440000', name: 'Dona', city: 'Recife', raisedCents: 500, goals: [{ title: 'Loja', detail: '', cents: 1000 }] };
-  for (const action of [{ action: 'grantElite', handle: 'ana', months: 3 }, { action: 'saveSupport', page }, { action: 'administration' }] as SocialAction[]) {
+  const page = { open: false, key: '123e4567-e12b-12d1-a456-426655440000', name: 'Dona', city: 'Recife', goals: [{ id: 'b', title: 'Loja', detail: '', cents: 1000 }, { id: 'a', title: 'Site', detail: '', cents: 500 }] };
+  for (const action of [{ action: 'grantElite', handle: 'ana', months: 3 }, { action: 'saveSupport', page }, { action: 'addReceipt', cents: 5 }, { action: 'removeReceipt', id: 'x' }, { action: 'administration' }] as SocialAction[]) {
     expect(await refused(ANA, action)).toBe('forbidden');
   }
   notes = [];
@@ -643,7 +643,7 @@ it('só quem administra dá Elite pelo @, com prazo, e cuida da página de apoio
   const admin = async () => (await (await call(CAIO, { action: 'administration' } as unknown as SocialAction)).json()) as Administration;
   expect((await admin()).elite.map((g) => g.handle)).toEqual(['ana']);
   await ok(CAIO, { action: 'grantElite', handle: 'ana', months: 0 });
-  expect(await admin()).toEqual({ support: null, elite: [] });
+  expect(await admin()).toEqual({ support: null, receipts: [], elite: [] });
   expect((await ok(BIA, { action: 'state' })).friends[0].elite).toBeUndefined();
 
   // Fechada, só quem administra vê.
@@ -651,7 +651,16 @@ it('só quem administra dá Elite pelo @, com prazo, e cuida da página de apoio
   await ok(CAIO, { action: 'saveSupport', page });
   expect([await seen(), (await ok(ANA, { action: 'state' })).support, (await admin()).support]).toEqual([null, false, page]);
   await ok(CAIO, { action: 'saveSupport', page: { ...page, open: true } });
-  expect([await seen(), (await ok(ANA, { action: 'state' })).support]).toEqual([{ ...page, open: true }, true]);
+  expect([await seen(), (await ok(ANA, { action: 'state' })).support]).toMatchObject([{ open: true, raisedCents: 0, goals: [{ id: 'a', gotCents: 0 }, { id: 'b', gotCents: 0 }] }, true]);
+
+  // Cada Pix fica na meta que ajudou; a página mostra só as somas.
+  for (const cents of [400, 300, 200]) await ok(CAIO, { action: 'addReceipt', cents });
+  expect(await seen()).toMatchObject({ raisedCents: 900, goals: [{ gotCents: 500, done: true }, { gotCents: 200, done: false }] });
+  expect(await seen()).not.toHaveProperty('receipts');
+  const wrong = (await admin()).receipts.find((r) => r.cents === 200);
+  await ok(CAIO, { action: 'removeReceipt', id: wrong!.id });
+  expect(await seen()).toMatchObject({ raisedCents: 700, goals: [{ gotCents: 500 }, { gotCents: 0 }] });
+  for (const cents of [0, -5, 1.5]) expect(await refused(CAIO, { action: 'addReceipt', cents })).toBe('invalid_body');
   expect(await refused(CAIO, { action: 'saveSupport', page: { ...page, key: '12345678909' } })).toBe('invalid_support');
 });
 

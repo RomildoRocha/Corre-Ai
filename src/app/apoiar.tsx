@@ -9,17 +9,17 @@ import { api } from '../lib/api';
 import { pixCode } from '../lib/pix';
 import { qrPath } from '../lib/qr';
 import { useSocial } from '../lib/social';
-import { formatMoney, SUPPORT_CENTS, SUPPORT_MONTHS, type SupportPage } from '../lib/support';
+import { formatMoney, SUPPORT_CENTS, SUPPORT_MONTHS, type PublicSupport } from '../lib/support';
 import { colors, fonts } from '../theme';
 
 /** Zero deixa a pessoa escolher o valor no banco. */
 const AMOUNTS = [...[SUPPORT_CENTS, 20_00, 50_00].map((value) => ({ value, label: formatMoney(value) })), { value: 0, label: 'Outro valor' }];
 
 export default function SupportScreen() {
-  const [page, setPage] = useState<SupportPage | null | undefined>(undefined);
+  const [page, setPage] = useState<PublicSupport | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const load = useCallback(
-    () => (api(null, 'GET', '/apoio') as Promise<{ page: SupportPage | null }>).then((r) => { setPage(r.page); setFailed(false); }, () => setFailed(true)),
+    () => (api(null, 'GET', '/apoio') as Promise<{ page: PublicSupport | null }>).then((r) => { setPage(r.page); setFailed(false); }, () => setFailed(true)),
     [],
   );
   useEffect(() => { void load(); }, [load]);
@@ -37,13 +37,12 @@ export default function SupportScreen() {
   );
 }
 
-function Support({ page }: { page: SupportPage }) {
+function Support({ page }: { page: PublicSupport }) {
   const { social } = useSocial();
   const handle = social?.profile?.handle;
   const [cents, setCents] = useState(SUPPORT_CENTS);
   const code = pixCode({ ...page, cents: cents || null, message: handle && `@${handle}` });
   const { d, size } = qrPath(code);
-  const total = page.goals.reduce((sum, g) => sum + g.cents, 0);
   return (
     <>
       <T>O Corre Aí é mantido por uma pessoa só, sem anúncios. O apoio de quem corre paga as contas e leva o app mais longe.</T>
@@ -74,14 +73,14 @@ function Support({ page }: { page: SupportPage }) {
         <View>
           <T variant="heading">Para onde vai o dinheiro</T>
           <T variant="soft" style={{ paddingBottom: 10 }}>
-            {formatMoney(page.raisedCents)} de {formatMoney(total)}. O que chega completa uma meta de cada vez.
+            {page.raisedCents > 0 && `Já chegaram ${formatMoney(page.raisedCents)}. `}Cada Pix ajuda a meta mais barata que ainda falta. Quando ela é alcançada, o dinheiro é usado, e a próxima começa do zero.
           </T>
-          <GoalLanes page={page} />
+          <GoalLanes goals={page.goals} />
         </View>
       )}
 
       <T variant="soft">
-        A Elite é liberada à mão, depois que o Pix chega, e não renova sozinha: nada é cobrado de novo. O total arrecadado também é atualizado à mão. Gravar corridas, competir e ganhar troféus continuam de graça para todo mundo.
+        A Elite é liberada à mão, depois que o Pix chega, e não renova sozinha: nada é cobrado de novo. Os Pix recebidos também são registrados à mão. Gravar corridas, competir e ganhar troféus continuam de graça para todo mundo.
       </T>
     </>
   );

@@ -1,5 +1,5 @@
 import type { Result } from './medals';
-import type { SupportPage } from './support';
+import type { Receipt, SupportPage } from './support';
 import type { Helping } from './weekly';
 
 export type Metric = 'distance' | 'time' | 'pace' | 'general';
@@ -124,7 +124,7 @@ export type Social = {
 export type PersonProfile = { person: Person; trophies: Record<string, number>; medals: Record<string, number> };
 
 export type EliteGrant = { handle: string; name: string; until: string };
-export type Administration = { support: SupportPage | null; elite: EliteGrant[] };
+export type Administration = { support: SupportPage | null; receipts: Receipt[]; elite: EliteGrant[] };
 
 export type SocialAction =
   | { action: 'state' }
@@ -135,6 +135,8 @@ export type SocialAction =
   /** Só para quem administra. Zero meses encerra. */
   | { action: 'grantElite'; handle: string; months: number }
   | { action: 'saveSupport'; page: SupportPage }
+  | { action: 'addReceipt'; cents: number }
+  | { action: 'removeReceipt'; id: string }
   | { action: 'acceptInvite'; code: string }
   | { action: 'renewInvite' }
   | { action: 'shareRuns'; share: boolean }

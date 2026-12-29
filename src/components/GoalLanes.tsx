@@ -1,15 +1,15 @@
 import { StyleSheet, View } from 'react-native';
 
-import { formatMoney, goalProgress, type SupportPage } from '../lib/support';
+import { formatMoney, type GoalProgress } from '../lib/support';
 import { colors, fonts } from '../theme';
 import { T } from './ui';
 
-/** Cada meta é uma raia. O que chega completa uma de cada vez, de cima para baixo. */
-export function GoalLanes({ page }: { page: Pick<SupportPage, 'goals' | 'raisedCents'> }) {
+/** Cada meta é uma raia. Elas enchem uma de cada vez, de cima para baixo. */
+export function GoalLanes({ goals }: { goals: GoalProgress[] }) {
   return (
     <View>
-      {goalProgress(page).map((g, i) => (
-        <View key={i} style={styles.goal}>
+      {goals.map((g) => (
+        <View key={g.id} style={styles.goal}>
           <View style={styles.line}>
             <T style={styles.name}>{g.title}</T>
             <T style={styles.amount}>{formatMoney(g.cents)}</T>
