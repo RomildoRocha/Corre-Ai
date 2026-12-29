@@ -1,7 +1,8 @@
 import { SITE } from './site';
 
 /** Público por natureza: aparece no endereço da página de login. Vazio, o app não oferece o Google. */
-export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || '';
+export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID
+  || '503457413202-redobpjfgpug7bmu9gtb06a4h84taft4.apps.googleusercontent.com';
 
 /** O esquema que abre o aplicativo instalado, como em app.json. */
 export const APP_SCHEME = 'corridas';

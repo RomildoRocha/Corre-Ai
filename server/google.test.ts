@@ -99,11 +99,14 @@ it('recusa respostas que o Google não deu para este app e este pedido', async (
 });
 
 it('devolve a resposta para o aplicativo ou para o site, e nada além dela', async () => {
-  const back = async (form: Record<string, string>) =>
-    (await googleReturn(new Request('https://x', { method: 'POST', body: new URLSearchParams(form) }))).headers.get('location');
+  const back = async (form: Record<string, string>) => {
+    const res = await googleReturn(new Request('https://x', { method: 'POST', body: new URLSearchParams(form) }));
+    return res.headers.get('location') ?? /href="([^"]*)"/.exec(await res.text())?.[1];
+  };
   const t = token('ana');
   expect(await back({ id_token: t, state: 'app' })).toBe(`corridas://entrar?token=${t}`);
   expect(await back({ id_token: t, state: 'web' })).toBe(`/entrar#token=${t}`);
   expect(await back({ error: 'access_denied', state: 'app' })).toBe('corridas://entrar?erro=1');
+  expect(await back({ id_token: 'a.b.c"><script>', state: 'app' })).toBe('corridas://entrar?erro=1');
   expect(await back({ id_token: 'a.b.c&x=1\r\nset-cookie: y', state: 'https://golpe.example' })).toBe('/entrar#erro=1');
 });

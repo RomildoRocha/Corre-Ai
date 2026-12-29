@@ -22,10 +22,14 @@ const ERRORS: Record<string, string> = {
   offline: 'Não foi possível falar com a nuvem. Confira a internet e tente de novo.',
 };
 
-/** Aonde o Google devolve a pessoa. */
+/** Aonde o Google devolve a pessoa. Uma nova resposta com esta tela já aberta começa do zero. */
 export default function Enter() {
-  const params = useLocalSearchParams<{ token?: string }>();
-  const [token] = useState(() => params.token ?? tokenFromHash());
+  const { token } = useLocalSearchParams<{ token?: string }>();
+  return <Entering key={token ?? ''} answer={token} />;
+}
+
+function Entering({ answer }: { answer?: string }) {
+  const [token] = useState(() => answer ?? tokenFromHash());
   const { runs, startSync, syncNow } = useStore();
   const [step, setStep] = useState<Step>(token ? 'entering' : 'failed');
   const [error, setError] = useState<string | null>(token ? null : 'Você não entrou com o Google.');

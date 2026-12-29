@@ -48,14 +48,25 @@ export async function googleSub(token: unknown, verifier: unknown, clientId: str
   return claims.sub;
 }
 
+/** O navegador pode não deixar uma página abrir o aplicativo sozinha. Nesse caso, a pessoa toca no botão. */
+const appPage = (link: string) => `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voltar para o Corre Aí</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:24px;padding:24px;box-sizing:border-box;font:18px/1.5 sans-serif;background:#EDF3FF;color:#0A1B4D}
+a{background:#1450F5;color:#fff;text-align:center;text-decoration:none;font-weight:600;padding:14px 20px;border-radius:28px}</style>
+<p>Para terminar, volte para o aplicativo.</p><a href="${link}">Voltar para o Corre Aí</a>
+<script>location.href=document.querySelector('a').href</script></html>`;
+
 /** O Google manda a resposta para cá, e daqui ela volta para o aplicativo ou para o site. Sozinha, ela não abre conta nenhuma. */
 export async function googleReturn(req: Request): Promise<Response> {
   const form = req.method === 'POST' ? new URLSearchParams((await req.text()).slice(0, 20_000)) : new URLSearchParams();
   const token = form.get('id_token') ?? '';
   const answer = JWT.test(token) ? `token=${token}` : 'erro=1';
   // Depois do #, o navegador não envia para nenhum servidor.
-  const location = form.get('state') === 'app' ? `${APP_SCHEME}://entrar?${answer}` : `/entrar#${answer}`;
-  return new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  const headers = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
+  if (form.get('state') === 'app') {
+    return new Response(appPage(`${APP_SCHEME}://entrar?${answer}`), { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } });
+  }
+  return new Response(null, { status: 303, headers: { ...headers, location: `/entrar#${answer}` } });
 }
 
 const exists = async (query: Query, key: string | null) =>
