@@ -50,6 +50,7 @@ export function CelebrationHost() {
   return (
     <Celebration
       prizes={party.prizes} sound={party.sound} party={look.party} onClose={close}
+      next={first.kind === 'elite' ? { label: 'Ver o que é meu', go: () => { close(); router.push('/elite'); } } : undefined}
       onShare={() => {
         close();
         if (first.kind === 'trofeu' && party.runId) router.push({ pathname: '/compartilhar/[id]', params: { id: party.runId, destaque: `${first.id}-${first.step}` } });

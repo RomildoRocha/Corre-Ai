@@ -1,9 +1,10 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { achievements, eliteTrophies, families, type Levels } from '../lib/achievements';
 import { ART, medalArt, trophyArt, type Stage } from '../lib/art';
+import { CROWN } from '../lib/mark';
 import { LEVELS, medals } from '../lib/medals';
 import { colors, fonts } from '../theme';
 import { Shapes } from './Shapes';
@@ -31,17 +32,18 @@ type ShelfProps = { levels: Levels | null; onPick?: (id: string) => void; bleed?
 
 /** Um lugar fixo para cada troféu que existe, sempre na mesma ordem. Null enquanto carrega. */
 export const TrophyShelf = (props: ShelfProps) => <Trophies title="Troféus" perRow={4} list={TROPHIES} {...props} />;
-export const EliteShelf = (props: ShelfProps) => <Trophies title="Troféus da Elite" perRow={3} list={ELITE} {...props} />;
+/** Uma vitrine só da Elite: escura, com a tábua dourada e uma luz sobre cada troféu. */
+export const EliteShelf = (props: ShelfProps) => <Trophies title="Troféus da Elite" perRow={3} list={ELITE} showcase {...props} />;
 
-function Trophies({ title, perRow, list, levels, onPick, bleed }: ShelfProps & { title: string; perRow: number; list: typeof TROPHIES }) {
+function Trophies({ title, perRow, list, levels, onPick, bleed, showcase }: ShelfProps & { title: string; perRow: number; list: typeof TROPHIES; showcase?: boolean }) {
   return (
-    <Shelf title={title} perRow={perRow} bleed={bleed} slots={list.map((goals) => {
+    <Shelf title={title} perRow={perRow} bleed={bleed} showcase={showcase} slots={list.map((goals) => {
       const { family } = goals[0];
       const level = levels?.[family] ?? 0;
       const best = goals[level - 1];
       return {
         id: family, name: family, caption: best?.short ?? (levels ? 'ainda não' : ' '), label: best && `${best.label}, ${best.short}`,
-        icon: <Trophy id={family} level={level} size={84} />, onPress: onPick && (() => onPick(family)),
+        icon: <Trophy id={family} level={level} size={84} stage={showcase ? 'ink' : undefined} />, onPress: onPick && (() => onPick(family)),
       };
     })} />
   );
@@ -62,8 +64,31 @@ export function MedalShelf({ levels, onPick, bleed }: ShelfProps) {
 type SlotInfo = { id: string; name: string; caption: string; label?: string; icon: ReactNode; onPress?: () => void };
 
 /** `bleed` leva as tábuas até as bordas da tela. */
-function Shelf({ title, slots, perRow, bleed }: { title: string; slots: SlotInfo[]; perRow: number; bleed?: boolean }) {
+function Shelf({ title, slots, perRow, bleed, showcase }: { title: string; slots: SlotInfo[]; perRow: number; bleed?: boolean; showcase?: boolean }) {
   const rows = Array.from({ length: Math.ceil(slots.length / perRow) }, (_, i) => slots.slice(i * perRow, (i + 1) * perRow));
+  if (showcase) {
+    return (
+      <View style={[styles.showcase, bleed ? { marginHorizontal: -20 } : { borderRadius: 22 }]}>
+        <View style={styles.sign}>
+          <Svg width={30} height={30} viewBox="0 0 48 48" aria-hidden><Path d={CROWN} fill={colors.finish} /></Svg>
+          <T accessibilityRole="header" style={styles.signText}>{title}</T>
+        </View>
+        {rows.map((row) => (
+          <View key={row[0].id}>
+            <View aria-hidden style={styles.lights}>
+              {row.map((slot) => (
+                <View key={slot.id} style={{ flex: 1 }}>
+                  <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none"><Path d="M38 0H62L98 100H2z" fill={colors.nightLane} fillOpacity={0.75} /></Svg>
+                </View>
+              ))}
+            </View>
+            <View style={[styles.board, styles.goldBoard]} />
+            <View style={styles.row}>{row.map((slot) => <Slot key={slot.id} {...slot} dark />)}</View>
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     <View style={styles.shelf}>
       <T variant="heading">{title}</T>
@@ -81,12 +106,12 @@ function Shelf({ title, slots, perRow, bleed }: { title: string; slots: SlotInfo
   );
 }
 
-function Slot({ name, caption, label, icon, onPress }: SlotInfo) {
+function Slot({ name, caption, label, icon, onPress, dark }: SlotInfo & { dark?: boolean }) {
   const content = (
     <>
       <View style={styles.icon}>{icon}</View>
       <T maxFontSizeMultiplier={1.2} style={styles.name}>{name}</T>
-      {!onPress && <T variant="soft" maxFontSizeMultiplier={1.2} style={styles.caption}>{caption}</T>}
+      {!onPress && <T variant="soft" maxFontSizeMultiplier={1.2} style={[styles.caption, dark && { color: colors.ink }]}>{caption}</T>}
     </>
   );
   const text = label ?? `${name}, ${caption}`;
@@ -102,6 +127,11 @@ const ICON = 86;
 
 const styles = StyleSheet.create({
   shelf: { gap: 14 },
+  showcase: { backgroundColor: colors.ink, paddingTop: 16, overflow: 'hidden' },
+  sign: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 14 },
+  signText: { fontFamily: fonts.number, fontSize: 26, lineHeight: 30, color: colors.finish },
+  lights: { position: 'absolute', left: 0, right: 0, top: 0, height: ICON, flexDirection: 'row' },
+  goldBoard: { backgroundColor: colors.finish, borderTopColor: colors.finishSoft },
   row: { flexDirection: 'row' },
   board: { position: 'absolute', left: 0, right: 0, top: ICON, bottom: 0, backgroundColor: colors.trackEmpty, borderTopWidth: 5, borderTopColor: colors.track },
   rounded: { borderBottomLeftRadius: 10, borderBottomRightRadius: 10 },

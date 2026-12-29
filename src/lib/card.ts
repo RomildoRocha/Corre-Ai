@@ -5,7 +5,7 @@ import type { Prize } from './celebrate';
 import { formatDuration, formatFullDate, formatKm, formatPace } from './format';
 import { projectTrack } from './geo';
 import { personalRecords } from './insights';
-import { checkPath, CHECKS, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
+import { checkPath, CHECKS, CROWN, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
 import { qrPath } from './qr';
 import type { Recap } from './recap';
 import type { Run, TrackPoint } from './types';
@@ -57,6 +57,8 @@ export type Highlight = {
   medal?: { id: string; step: number };
   /** Os três certos das missões da semana. */
   checks?: boolean;
+  /** A coroa de quem entrou na Elite. */
+  crown?: boolean;
 };
 
 /** O que esta corrida tem de especial: troféus novos e recordes que ainda são dela. */
@@ -376,19 +378,19 @@ export function buildPrizeCard(prize: Prize, format: Format): Shape[] {
   const edge = (a: number) => `${(W / 2 + 1500 * Math.cos(a)).toFixed(0)} ${(middle - 150 + 1500 * Math.sin(a)).toFixed(0)}`;
   for (let i = 0; i < 14; i++) {
     const a = (i * Math.PI) / 7;
-    out.push({ kind: 'path', d: `M${W / 2} ${middle - 150}L${edge(a - 0.11)}L${edge(a + 0.11)}z`, fill: gold ? '#FFD755' : prize.size === 'grande' ? '#0D2C8A' : '#2C62F6' });
+    out.push({ kind: 'path', d: `M${W / 2} ${middle - 150}L${edge(a - 0.11)}L${edge(a + 0.11)}z`, fill: gold ? '#FFD755' : prize.size === 'grande' ? colors.rayNight : colors.ray });
   }
   mark(out, MARGIN, top - 20, 70, line);
   out.push({ kind: 'text', x: MARGIN + 88, y: top + 36, color: line, parts: [{ text: 'Corre Aí', size: 64, font: fonts.number }] });
   const label = prize.steps[prize.step - 1];
-  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { trophy: prize } : prize.kind === 'nivel' ? { number: label } : prize.kind === 'missoes' ? { checks: true } : { medal: prize };
+  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { trophy: prize } : prize.kind === 'nivel' ? { number: label } : prize.kind === 'missoes' ? { checks: true } : prize.kind === 'elite' ? { crown: true } : { medal: prize };
   // Ouro sobre o amarelo não aparece: no maior nível, a peça vem diante de um disco escuro.
   const piece = prize.kind === 'trofeu' || prize.kind === 'medalha';
   if (gold && piece) out.push({ kind: 'circle', x: W / 2, y: middle - 205, r: 285, fill: colors.ink });
   const size = piece ? 480 : 460;
   drawAward(out, { id: prize.id, title: prize.name, detail: prize.why, ...award }, W / 2 - size / 2, middle - (piece ? 445 : 400), size, line, gold, gold || prize.size === 'grande' ? 'ink' : 'track');
   // A frase da medalha tem duas partes.
-  const lines = prize.kind === 'medalha' ? prize.why.split(/(?<=\.) /) : [prize.why];
+  const lines = prize.kind === 'medalha' || prize.kind === 'elite' ? prize.why.split(/(?<=\.) /) : [prize.why];
   out.push({ kind: 'text', x: W / 2, y: middle + 240, color: line, anchor: 'middle', parts: [{ text: prize.name, size: Math.min(160, 900 / widthOf(prize.name)), font: fonts.number }] });
   lines.forEach((text, i) => out.push({ kind: 'text', x: W / 2, y: middle + 330 + i * 64, color: line, anchor: 'middle', parts: [{ text, size: 48, font: fonts.bodyMedium }] }));
   return out;
@@ -413,6 +415,9 @@ function drawAward(out: Shape[], h: Highlight, x: number, y: number, size: numbe
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.46, fill: line });
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.41, fill: disc });
     out.push({ kind: 'text', x: x + size / 2, y: y + size * 0.72, color: colors.ink, anchor: 'middle', parts: [{ text: h.number, size: size * 0.65, font: fonts.number }] });
+  } else if (h.crown) {
+    out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.48, fill: colors.ink });
+    out.push({ kind: 'path', d: CROWN, ...at, fill: colors.finish });
   } else if (h.checks) {
     for (const c of CHECKS) {
       out.push({ kind: 'circle', x: x + c.x * at.scale, y: y + c.y * at.scale, r: 7.6 * at.scale, fill: line });

@@ -6,7 +6,9 @@ import type { Administration, Competition, Group, People, PersonProfile, Reports
 import { onMessage, turnOff } from './push';
 import { isElite } from './elite';
 import { loadInvited, saveInvited, saveShareRuns, type Invited } from './storage';
+import { saveTheme } from './start-theme';
 import { useStore } from './store';
+import { THEME } from '../theme';
 
 type SocialStore = {
   /** Null enquanto carrega, sem sincronização ou sem internet. */
@@ -92,6 +94,16 @@ export function SocialProvider({ children }: PropsWithChildren) {
   }, [code, known, until]);
   // Sem internet, vale o que a nuvem disse da última vez.
   const elite = known !== null ? isElite(known, until) : saved === undefined ? null : saved !== null && saved.code === code && isElite(saved.ran, saved.until);
+
+  // Saiu da Elite: na próxima vez que o app abrir, voltam as cores de sempre.
+  useEffect(() => {
+    if (elite !== false || THEME === 'dia') return;
+    try {
+      saveTheme('dia');
+    } catch {
+      // Tenta de novo na próxima vez.
+    }
+  }, [elite]);
 
   // Parou de sincronizar aqui: este aparelho também para de receber avisos.
   useEffect(() => {

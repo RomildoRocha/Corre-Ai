@@ -6,9 +6,9 @@ import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'rea
 import type { Prize, Size } from '../lib/celebrate';
 import type { PartyName } from '../lib/look';
 import { buzz, cheer, hush, prepare } from '../lib/cheer';
-import { checkPath, CHECKS, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
+import { checkPath, CHECKS, CROWN, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
 import { ART, glintOf, medalArt, METAL_COLORS, trophyArt, type Stage as ArtStage } from '../lib/art';
-import { colors, fonts, NIGHT_LANE } from '../theme';
+import { colors, fonts } from '../theme';
 import { Confetti } from './Confetti';
 import { Shapes } from './Shapes';
 import { T } from './ui';
@@ -25,7 +25,7 @@ const LOOKS: Record<Size, { text: string; lane: string; ray: string; rayOpacity:
     chip: colors.finish, chipText: colors.ink, button: colors.surface, buttonText: colors.track,
   },
   grande: {
-    text: colors.surface, lane: NIGHT_LANE, ray: colors.track, rayOpacity: 0.42, line: colors.surface, fill: colors.finish,
+    text: colors.surface, lane: colors.nightLane, ray: colors.track, rayOpacity: 0.42, line: colors.surface, fill: colors.finish,
     chip: colors.finish, chipText: colors.ink, button: colors.surface, buttonText: colors.ink,
   },
   maxima: {
@@ -51,21 +51,23 @@ type Props = {
   party?: PartyName;
   onShare: () => void;
   onClose: () => void;
+  /** No lugar de Continuar, quando há aonde ir. */
+  next?: { label: string; go: () => void };
 };
 
-export function Celebration({ prizes, sound, party, onShare, onClose }: Props) {
+export function Celebration({ prizes, sound, party, onShare, onClose, next }: Props) {
   return (
     <Modal
       aria-label="Nova conquista" animationType={NATIVE ? 'fade' : 'none'} transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <StatusBar style={prizes[0].size === 'maxima' ? 'dark' : 'light'} />
-      <Stage prizes={prizes} sound={sound} party={party} onShare={onShare} onClose={onClose} />
+      <Stage prizes={prizes} sound={sound} party={party} onShare={onShare} onClose={onClose} next={next} />
     </Modal>
   );
 }
 
 const easeOut = Easing.out(Easing.quad);
 
-function Stage({ prizes, sound, party, onShare, onClose }: Props) {
+function Stage({ prizes, sound, party, onShare, onClose, next }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [prize, ...others] = prizes;
   const { size } = prize;
@@ -187,7 +189,7 @@ function Stage({ prizes, sound, party, onShare, onClose }: Props) {
 
   const ring = Math.max(130, Math.min(W * 0.5, 220, H * 0.27));
   const piece = prize.kind === 'trofeu' || prize.kind === 'medalha';
-  const prizeSize = ring * (piece ? (big ? 1 : 0.92) : prize.kind === 'missoes' ? 1.05 : max ? 0.72 : big ? 0.68 : 0.62);
+  const prizeSize = ring * (piece ? (big ? 1 : 0.92) : prize.kind === 'missoes' ? 1.05 : prize.kind === 'elite' ? 1.1 : max ? 0.72 : big ? 0.68 : 0.62);
   const past = big ? prize.steps.slice(Math.max(0, prize.step - 7), prize.step - 1) : [];
   const [center, setCenter] = useState<number | null>(null);
   const nameSize = max ? 58 : big ? 52 : 44;
@@ -214,7 +216,7 @@ function Stage({ prizes, sound, party, onShare, onClose }: Props) {
           ))}
           <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: move.lanes }] }]}>
             <Layer opacity={move.before}>
-              {LANES.map((d) => <Path key={d} d={d} fill="none" stroke={big ? NIGHT_LANE : colors.trackEmptyOnTrack} strokeWidth={LANE_WIDTH} />)}
+              {LANES.map((d) => <Path key={d} d={d} fill="none" stroke={big ? colors.nightLane : colors.trackEmptyOnTrack} strokeWidth={LANE_WIDTH} />)}
               {LANES.map((d, i) => (
                 <AnimatedPath
                   key={d} d={d} fill="none" stroke={colors.surface} strokeWidth={LANE_WIDTH} strokeDasharray={[LANE_LENGTHS[i], LANE_LENGTHS[i] * 2]}
@@ -246,7 +248,7 @@ function Stage({ prizes, sound, party, onShare, onClose }: Props) {
             <T maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.number, fontSize: nameSize, lineHeight: nameSize * 1.08, color: look.text, textAlign: 'center' }}>{prize.name}</T>
           </Animated.View>
           <Animated.View style={move.why}><T style={[styles.centered, { color: look.text }]}>{prize.why}</T></Animated.View>
-          {big && (
+          {big && prize.kind !== 'elite' && (
             <Animated.View style={[styles.tier, move.tier]}>
               <View style={styles.dots}>
                 {prize.steps.map((s, i) => <Animated.View key={s} style={[styles.dot, { width: Math.min(22, 280 / prize.steps.length - 5) }, { backgroundColor: i < prize.step ? look.text : look.lane }, i < prize.step && move.step(i)]} />)}
@@ -268,8 +270,8 @@ function Stage({ prizes, sound, party, onShare, onClose }: Props) {
             <Pressable accessibilityRole="button" onPress={onShare} style={({ pressed }) => [styles.button, { backgroundColor: look.button, borderColor: look.button }, pressed && styles.pressed]}>
               <T maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.bodyBold, color: look.buttonText }}>Compartilhar</T>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.button, { borderColor: look.text }, pressed && styles.pressed]}>
-              <T maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.bodyBold, color: look.text }}>Continuar</T>
+            <Pressable accessibilityRole="button" onPress={next?.go ?? onClose} style={({ pressed }) => [styles.button, { borderColor: look.text }, pressed && styles.pressed]}>
+              <T maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.bodyBold, color: look.text }}>{next?.label ?? 'Continuar'}</T>
             </Pressable>
           </View>
         </Animated.View>
@@ -319,6 +321,11 @@ function PrizeArt({ prize, size, line, fill, stage, shine }: { prize: Prize; siz
             <AnimatedRect x={shine.interpolate({ inputRange: [0, 1], outputRange: [-14, 60] })} y={-6} width={9} height={60} fill={colors.surface} fillOpacity={0.75} transform="skewX(-9)" />
           </G>
           <SvgText x={24} y={35} textAnchor="middle" fontFamily={fonts.number} fontSize={33} fill={colors.ink}>{prize.steps[step - 1]}</SvgText>
+        </>
+      ) : kind === 'elite' ? (
+        <>
+          <Circle cx={24} cy={24} r={23} fill={colors.ink} />
+          <Path d={CROWN} fill={colors.finish} />
         </>
       ) : CHECKS.map(({ x, y }) => (
         <G key={x}>

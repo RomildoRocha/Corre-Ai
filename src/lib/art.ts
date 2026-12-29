@@ -1,4 +1,4 @@
-import { colors, fonts, NIGHT_LANE } from '../theme';
+import { colors, fonts } from '../theme';
 import { achievements, eliteTrophies, families } from './achievements';
 import type { Shape } from './card';
 import { isEliteTrophy } from './elite';
@@ -16,7 +16,7 @@ const ENAMEL: Metal = { light: colors.trackEmptyOnTrack, mid: colors.track, dark
 const SILVER: Metal = { light: '#F3F6FC', mid: '#B9C4D8', dark: '#8C99B3', deep: '#55617C' };
 const BRONZE: Metal = { light: '#F0BE92', mid: '#CD8549', dark: '#A4602B', deep: '#6B3A15' };
 /** O lugar vazio, à espera. */
-const EMPTY: Metal = { light: colors.meadow, mid: colors.trackEmpty, dark: '#B4CBFF', deep: colors.trackSoft };
+const EMPTY: Metal = { light: colors.meadow, mid: colors.trackEmpty, dark: colors.trophyEmpty, deep: colors.trackSoft };
 const METALS = [BRONZE, SILVER, GOLD];
 export const METAL_COLORS = METALS.map((m) => m.mid);
 
@@ -24,7 +24,7 @@ export const METAL_COLORS = METALS.map((m) => m.mid);
 export type Stage = 'light' | 'track' | 'ink';
 const STANDS: Record<Stage, { front: string; side: string; block: string; ribbon: string; ribbonBack: string }> = {
   light: { front: colors.track, side: colors.trackDeep, block: colors.ink, ribbon: colors.track, ribbonBack: colors.trackDeep },
-  track: { front: colors.trackSoft, side: colors.hillFar, block: colors.ink, ribbon: colors.ink, ribbonBack: NIGHT_LANE },
+  track: { front: colors.trackSoft, side: colors.hillFar, block: colors.ink, ribbon: colors.ink, ribbonBack: colors.nightLane },
   ink: { front: colors.trackEmptyOnTrack, side: colors.track, block: colors.trackDeep, ribbon: colors.trackEmptyOnTrack, ribbonBack: colors.track },
 };
 

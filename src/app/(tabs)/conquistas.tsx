@@ -18,7 +18,7 @@ import { closest, latestAward, missing, type Latest } from '../../lib/shine';
 import { useStore } from '../../lib/store';
 import { missionXp, NO_HELPING, streakOf } from '../../lib/weekly';
 import { medalXp, totalXp, trophyXp } from '../../lib/xp';
-import { colors, fonts, NIGHT_LANE } from '../../theme';
+import { colors, fonts } from '../../theme';
 
 /** O que a estante da Elite mostra para quem ainda não entrou: os lugares vazios. */
 const NONE = {};
@@ -40,6 +40,12 @@ export default function Achievements() {
   const family = tipo ? families([...all, ...(elite ? [] : exclusive)]).find((f) => f[0].family === tipo) : undefined;
   const medal = contests.find((m) => m.id === tipo);
   const open = (next?: string) => router.setParams({ tipo: next });
+  const eliteShelf = (
+    <View style={{ gap: 10 }}>
+      <EliteShelf levels={elite ? own : NONE} onPick={open} bleed />
+      {elite === false && <T variant="soft">Só quem é da Elite ganha estes. <Link href="/elite" style={styles.inline}>Ver como entrar</Link></T>}
+    </View>
+  );
   return (
     <Screen
       title="Conquistas" back={false} tab
@@ -51,12 +57,10 @@ export default function Achievements() {
         </View>
       )}
       <LevelProgress xp={totalXp(trophies, levels, missionXp(runs, social?.missions ?? NO_HELPING, new Date()))} />
+      {elite && eliteShelf}
       <TrophyShelf levels={trophies} onPick={open} bleed />
       <MedalShelf levels={levels} onPick={open} bleed />
-      <View style={{ gap: 10 }}>
-        <EliteShelf levels={elite ? own : NONE} onPick={open} bleed />
-        {elite === false && <T variant="soft">Só quem é da Elite ganha estes. <Link href="/elite" style={styles.inline}>Ver como entrar</Link></T>}
-      </View>
+      {!elite && eliteShelf}
       <View style={{ gap: 8 }}>
         {streak > 0 && <Link href="/sequencia" style={styles.link}>{`${streak} ${streakLabel(streak)}`}</Link>}
         <T variant="soft">Toque em um troféu ou medalha para ver o que falta. Troféus contam só corridas gravadas com GPS, e medalhas, só competições com GPS em que os dois lados aceitaram.</T>
@@ -91,7 +95,7 @@ function Podium({ latest, won, of, onPick }: { latest: Latest | null; won: numbe
       {focused && !framed && <StatusBar style="light" />}
       <View style={styles.floor}>
         <Svg width="100%" height="100%" viewBox="0 0 390 178" preserveAspectRatio="none" aria-hidden>
-          <Path d="M0 2.500H390M127 0L-145 178M161 0L25 178M195 0V178M229 0L365 178M263 0L535 178" fill="none" stroke={NIGHT_LANE} strokeWidth={5} />
+          <Path d="M0 2.500H390M127 0L-145 178M161 0L25 178M195 0V178M229 0L365 178M263 0L535 178" fill="none" stroke={colors.nightLane} strokeWidth={5} />
         </Svg>
       </View>
       <View style={styles.podiumHead}>

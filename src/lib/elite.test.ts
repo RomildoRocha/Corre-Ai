@@ -16,7 +16,7 @@ it('a Elite começa junto com o Pelotão II', () => {
   const step = (invited: number) => achievements([], undefined, invited).filter((a) => a.family === 'Pelotão' && a.done).length;
   expect([step(ELITE_AT - 1), step(ELITE_AT)]).toEqual([1, 2]);
   expect([isElite(9), isElite(10)]).toEqual([false, true]);
-  expect(prizeOf('trofeu', 'Pelotão', 2)?.why).toBe('Você já trouxe 10 convidados para o Corre Aí. Agora você é da Elite.');
+  expect(prizeOf('trofeu', 'Pelotão', 2)?.why).toBe('Você já trouxe 10 convidados para o Corre Aí.');
 });
 
 it('Aurora conta quem começa entre 4h e 6h', () => {
@@ -50,7 +50,7 @@ it('entrar na Elite comemora o Pelotão, e os exclusivos só com corrida nova', 
   const before = standingNow(runs, cloud(9), null);
   const after = standingNow(runs, cloud(10), before);
   expect([before.trophies.Aurora, after.trophies.Aurora]).toEqual([undefined, 1]);
-  expect(newPrizes(before, after, true).map((p) => p.name)).toEqual(['Pelotão II']);
+  expect(newPrizes(before, after, true).map((p) => p.name)).toEqual(['Você é da Elite', 'Pelotão II']);
   const more = [...runs, ...Array.from({ length: 9 }, (_, i) => run(`2026-04-${10 + i}T05:00:00`))];
   expect(newPrizes(after, standingNow(more, cloud(10), after), true).map((p) => p.name)).toContain('Aurora II');
   // Sem internet, a Elite continua.

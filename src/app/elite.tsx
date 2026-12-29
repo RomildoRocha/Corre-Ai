@@ -18,7 +18,7 @@ const BENEFITS: { title: string; text: string; href: Href }[] = [
   { title: 'Plano de treino', text: 'Escolha uma distância ou um tempo. Toda semana, os treinos saem do que você correu de verdade.', href: '/plano' },
   { title: 'Análises avançadas', text: 'Seu ritmo mês a mês, as corridas no mesmo trajeto e a previsão para provas.', href: '/analises' },
   { title: 'Retrospectiva', text: 'O resumo do mês ou do ano em uma imagem para compartilhar.', href: '/retrospectiva' },
-  { title: 'Visual exclusivo', text: 'Outras cenas no Início, outras comemorações, fundos para as imagens e a moldura dourada na sua foto.', href: '/visual' },
+  { title: 'Visual exclusivo', text: 'Outras cores no app inteiro, outras comemorações, fundos para as imagens e a moldura dourada na sua foto.', href: '/visual' },
   { title: 'Troféus da Elite', text: 'Aurora, Crescente e Temporada, em azul e ouro. Eles não valem XP: a disputa por nível continua igual para todo mundo.', href: '/conquistas' },
 ];
 

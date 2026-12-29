@@ -4,10 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { formatKmShort } from '../lib/format';
-import type { SceneName } from '../lib/look';
 import { FLAG, onRoad, ROAD_LINE } from '../lib/road';
 import { lack } from '../lib/shine';
-import { colors, fonts } from '../theme';
+import { colors, fonts, PALETTES, THEME, type SceneName } from '../theme';
 import { Mark } from './Mark';
 import { T } from './ui';
 
@@ -19,8 +18,8 @@ type Paint = {
 };
 const PAINTS: Record<SceneName, Paint> = {
   dia: {
-    sky: colors.track, horizon: colors.trackSoft, sun: colors.finish, hills: [colors.hillFar, colors.trackEmptyOnTrack, colors.track],
-    trees: [colors.trackDeep, colors.track], road: colors.background, dashes: colors.trackSoft, pole: colors.ink,
+    sky: PALETTES.dia.track, horizon: PALETTES.dia.trackSoft, sun: PALETTES.dia.finish, hills: [PALETTES.dia.hillFar, PALETTES.dia.trackEmptyOnTrack, PALETTES.dia.track],
+    trees: [PALETTES.dia.trackDeep, PALETTES.dia.track], road: PALETTES.dia.background, dashes: PALETTES.dia.trackSoft, pole: PALETTES.dia.ink,
   },
   amanhecer: {
     sky: '#4A2C8F', horizon: '#F59A6A', sun: '#FFE08A', hills: ['#C9608C', '#97438A', '#5E2D7D'],
@@ -36,9 +35,10 @@ const PAINTS: Record<SceneName, Paint> = {
   },
 };
 
-type Props = { distanceM: number; goalM: number; framed: boolean; scene?: SceneName };
+type Props = { distanceM: number; goalM: number; framed: boolean };
 
-export function WeekScene({ distanceM, goalM, framed, scene = 'dia' }: Props) {
+export function WeekScene({ distanceM, goalM, framed }: Props) {
+  const scene = THEME;
   const insets = useSafeAreaInsets();
   const value = formatKmShort(distanceM);
   const left = goalM - distanceM;

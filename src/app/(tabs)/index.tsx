@@ -19,7 +19,6 @@ import { UpdateNotice } from '../../components/UpdateNotice';
 import { WeekScene } from '../../components/WeekScene';
 import { closestContest, metricLabel, resultText, type Competition } from '../../lib/compete';
 import { formatDuration, formatKm, formatPace, formatWhen } from '../../lib/format';
-import { useLook } from '../../lib/look';
 import { useSocial } from '../../lib/social';
 import { newestFirst, weeklyTotals } from '../../lib/stats';
 import { loadTrack } from '../../lib/storage';
@@ -31,7 +30,6 @@ import { colors } from '../../theme';
 export default function Home() {
   const { runs, goalM } = useStore();
   const { social, elite } = useSocial();
-  const { scene: chosen } = useLook(elite === true);
   const wide = useWindowDimensions().width >= 900;
   const focused = useIsFocused();
   const [now, setNow] = useState(() => new Date());
@@ -41,7 +39,7 @@ export default function Home() {
   const last = newestFirst(runs)[0];
   const contest = social && closestContest(social);
 
-  const scene = <WeekScene distanceM={week.distanceM} goalM={goalM} framed={wide} scene={chosen} />;
+  const scene = <WeekScene distanceM={week.distanceM} goalM={goalM} framed={wide} />;
 
   return (
     <Screen title="Corre Aí" back={false} tab wide={wide} hero={wide ? undefined : scene}>
