@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '../../components/Avatar';
 import { FriendPicker } from '../../components/FriendPicker';
-import { chase, inTable, LeagueName, LeagueTable, leagueTime, mySeries, pointsText, whoIs } from '../../components/League';
+import { chase, inTable, LeagueName, LeagueTable, leagueTime, mySeries, pointsText, seasonEnd, whoIs } from '../../components/League';
 import { NeedsSocial } from '../../components/NeedsSocial';
 import { Button, Check, Choices, ConfirmButton, ErrorText, Screen, T } from '../../components/ui';
 import type { Friend } from '../../lib/compete';
@@ -23,6 +23,7 @@ export default function LeagueScreen() {
       <View style={{ gap: 8 }}>
         <LeagueName name={l.name} />
         <T variant="soft">{leagueTime(l)}.</T>
+        {l.startsAt && (l.status === 'active' || l.status === 'scheduled') && <T style={{ fontFamily: fonts.bodyBold }}>{seasonEnd(l.startsAt)}</T>}
       </View>
       {running && l.members.find((m) => m.me)?.state === 'in' ? <Tables league={l} /> : <Waiting league={l} running={running} />}
       <Links league={l} />

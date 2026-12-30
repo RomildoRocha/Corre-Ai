@@ -14,6 +14,7 @@ const BEFORE: Topic[] = [
     lines: [
       'Cada temporada tem 4 semanas certas, de segunda a domingo. Todos correm quando e onde quiserem. Não há sorteio nem adversário marcado.',
       'Os pontos das 4 semanas se somam. Quando a temporada acaba, todos voltam para zero.',
+      'A tela da liga mostra o dia e a hora em que a temporada acaba, sempre no horário de Brasília.',
     ],
   },
   {

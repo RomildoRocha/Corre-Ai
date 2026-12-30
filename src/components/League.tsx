@@ -26,7 +26,11 @@ export const leagueDate = (iso: string): string => {
   const d = inBrasilia(iso);
   return `${WEEKDAYS[d.getUTCDay()]}, ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`;
 };
-const lastDay = (startsAt: string) => leagueDate(new Date(leagueEnd(startsAt).getTime() - 1).toISOString());
+/** O último minuto que vale: 23:59 do domingo, e não a meia-noite da segunda, que confunde o dia. */
+export const seasonEnd = (startsAt: string): string => {
+  const d = inBrasilia(new Date(leagueEnd(startsAt).getTime() - 1).toISOString());
+  return `A temporada acaba em: ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)} às ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+};
 
 export const pointsText = (n: number): string => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
 export const inTable = (l: League, series: Series): LeagueMember[] => l.members.filter((m) => m.state !== 'invited' && m.state !== 'next' && m.series === series);
@@ -40,7 +44,7 @@ export function leagueTime(l: League): string {
   if (!l.startsAt) return '';
   if (l.status === 'scheduled') return `Começa na ${leagueDate(l.startsAt)}`;
   if (l.status === 'closing') return `Temporada ${l.cycle} encerrada. O resultado sai depois das 9h, quando todos tiverem tempo de sincronizar`;
-  return `Temporada ${l.cycle}, semana ${leagueWeek(l.startsAt, new Date()) + 1} de ${LEAGUE_WEEKS}. Termina no ${lastDay(l.startsAt)}`;
+  return `Temporada ${l.cycle}, semana ${leagueWeek(l.startsAt, new Date()) + 1} de ${LEAGUE_WEEKS}`;
 }
 
 export function LeagueName({ name }: { name: string }) {
@@ -64,7 +68,7 @@ export function LeagueRow({ league: l }: { league: League }) {
           <TestTag />
         </View>
         <T variant="soft">
-          {mine && `Você está em ${mine.place}º${mySeries(l) ? ` na ${SERIES_NAMES[mySeries(l)]}` : ''}, com ${pointsText(mine.points)}. `}{leagueTime(l)}.
+          {mine && `Você está em ${mine.place}º${mySeries(l) ? ` na ${SERIES_NAMES[mySeries(l)]}` : ''}, com ${pointsText(mine.points)}. `}{leagueTime(l)}.{l.status === 'active' && l.startsAt ? ` ${seasonEnd(l.startsAt)}.` : ''}
         </T>
       </Pressable>
     </Link>
