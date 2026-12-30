@@ -7,6 +7,8 @@ import { Screen, T } from '../../components/ui';
 import { colors, fonts } from '../../theme';
 
 const POINTS = [['1º lugar', '5'], ['2º lugar', '3'], ['3º lugar', '2'], ['Correu, mas ficou atrás', '1'], ['Não correu', '0']];
+/** Os dias são diferentes dos pontos de propósito, para ninguém achar que cada dia vale um ponto. */
+const EXAMPLE = [['1º Beto', '6 dias', '5'], ['2º Caio', '4 dias', '3'], ['3º Ana', '3 dias', '2'], ['4º Duda', '2 dias', '1']];
 
 const BEFORE: Topic[] = [
   {
@@ -82,6 +84,20 @@ export default function HowLeaguesWork() {
           ))}
         </View>
         <T>Quem vence as três leva 15 pontos na semana.</T>
+      </View>
+      <View style={{ gap: 6 }}>
+        <T variant="heading" accessibilityRole="header">Um exemplo</T>
+        <T>Os pontos dependem da sua colocação, não de quantos quilômetros ou dias você fez. Veja a disputa de corridas de uma semana:</T>
+        <View style={styles.table}>
+          {EXAMPLE.map(([who, days, points]) => (
+            <View key={who} style={styles.row} accessible accessibilityLabel={`${who}, ${days}: ${points} ${points === '1' ? 'ponto' : 'pontos'}`}>
+              <T style={{ flex: 1 }}>{who}</T>
+              <T variant="soft">{days}</T>
+              <T variant="number" style={{ width: 44, textAlign: 'right', fontSize: 22, lineHeight: 26 }}>{points}</T>
+            </View>
+          ))}
+        </View>
+        <T>Se Beto corresse 7 dias, ganharia os mesmos 5 pontos, porque continuaria em 1º.</T>
       </View>
       <Topics list={AFTER} />
       <Link href="/competicoes" style={styles.link}>Comparar com as outras competições</Link>
