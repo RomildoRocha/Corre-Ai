@@ -70,3 +70,20 @@ export function climbsOf(heights: Height[], distanceM: number): number[] | null 
   }
   return climbs.map(Math.round);
 }
+
+/** Metros descidos no total: é a subida do mesmo caminho de cabeça para baixo. */
+export function dropOf(heights: Height[], distanceM: number): number | null {
+  const climbs = climbsOf(heights.map(([segment, at, height]): Height => [segment, at, -height]), distanceM);
+  return climbs && climbs.reduce((a, b) => a + b, 0);
+}
+
+export type Relief = { label: string; text: string };
+
+/** Como a imagem mostra o relevo: "+7m", "−7m" ou os dois. Null no plano ou sem altitude. */
+export function reliefOf(track: { climbs?: number[]; dropM?: number } | null | undefined): Relief | null {
+  const up = track?.climbs?.reduce((a, b) => a + b, 0) ?? 0;
+  const down = track?.dropM ?? 0;
+  if (up > 0 && down > 0) return { label: 'Subida e descida', text: `+${up}m −${down}m` };
+  if (up > 0) return { label: 'Subida', text: `+${up}m` };
+  return down > 0 ? { label: 'Descida', text: `−${down}m` } : null;
+}

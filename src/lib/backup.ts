@@ -26,6 +26,7 @@ export function isTrack(v: unknown): v is Track {
     typeof t === 'object' && t !== null &&
     Array.isArray(t.splits) && t.splits.every(isNumber) &&
     (t.climbs === undefined || (Array.isArray(t.climbs) && t.climbs.every(isNumber))) &&
+    (t.dropM === undefined || (isNumber(t.dropM) && t.dropM >= 0)) &&
     Array.isArray(t.segments) &&
     t.segments.every((s) => Array.isArray(s) &&
       s.every((p) => Array.isArray(p) && p.length === 3 && p.every(isNumber)))

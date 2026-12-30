@@ -29,9 +29,9 @@ it('todo modelo mostra distância, tempo, ritmo e data, dentro da imagem', () =>
   const segments: CardOptions['segments'] = [[[-22.9, -47, 0], [-22.91, -47.01, 60], [-22.9, -47.02, 120]] as never];
   for (const { value: layout } of LAYOUTS) {
     for (const format of ['feed', 'story'] as const) {
-      const text = words({ layout, format, highlight, segments, invite: 'https://x/convite/ana?c=0123456789ab' }).join('|');
-      for (const part of ['10,10', '55:00', '5:27/km', 'Passada III', 'Corre comigo', '8 de dezembro']) expect(text, layout).toContain(part);
-      for (const s of buildCard({ ...base, layout, format, highlight, segments })) {
+      const text = words({ layout, format, highlight, segments, invite: 'https://x/convite/ana?c=0123456789ab', relief: { label: 'Subida', text: '+7m' } }).join('|');
+      for (const part of ['10,10', '55:00', '5:27/km', 'Passada III', 'Corre comigo', '+7m', '8 de dezembro']) expect(text, layout).toContain(part);
+      for (const s of buildCard({ ...base, layout, format, highlight, segments, relief: { label: 'Subida', text: '+7m' } })) {
         if (s.kind === 'text') expect(s.y).toBeLessThanOrEqual(layout === 'faixa' ? FORMATS[format].height - 50 : FORMATS[format].bottom);
       }
     }

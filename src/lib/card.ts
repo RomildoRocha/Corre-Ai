@@ -2,6 +2,7 @@ import { colors, fonts } from '../theme';
 import type { Achievement } from './achievements';
 import { medalArt, trophyArt, type Stage } from './art';
 import type { Prize } from './celebrate';
+import type { Relief } from './climb';
 import { formatDuration, formatFullDate, formatKm, formatPace } from './format';
 import { projectTrack } from './geo';
 import { personalRecords } from './insights';
@@ -84,6 +85,8 @@ export type CardOptions = {
   dark?: boolean;
   highlight: Highlight | null;
   segments: TrackPoint[][] | null;
+  /** Os metros de subida e de descida, quando o GPS mediu a altitude. */
+  relief?: Relief | null;
   /** Endereço do convite, que vira QR code. */
   invite: string | null;
 };
@@ -98,6 +101,7 @@ export function buildCard(o: CardOptions): Shape[] {
   const main = dark ? colors.ink : colors.surface;
   const soft = dark ? colors.ink : colors.trackEmpty;
   const { run, highlight } = o;
+  const relief = o.relief ?? null;
   const km = formatKm(run.distanceM);
   const pace = `${formatPace(run.distanceM, run.durationS)}/km`;
   const date = formatFullDate(run.startedAt) + (run.source === 'manual' ? ', corrida manual' : '');
@@ -115,10 +119,15 @@ export function buildCard(o: CardOptions): Shape[] {
       parts: [{ text: km, size: fitted, font: fonts.number }, { text: 'km', size: fitted * 0.34, font: fonts.number, dx: fitted * 0.07 }],
     });
   };
-  const stats = (y: number) => [['Tempo', formatDuration(run.durationS)], ['Ritmo médio', pace]].forEach(([name, value], i) => {
-    label(name, MARGIN + i * 440, y - 85);
-    text(value, MARGIN + i * 440, y, 88);
+  const numbers = [['Tempo', formatDuration(run.durationS)], ['Ritmo médio', pace], ...(relief ? [[relief.label, relief.text]] : [])];
+  const fit = (value: string, size: number, room: number) => Math.min(size, room / widthOf(value));
+  const stats = (y: number) => numbers.forEach(([name, value], i) => {
+    const x = MARGIN + (relief ? [0, 275, 612][i] : i * 440);
+    label(name, x, y - 85);
+    text(value, x, y, relief ? fit(value, 88, 300) : 88);
   });
+  /** Nos modelos sem lugar para mais um número grande, o relevo fica na linha da data. */
+  const beside = (x: number, y: number, color = soft) => { if (relief) label(relief.label.includes(' ') ? relief.text : `${relief.label}: ${relief.text}`, x, y, undefined, color); };
   const badgeWidth = (h: Highlight) => 124 + Math.max(widthOf(h.title) * 60, h.detail.length * 21);
   /**
    * O ícone e, ao lado, o título e o detalhe, sobre um fundo escuro translúcido. O `y` é a base do ícone.
@@ -147,9 +156,10 @@ export function buildCard(o: CardOptions): Shape[] {
     const middle = (top + bottom) / 2 + (highlight ? 60 : 20);
     if (highlight) badge(highlight, (W - badgeWidth(highlight)) / 2, middle - 290);
     distance(W / 2, middle, 330, 780, 'middle');
-    [['Tempo', formatDuration(run.durationS)], ['Ritmo médio', pace]].forEach(([name, value], i) => {
-      label(name, W / 2 - 210 + i * 420, middle + 100, 'middle');
-      text(value, W / 2 - 210 + i * 420, middle + 190, 92, { anchor: 'middle' });
+    numbers.forEach(([name, value], i) => {
+      const x = relief ? W / 2 + (i - 1) * 320 : W / 2 - 210 + i * 420;
+      label(name, x, middle + 100, 'middle');
+      text(value, x, middle + 190, relief ? fit(value, 92, 290) : 92, { anchor: 'middle' });
     });
     label(date, W / 2, middle + 285, 'middle');
   };
@@ -225,6 +235,10 @@ export function buildCard(o: CardOptions): Shape[] {
       distance(MARGIN + 46, bottom - 470, 220, 560);
       label('Tempo', MARGIN + 50, bottom - 380);
       text(formatDuration(run.durationS), MARGIN + 50, bottom - 265, 130);
+      if (relief) {
+        label(relief.label, 620, bottom - 380);
+        text(relief.text, 620, bottom - 265, fit(relief.text, 130, RIGHT - 620));
+      }
       label('Ritmo médio', MARGIN + 50, bottom - 190);
       text(pace, MARGIN + 50, bottom - 75, 130);
       label(date, MARGIN + 50, bottom);
@@ -238,6 +252,10 @@ export function buildCard(o: CardOptions): Shape[] {
       distance(MARGIN - 4, y + 210, 190, 640, undefined, colors.surface);
       out.push({ kind: 'rect', x: 0, y: y + 250, w: 700, h: 160, fill: colors.surface });
       onPanel('Tempo', formatDuration(run.durationS), MARGIN, y + 385, 88);
+      if (relief) {
+        label(relief.label, 400, y + 297, undefined, colors.inkSoft);
+        text(relief.text, 400, y + 385, fit(relief.text, 88, 280), { color: colors.ink });
+      }
       out.push({ kind: 'rect', x: 0, y: y + 410, w: 580, h: 160, fill: colors.finish });
       label('Ritmo médio', MARGIN, y + 457, undefined, colors.ink);
       text(pace, MARGIN, y + 545, 88, { color: colors.ink });
@@ -245,35 +263,46 @@ export function buildCard(o: CardOptions): Shape[] {
       break;
     }
     case 'placar': {
-      const y = panel(390);
+      const more = relief ? 140 : 0;
+      const y = panel(390 + more);
       if (highlight) badge(highlight, 60, y - 40);
       label('Distância', 94, y + 72, undefined, colors.inkSoft);
-      distance(88, y + 290, 250, 400, undefined, colors.ink);
-      out.push({ kind: 'rect', x: 610, y: y + 44, w: 3, h: 250, fill: colors.line });
+      distance(88, y + 290 + more / 2, 250, 400, undefined, colors.ink);
+      out.push({ kind: 'rect', x: 610, y: y + 44, w: 3, h: 250 + more, fill: colors.line });
       onPanel('Tempo', formatDuration(run.durationS), 660, y + 150, 92);
       onPanel('Ritmo médio', pace, 660, y + 290, 92);
-      label(date, 94, y + 354, undefined, colors.inkSoft);
+      if (relief) {
+        label(relief.label, 660, y + 338, undefined, colors.inkSoft);
+        text(relief.text, 660, y + 430, fit(relief.text, 92, 330), { color: colors.ink });
+      }
+      label(date, 94, y + 354 + more, undefined, colors.inkSoft);
       break;
     }
     case 'ficha': {
-      const y = panel(480);
+      const more = relief ? 145 : 0;
+      const y = panel(480 + more);
       if (highlight) badge(highlight, 60, y - 40);
-      route(94, y + 44, 380, 330, 10, colors.track);
+      route(94, y + 44, 380, 330 + more, 10, colors.track);
       distance(536, y + 175, 170, 400, undefined, colors.ink);
       onPanel('Tempo', formatDuration(run.durationS), 540, y + 362, 76);
       onPanel('Ritmo médio', pace, 770, y + 362, 76);
-      label(date, 94, y + 440, undefined, colors.inkSoft);
+      if (relief) {
+        label(relief.label, 540, y + 430, undefined, colors.inkSoft);
+        text(relief.text, 540, y + 506, fit(relief.text, 76, 450), { color: colors.ink });
+      }
+      label(date, 94, y + 440 + more, undefined, colors.inkSoft);
       break;
     }
     case 'peito': {
       // O número que o corredor prende na camiseta, com os quatro furos dos alfinetes.
-      const y = panel(560);
+      const y = panel(relief ? 625 : 560);
       if (highlight) badge(highlight, 60, y - 40);
       out.push({ kind: 'path', d: `M44 ${y + 118}V${y + 36}a36 36 0 0 1 36-36H1000a36 36 0 0 1 36 36V${y + 118}z`, fill: colors.finish });
       for (const [x, at] of [[94, y + 50], [W - 94, y + 50], [94, bottom - 50], [W - 94, bottom - 50]]) out.push({ kind: 'circle', x, y: at, r: 15, fill: colors.ink });
       text('Elite', W / 2, y + 82, 66, { color: colors.ink, anchor: 'middle' });
       distance(W / 2, y + 355, 270, 720, 'middle', colors.ink);
       [['Tempo', formatDuration(run.durationS)], ['Ritmo médio', pace]].forEach(([name, value], i) => text(`${name}: ${value}`, W / 2 - 200 + i * 400, y + 445, 52, { color: colors.ink, anchor: 'middle' }));
+      if (relief) text(`${relief.label}: ${relief.text}`, W / 2, y + 515, 52, { color: colors.ink, anchor: 'middle' });
       label(date, W / 2, bottom - 38, 'middle', colors.inkSoft);
       break;
     }
@@ -282,12 +311,14 @@ export function buildCard(o: CardOptions): Shape[] {
       distance(MARGIN - 4, bottom - 75, 170, 370, undefined, colors.ink);
       onPanel('Tempo', formatDuration(run.durationS), 540, bottom - 75, 76);
       onPanel('Ritmo médio', pace, 770, bottom - 75, 76);
+      beside(770, bottom, colors.inkSoft);
       label(date, MARGIN, bottom, undefined, colors.inkSoft);
       break;
     case 'discreto':
       if (highlight) badge(highlight, MARGIN, bottom - 220);
       out.push({ kind: 'rect', x: MARGIN, y: bottom - 180, w: 96, h: 12, fill: colors.finish });
       [`${km} km`, formatDuration(run.durationS), pace].forEach((value, i) => text(value, [MARGIN, 440, 740][i], bottom - 70, 88));
+      beside(740, bottom);
       label(date, MARGIN, bottom);
       break;
     case 'destaque': {
@@ -302,6 +333,7 @@ export function buildCard(o: CardOptions): Shape[] {
         label(name, 224 + i * 316, y - 85, 'middle');
         text(value, 224 + i * 316, y, 80, { anchor: 'middle' });
       });
+      if (relief) label(`${relief.label}: ${relief.text}`, W / 2, y - 165, 'middle');
       label(date, W / 2, bottom, 'middle');
       break;
     }
@@ -318,6 +350,7 @@ export function buildCard(o: CardOptions): Shape[] {
         text(value, x, y + 170, 88, { color: colors.surface });
       });
       label(date, MARGIN, y + 250, undefined, colors.trackEmpty);
+      beside(740, y + 250, colors.trackEmpty);
     }
   }
   return out;
@@ -466,6 +499,9 @@ const shade = (H: number, strength: number): Shape[] => [
   { kind: 'gradient', y: 0, h: H * 0.32, stops: [{ at: 0, color: colors.ink, opacity: 0.6 }, { at: 1, color: colors.ink, opacity: 0 }] },
   { kind: 'gradient', y: H * 0.35, h: H * 0.65, stops: [{ at: 0, color: colors.ink, opacity: 0 }, { at: 0.55, color: colors.ink, opacity: 0.6 * strength }, { at: 1, color: colors.ink, opacity: 0.8 * strength }] },
 ];
+
+/** Só a cena, para a amostra de escolher o fundo. */
+export const backgroundOf = (kind: Background, format: Format): Shape[] => background(kind, format, 0);
 
 function background(kind: Background, format: Format, strength: number): Shape[] {
   const { height: H } = FORMATS[format];

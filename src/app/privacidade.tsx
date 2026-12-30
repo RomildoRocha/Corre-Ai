@@ -16,7 +16,7 @@ const PRIVACY: Section[] = [
   {
     title: 'O que vai para a nuvem',
     lines: [
-      'A nuvem vem ligada: o app envia sozinho e guardamos suas corridas, trajetos do GPS, metros de subida, anotações e meta semanal. Na tela Início ou em Ajustes, você pode escolher guardar só neste aparelho.',
+      'A nuvem vem ligada: o app envia sozinho e guardamos suas corridas, trajetos do GPS, metros de subida e descida, anotações e meta semanal. Na tela Início ou em Ajustes, você pode escolher guardar só neste aparelho.',
       'Se você criar um perfil, guardamos também nome, @, cidade e estado (se preencher), amizades, competições, ligas, bloqueios, denúncias e, se você entrou por um convite, quem convidou.',
       'Se você colocar uma foto de perfil, guardamos uma cópia pequena dela, sem o local onde foi feita. Ela é apagada quando você remove a foto ou apaga o perfil.',
       'O resultado das competições que valem medalha continua guardado mesmo que a competição seja apagada.',

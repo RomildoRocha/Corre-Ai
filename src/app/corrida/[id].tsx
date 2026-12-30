@@ -98,6 +98,7 @@ export default function RunDetail() {
         <Stat label="Ritmo médio" value={formatPace(run.distanceM, run.durationS)} unit="/km" />
         <Stat label="Velocidade" value={(run.distanceM / run.durationS * 3.6).toFixed(1).replace('.', ',')} unit="km/h" />
         {climbs && <Stat label="Subida" value={String(climbs.reduce((a, b) => a + b, 0))} unit="m" />}
+        {track?.dropM !== undefined && <Stat label="Descida" value={String(track.dropM)} unit="m" />}
         {run.stoppedS ? <Stat label="Tempo parado" value={formatDuration(run.stoppedS)} /> : null}
       </View>
       {medals.length > 0 && (
@@ -136,14 +137,14 @@ export default function RunDetail() {
               Nos últimos {Math.round(restM / 10) * 10} metros, o ritmo foi {formatPace(restM, restS)}/km{restClimb > 0 ? `, com ${restClimb} m de subida` : ''}.
             </T>
           )}
-          {climbs && <T variant="soft">A subida é aproximada: o GPS do celular mede a altitude com menos precisão do que a distância.</T>}
+          {climbs && <T variant="soft">{track?.dropM === undefined ? 'A subida é aproximada' : 'A subida e a descida são aproximadas'}: o GPS do celular mede a altitude com menos precisão do que a distância.</T>}
         </View>
       )}
       <RunComparison run={run} runs={runs} />
       <Predictions run={run} />
       <ErrorText>{error}</ErrorText>
       <View style={{ gap: 12 }}>
-        {photo.cover && <Button kind="secondary" label="Tirar foto de capa" disabled={photo.busy} onPress={() => void photo.remove()} />}
+        {photo.cover && <Button kind="secondary" label="Remover foto de capa" disabled={photo.busy} onPress={() => void photo.remove()} />}
         <T variant="soft">A foto de capa fica só neste aparelho e vira o fundo quando você compartilha a corrida.</T>
         <Button kind="secondary" label={run.note === '' ? 'Escrever uma anotação' : 'Editar anotação'} onPress={() => setEditing(true)} />
         <ConfirmButton

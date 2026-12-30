@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { climbsOf, type Height } from './climb';
+import { climbsOf, dropOf, reliefOf, type Height } from './climb';
 
 /** O erro do GPS: deriva devagar e treme a cada leitura. Sempre o mesmo, para o teste não variar. */
 const noise = (seed: number) => {
@@ -38,4 +38,17 @@ it('sem altitude suficiente não inventa, e a diferença entre dois trechos não
   expect(climbsOf([], 2000)).toBeNull();
   expect(climbsOf(flat.slice(0, 200), 2000)).toBeNull();
   expect(climbsOf(flat.map(([, m, h]): Height => (m < 1000 ? [0, m, h] : [1, m, h + 80])), 2000)).toEqual([0, 0, 0]);
+});
+
+it('mede a descida e escreve o relevo com sinal', () => {
+  const down = dropOf(path(2, (m) => -m * 0.03), 2000);
+  expect(down).toBeGreaterThan(54);
+  expect(dropOf(path(2, (m) => m * 0.03), 2000)).toBe(0);
+  expect(dropOf([], 2000)).toBeNull();
+  // Corridas antigas só guardaram a subida.
+  expect(reliefOf({ climbs: [3, 4] })?.text).toBe('+7m');
+  expect(reliefOf({ climbs: [0, 0], dropM: 7 })).toEqual({ label: 'Descida', text: '−7m' });
+  expect(reliefOf({ climbs: [3, 4], dropM: 5 })?.text).toBe('+7m −5m');
+  expect(reliefOf({ climbs: [0], dropM: 0 })).toBeNull();
+  expect(reliefOf(null)).toBeNull();
 });

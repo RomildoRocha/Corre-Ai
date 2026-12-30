@@ -110,7 +110,7 @@ async function handleTrack(req: Request, id: string, key: string, query: Query):
     if (!isTrack(track)) return fail(400, 'invalid_body');
     const { rows } = await query(
       'UPDATE sync_runs SET track = $3::text::jsonb WHERE key_hash = $1 AND id = $2 AND NOT deleted RETURNING id',
-      [key, id, JSON.stringify({ segments: track.segments, splits: track.splits, climbs: track.climbs })],
+      [key, id, JSON.stringify({ segments: track.segments, splits: track.splits, climbs: track.climbs, dropM: track.dropM })],
     );
     return rows.length > 0 ? Response.json({ ok: true }) : fail(404, 'unknown_run');
   }

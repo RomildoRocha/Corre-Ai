@@ -24,4 +24,6 @@ export type Track = {
   splits: number[];
   /** Metros subidos em cada quilômetro; o último item é o pedaço final. Só quando o GPS informa a altitude. */
   climbs?: number[];
+  /** Metros descidos no total. As corridas de antes da versão 1.7.0 não têm. */
+  dropM?: number;
 };
