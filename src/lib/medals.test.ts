@@ -10,7 +10,7 @@ const levels = (results: Result[]) => Object.fromEntries(medals(results).map((m)
 
 it('dá bronze, prata e ouro à competição que trouxe cada um', () => {
   const ten = Array.from({ length: 10 }, (_, i) => result(i + 1)).reverse();
-  expect(levels(ten)).toEqual({ duelos: 2, seguidas: 3, revanche: 0, grupos: 0, podio: 0, presenca: 1 });
+  expect(levels(ten)).toEqual({ duelos: 2, seguidas: 3, revanche: 0, grupos: 0, liga: 0, podio: 0, presenca: 1 });
   expect(medalsFrom(ten, 'c5')).toEqual(['Vitórias seguidas (prata)', 'Presença (bronze)']);
   expect(medalsFrom(ten, 'c10')).toEqual(['Duelos vencidos (prata)', 'Vitórias seguidas (ouro)']);
   expect(earnedCount(medals([]))).toBe(0);

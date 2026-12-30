@@ -1,8 +1,9 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CompetitionOptions, DEFAULT_RULES } from '../../components/CompetitionOptions';
+import { FriendPicker } from '../../components/FriendPicker';
 import { NeedsSocial } from '../../components/NeedsSocial';
 import { Button, ErrorText, Field, Screen, T } from '../../components/ui';
 import { MAX_GROUP_FRIENDS, startOfToday } from '../../lib/compete';
@@ -29,28 +30,15 @@ export default function NewGroup() {
 
   return (
     <Screen title="Competição em grupo">
-      <T variant="title" accessibilityRole="header">Competição em grupo</T>
+      <View style={{ gap: 4 }}>
+        <T variant="title" accessibilityRole="header">Competição em grupo</T>
+        <T variant="soft">Um desafio rápido: começa hoje, vale uma regra só e acaba quando o prazo termina.</T>
+        <Link href="/competicoes" style={{ color: colors.track, fontFamily: fonts.bodyBold, paddingVertical: 8 }}>Qual competição escolher?</Link>
+      </View>
       <Field label="Nome do grupo" value={name} onChangeText={setName} maxLength={40} placeholder="Corrida de domingo" />
       <View>
         <T variant="heading" style={{ paddingBottom: 6 }}>Quem vai participar?</T>
-        {social.friends.length === 0 && <T variant="soft">Você ainda não tem amigos aqui. Adicione alguém primeiro.</T>}
-        {social.friends.map((f) => {
-          const checked = picked.includes(f.handle);
-          return (
-            <Pressable
-              key={f.handle} accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked} accessibilityLabel={f.name}
-              onPress={() => setPicked(checked ? picked.filter((h) => h !== f.handle) : [...picked, f.handle])}
-              style={styles.friend}>
-              <View style={[styles.box, checked && styles.boxOn]}>
-                {checked && <T style={styles.check}>✓</T>}
-              </View>
-              <View style={{ flex: 1 }}>
-                <T>{f.name}</T>
-                <T variant="soft">@{f.handle}</T>
-              </View>
-            </Pressable>
-          );
-        })}
+        <FriendPicker friends={social.friends} picked={picked} onChange={setPicked} />
       </View>
       <CompetitionOptions rules={rules} onChange={setRules} group />
       <ErrorText>{error}</ErrorText>
@@ -63,13 +51,3 @@ export default function NewGroup() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  friend: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.line },
-  box: {
-    width: 28, height: 28, borderRadius: 6, borderWidth: 2, borderColor: colors.inkSoft, backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  boxOn: { backgroundColor: colors.track, borderColor: colors.track },
-  check: { color: colors.surface, fontFamily: fonts.bodyBold, lineHeight: 22 },
-});

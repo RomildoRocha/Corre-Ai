@@ -5,7 +5,7 @@ import type { Prize } from './celebrate';
 import { formatDuration, formatFullDate, formatKm, formatPace } from './format';
 import { projectTrack } from './geo';
 import { personalRecords } from './insights';
-import { checkPath, CHECKS, CROWN, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
+import { checkPath, CHECKS, CLIMB, CROWN, CUP, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from './mark';
 import { qrPath } from './qr';
 import type { Recap } from './recap';
 import type { Run, TrackPoint } from './types';
@@ -57,8 +57,8 @@ export type Highlight = {
   medal?: { id: string; step: number };
   /** Os três certos das missões da semana. */
   checks?: boolean;
-  /** A coroa de quem entrou na Elite. */
-  crown?: boolean;
+  /** Um desenho sobre um disco: a coroa da Elite, a taça da liga ou a seta de quem subiu. */
+  emblem?: string;
 };
 
 /** O que esta corrida tem de especial: troféus novos e recordes que ainda são dela. */
@@ -383,16 +383,47 @@ export function buildPrizeCard(prize: Prize, format: Format): Shape[] {
   mark(out, MARGIN, top - 20, 70, line);
   out.push({ kind: 'text', x: MARGIN + 88, y: top + 36, color: line, parts: [{ text: 'Corre Aí', size: 64, font: fonts.number }] });
   const label = prize.steps[prize.step - 1];
-  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { trophy: prize } : prize.kind === 'nivel' ? { number: label } : prize.kind === 'missoes' ? { checks: true } : prize.kind === 'elite' ? { crown: true } : { medal: prize };
+  const award: Partial<Highlight> = prize.kind === 'trofeu' ? { trophy: prize } : prize.kind === 'nivel' ? { number: label } : prize.kind === 'missoes' ? { checks: true } : prize.kind === 'elite' ? { emblem: CROWN } : prize.kind === 'liga' ? { emblem: prize.id === 'campeao' ? CUP : CLIMB } : { medal: prize };
   // Ouro sobre o amarelo não aparece: no maior nível, a peça vem diante de um disco escuro.
   const piece = prize.kind === 'trofeu' || prize.kind === 'medalha';
   if (gold && piece) out.push({ kind: 'circle', x: W / 2, y: middle - 205, r: 285, fill: colors.ink });
   const size = piece ? 480 : 460;
   drawAward(out, { id: prize.id, title: prize.name, detail: prize.why, ...award }, W / 2 - size / 2, middle - (piece ? 445 : 400), size, line, gold, gold || prize.size === 'grande' ? 'ink' : 'track');
   // A frase da medalha tem duas partes.
-  const lines = prize.kind === 'medalha' || prize.kind === 'elite' ? prize.why.split(/(?<=\.) /) : [prize.why];
+  const lines = ['medalha', 'elite', 'liga'].includes(prize.kind) ? prize.why.split(/(?<=\.) /) : [prize.why];
   out.push({ kind: 'text', x: W / 2, y: middle + 240, color: line, anchor: 'middle', parts: [{ text: prize.name, size: Math.min(160, 900 / widthOf(prize.name)), font: fonts.number }] });
   lines.forEach((text, i) => out.push({ kind: 'text', x: W / 2, y: middle + 330 + i * 64, color: line, anchor: 'middle', parts: [{ text, size: 48, font: fonts.bodyMedium }] }));
+  return out;
+}
+
+export type TableRow = { place: number; name: string; points: number; distanceM: number; elite: boolean };
+
+/** A tabela de uma liga, para mostrar fora do app. */
+export function buildTableCard(o: { title: string; detail: string; rows: TableRow[]; format: Format }): Shape[] {
+  const { height: H, top, bottom } = FORMATS[o.format];
+  const out = background('pista', o.format, 1);
+  const text = (value: string, x: number, y: number, size: number, color: string, anchor?: 'middle' | 'end', font = fonts.number) =>
+    out.push({ kind: 'text', x, y, color, anchor, parts: [{ text: value, size, font }] });
+  out.push({ kind: 'rect', x: 0, y: 0, w: W, h: H, fill: colors.ink, opacity: 0.35 });
+  mark(out, MARGIN, top - 10, 60, colors.surface);
+  text('Corre Aí', MARGIN + 76, top + 38, 54, colors.surface);
+  text(o.title, MARGIN, top + 170, Math.min(104, (RIGHT - MARGIN) / widthOf(o.title)), colors.surface);
+  text(o.detail, MARGIN, top + 232, 38, colors.trackEmpty, undefined, fonts.bodyMedium);
+  const from = top + 270;
+  const step = Math.min(104, (bottom - from) / o.rows.length);
+  o.rows.forEach((r, i) => {
+    const y = from + i * step;
+    const base = y + step / 2 + 10;
+    const color = r.elite ? colors.surface : colors.ink;
+    out.push({ kind: 'rect', x: MARGIN - 24, y, w: RIGHT - MARGIN + 48, h: step - 10, r: 18, fill: r.elite ? colors.ink : colors.surface });
+    text(`${r.place}`, MARGIN + 30, base, 50, color, 'middle');
+    const room = 480;
+    const size = Math.min(46, room / widthOf(r.name));
+    text(r.name, MARGIN + 90, base, size, color);
+    if (r.elite) out.push({ kind: 'path', d: CROWN, x: MARGIN + 100 + widthOf(r.name) * size, y: base - 46, scale: 1.2, fill: colors.finish });
+    text(`${formatKm(r.distanceM, 1)} km`, MARGIN + 720, base, 38, color, 'end', fonts.bodyMedium);
+    text(`${r.points} ${r.points === 1 ? 'pt' : 'pts'}`, RIGHT, base, 50, color, 'end');
+  });
   return out;
 }
 
@@ -415,9 +446,10 @@ function drawAward(out: Shape[], h: Highlight, x: number, y: number, size: numbe
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.46, fill: line });
     out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.41, fill: disc });
     out.push({ kind: 'text', x: x + size / 2, y: y + size * 0.72, color: colors.ink, anchor: 'middle', parts: [{ text: h.number, size: size * 0.65, font: fonts.number }] });
-  } else if (h.crown) {
-    out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.48, fill: colors.ink });
-    out.push({ kind: 'path', d: CROWN, ...at, fill: colors.finish });
+  } else if (h.emblem) {
+    const night = line === colors.surface && !onGold;
+    out.push({ kind: 'circle', x: x + size / 2, y: y + size / 2, r: size * 0.48, fill: night ? colors.finish : colors.ink });
+    out.push({ kind: 'path', d: h.emblem, ...at, fill: night ? colors.ink : colors.finish });
   } else if (h.checks) {
     for (const c of CHECKS) {
       out.push({ kind: 'circle', x: x + c.x * at.scale, y: y + c.y * at.scale, r: 7.6 * at.scale, fill: line });

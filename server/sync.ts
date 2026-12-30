@@ -1,6 +1,7 @@
 import { isRun, isTrack } from '../src/lib/backup';
 import { mergeRecords, type Goal, type RunRecord, type SyncResponse } from '../src/lib/records';
 import { accountKey, fail, readJson, type Query } from './http';
+import { closeAccount } from './leagues';
 
 const MAX_RECORDS = 10_000;
 
@@ -35,6 +36,7 @@ export async function handleSync(req: Request, trackId: string | undefined, quer
   if (trackId !== undefined) return handleTrack(req, trackId, key, query);
 
   if (req.method === 'DELETE') {
+    await closeAccount(key, query, new Date());
     await query('DELETE FROM sync_accounts WHERE key_hash = $1', [key]);
     return Response.json({ ok: true });
   }

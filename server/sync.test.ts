@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 
 import { formatCode, mergeRecords, nextVersion, normalizeCode, type RunRecord, type SyncResponse } from '../src/lib/records';
@@ -11,7 +11,8 @@ const CODE = 'ABCD1234EFGH5678JKMN';
 const OTHER = 'ZZZZ1234EFGH5678JKMN';
 
 beforeAll(async () => {
-  for (const name of ['20261227150000_create_sync', '20261229010000_google']) await db.exec(readFileSync(`netlify/database/migrations/${name}.sql`, 'utf8'));
+  const dir = 'netlify/database/migrations/';
+  for (const file of readdirSync(dir).sort()) await db.exec(readFileSync(dir + file, 'utf8'));
 }, 30000);
 beforeEach(async () => { await db.exec('DELETE FROM sync_accounts'); });
 

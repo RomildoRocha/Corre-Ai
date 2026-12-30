@@ -1,3 +1,4 @@
+import type { League, Opinion } from './league';
 import type { Result } from './medals';
 import type { Receipt, SupportPage } from './support';
 import type { Helping } from './weekly';
@@ -93,6 +94,7 @@ export type Social = {
   outgoing: Person[];
   competitions: Competition[];
   groups: Group[];
+  leagues: League[];
   /** Resultados que valem medalha. */
   results: Result[];
   blocked: Person[];
@@ -124,7 +126,7 @@ export type Social = {
 export type PersonProfile = { person: Person; trophies: Record<string, number>; medals: Record<string, number> };
 
 export type EliteGrant = { handle: string; name: string; until: string };
-export type Administration = { support: SupportPage | null; receipts: Receipt[]; elite: EliteGrant[] };
+export type Administration = { support: SupportPage | null; receipts: Receipt[]; elite: EliteGrant[]; opinions: Opinion[] };
 
 export type SocialAction =
   | { action: 'state' }
@@ -152,6 +154,15 @@ export type SocialAction =
   | { action: 'createGroup'; name: string; handles: readonly string[]; metric: Metric; days: number; gpsOnly: boolean; startsAt: string }
   | { action: 'answerGroup'; id: string; accept: boolean }
   | { action: 'leaveGroup'; id: string }
+  | { action: 'createLeague'; name: string; size: number; handles: readonly string[] }
+  | { action: 'inviteLeague'; id: string; handles: readonly string[] }
+  | { action: 'answerLeague'; id: string; accept: boolean }
+  | { action: 'resizeLeague'; id: string; size: number }
+  /** Com a temporada em andamento, vale no fim dela. `stay` desiste de sair; `now` para de mostrar os dados na hora. */
+  | { action: 'leaveLeague'; id: string; stay?: boolean; now?: boolean }
+  | { action: 'muteLeague'; id: string; muted: boolean }
+  | { action: 'sendOpinion'; text: string }
+  | { action: 'removeOpinion'; id: string }
   | { action: 'block'; handle: string }
   | { action: 'unblock'; handle: string }
   | { action: 'report'; handle: string; reason: ReportReason; details: string; block: boolean }

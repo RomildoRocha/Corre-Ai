@@ -5,6 +5,7 @@ import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '../../components/Avatar';
 import { CompetitionRow } from '../../components/Competition';
 import { RecentRuns, RunningNow } from '../../components/Feed';
+import { LeagueInvite, LeagueRow } from '../../components/League';
 import { GroupRow } from '../../components/Group';
 import { ProfileForm } from '../../components/ProfileForm';
 import { LevelTag } from '../../components/Level';
@@ -13,7 +14,7 @@ import { SafetyLink } from '../../components/SafetyLink';
 import { Button, ErrorText, Screen, T } from '../../components/ui';
 import { durationLabel, metricLabel, startOfToday, type Social } from '../../lib/compete';
 import { formatKm, formatPeriod } from '../../lib/format';
-import { groupInvites, invitesFor, useAction, useSocial } from '../../lib/social';
+import { groupInvites, invitesFor, leagueInvites, useAction, useSocial } from '../../lib/social';
 import { useStore } from '../../lib/store';
 import { colors, fonts } from '../../theme';
 
@@ -71,6 +72,9 @@ function FriendsHome({ social }: { social: Social }) {
   const answer = useAction();
   const invites = invitesFor(social);
   const groupInvitations = groupInvites(social);
+  const leagueInvitations = leagueInvites(social);
+  const leagues = social.leagues.filter((l) => l.status !== 'invited');
+  const { elite } = useSocial();
   const groups = social.groups.filter((g) => g.status !== 'invited');
   const others = social.competitions.filter((c) => !invites.includes(c));
 
@@ -88,7 +92,7 @@ function FriendsHome({ social }: { social: Social }) {
         </Link>
       )}
 
-      {(invites.length + groupInvitations.length > 0 || social.incoming.length > 0) && (
+      {(invites.length + groupInvitations.length + leagueInvitations.length > 0 || social.incoming.length > 0) && (
         <View style={{ gap: 16 }}>
           {invites.map((c) => (
             <View key={c.id} style={styles.invite}>
@@ -112,6 +116,7 @@ function FriendsHome({ social }: { social: Social }) {
               <Answer busy={answer.busy} onAnswer={(accept) => answer.run({ action: 'answerGroup', id: g.id, accept })} />
             </View>
           ))}
+          {leagueInvitations.map((l) => <LeagueInvite key={l.id} league={l} />)}
           {social.incoming.map((p) => (
             <View key={p.handle} style={styles.invite}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -134,13 +139,18 @@ function FriendsHome({ social }: { social: Social }) {
       <RunningNow running={social.running} />
       <RecentRuns social={social} />
 
-      {social.friends.length > 0 && (
+      {(social.friends.length > 0 || leagues.length > 0) && (
         <View>
           <T variant="heading" style={styles.heading}>Competições</T>
+          {leagues.map((l) => <LeagueRow key={l.id} league={l} />)}
           {groups.map((g) => <GroupRow key={g.id} group={g} />)}
           {others.map((c) => <CompetitionRow key={c.id} competition={c} />)}
-          {others.length + groups.length === 0 && <T variant="soft">Nenhuma ainda. Abra um amigo na lista abaixo para competir com ele, ou crie um grupo.</T>}
-          <View style={{ paddingTop: 12 }}><Button kind="secondary" label="Criar competição em grupo" onPress={() => router.push('/grupo/novo')} /></View>
+          {others.length + groups.length + leagues.length === 0 && <T variant="soft">Nenhuma ainda. Abra um amigo na lista abaixo para competir com ele, ou crie {elite ? 'um grupo ou uma liga' : 'um grupo'}.</T>}
+          <View style={{ paddingTop: 12, gap: 12 }}>
+            <Button kind="secondary" label="Criar competição em grupo" onPress={() => router.push('/grupo/novo')} />
+            {elite && <Button kind="secondary" label="Criar uma liga" onPress={() => router.push('/liga/nova')} />}
+            <Link href="/competicoes" style={styles.link}>Qual competição escolher?</Link>
+          </View>
         </View>
       )}
 

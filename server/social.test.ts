@@ -489,7 +489,7 @@ it('o perfil mostra os níveis a quem pode encontrar a pessoa, e só os níveis'
   const seen = await open(ANA, 'bia');
   expect(seen.body.person).toEqual({ handle: 'bia', name: 'BIA', xp: 5 });
   expect(seen.body.trophies).toMatchObject({ Passada: 2, 'Fôlego': 0, Estrada: 0, Largada: 1 });
-  expect(Object.values(seen.body.medals)).toEqual([0, 0, 0, 0, 0, 0]);
+  expect(Object.values(seen.body.medals)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   expect(JSON.stringify(seen.body)).not.toMatch(/2026|segredo|6000/);
   await addRun(BIA, 'c', '2026-12-20T10:00:00Z', 5000, 1700, 'gps');
   expect((await open(ANA, 'bia')).body.trophies['Fôlego']).toBe(1);
@@ -646,7 +646,7 @@ it('só quem administra dá Elite pelo @, com prazo, e cuida da página de apoio
   const admin = async () => (await (await call(CAIO, { action: 'administration' } as unknown as SocialAction)).json()) as Administration;
   expect((await admin()).elite.map((g) => g.handle)).toEqual(['ana']);
   await ok(CAIO, { action: 'grantElite', handle: 'ana', months: 0 });
-  expect(await admin()).toEqual({ support: null, receipts: [], elite: [] });
+  expect(await admin()).toEqual({ support: null, receipts: [], elite: [], opinions: [] });
   expect((await ok(BIA, { action: 'state' })).friends[0].elite).toBeUndefined();
 
   // Fechada, só quem administra vê.

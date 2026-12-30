@@ -91,6 +91,14 @@ const SYMBOLS = {
     parts: [{ d: 'M5 41L2 12l12 10L24 5l10 17 12-10-3 29z' }],
     marks: [{ d: 'M6 34h36', width: 3.5 }, { d: 'M21 26a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z' }],
   },
+  taca: {
+    foot: 43,
+    parts: [
+      { d: 'M12 6H2v6c0 7 4 11 11 11v-4c-4 0-7-2-7-7v-2h6z' }, { d: 'M36 6h10v6c0 7-4 11-11 11v-4c4 0 7-2 7-7v-2h-6z' },
+      { d: 'M21 28h6v8h8v7H13v-7h8z' }, { d: 'M11 3h26v13c0 9-5 14-13 14S11 25 11 16z' },
+    ],
+    marks: [{ d: 'M24 8l2.200 4.600 5 .6-3.700 3.400 1 5L24 19.200l-4.500 2.400 1-5-3.700-3.400 5-.6z' }],
+  },
   podio: {
     foot: 45,
     parts: [{ d: 'M16 13h16v32H16zM1 24h14v21H1zM33 30h14v15H33z' }, { d: 'M24 0l2 5 5 .5-4 3 1.5 4.5L24 10l-4.5 3L21 8.5l-4-3 5-.5z' }],
@@ -124,7 +132,7 @@ const SYMBOL_OF: Record<string, Symbol> = {
   Passada: SYMBOLS.tenis, Fôlego: SYMBOLS.coracao, Estrada: SYMBOLS.estrada, Constância: SYMBOLS.calendario,
   Rodagem: SYMBOLS.painel, Largada: SYMBOLS.bandeira, Flecha: SYMBOLS.raio, Pelotão: SYMBOLS.grupo,
   Aurora: SYMBOLS.sol, Crescente: SYMBOLS.degraus, Temporada: SYMBOLS.ampulheta,
-  duelos: SYMBOLS.bastoes, seguidas: SYMBOLS.chama, revanche: SYMBOLS.volta, grupos: SYMBOLS.coroa, podio: SYMBOLS.podio, presenca: SYMBOLS.passo,
+  duelos: SYMBOLS.bastoes, seguidas: SYMBOLS.chama, revanche: SYMBOLS.volta, grupos: SYMBOLS.coroa, liga: SYMBOLS.taca, podio: SYMBOLS.podio, presenca: SYMBOLS.passo,
 };
 const symbolOf = (id: string): Symbol => SYMBOL_OF[id] ?? SYMBOLS.estrela;
 export const hasSymbol = (id: string): boolean => id in SYMBOL_OF;

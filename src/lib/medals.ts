@@ -3,6 +3,8 @@ export type Result = {
   contestId: string;
   /** Entre duas pessoas; as outras são em grupo. */
   duel: boolean;
+  /** Uma temporada de uma liga. */
+  league?: boolean;
   outcome: 'won' | 'tied' | 'lost';
   /** Null se não pontuei. */
   place: number | null;
@@ -49,9 +51,10 @@ export function medals(results: Result[]): Medal[] {
       (r) => (r.duel ? (streak = r.outcome === 'won' ? streak + 1 : 0) : streak)),
     medal('revanche', 'Revanche', 'Vença quem ganhou de você no último duelo.', [1, 5, 15], count((r) => r.rematch)),
     medal('grupos', 'Grupos vencidos', 'Termine em primeiro em um grupo com 3 pessoas ou mais.', [1, 5, 20],
-      count((r) => !r.duel && r.people >= 3 && r.place === 1)),
+      count((r) => !r.duel && !r.league && r.people >= 3 && r.place === 1)),
     medal('podio', 'Pódio', 'Termine entre os 3 primeiros em um grupo com 5 pessoas ou mais.', [1, 10, 30],
-      count((r) => !r.duel && r.people >= 5 && r.place !== null && r.place <= 3)),
+      count((r) => !r.duel && !r.league && r.people >= 5 && r.place !== null && r.place <= 3)),
+    medal('liga', 'Campeão de liga', 'Termine uma temporada em primeiro na liga, na tabela única ou na Série A.', [1, 3, 12], count((r) => r.league === true && r.place === 1)),
     medal('presenca', 'Presença', 'Termine competições tendo corrido nelas.', [5, 25, 100], count((r) => r.place !== null)),
   ];
 }

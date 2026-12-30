@@ -7,6 +7,7 @@ import { eliteLevels, trophyLevels } from '../src/lib/achievements';
 import { INVITED_MIN_M, isElite } from '../src/lib/elite';
 import { medalLevels } from '../src/lib/medals';
 import { answerGroup, BLOCKED, createGroup, leaveGroup, loadGroups } from './groups';
+import { answerLeague, closeAccount, createLeague, inviteLeague, leaveLeague, loadLeagues, loadOpinions, muteLeague, resizeLeague, saveOpinion } from './leagues';
 import type { Run } from '../src/lib/types';
 import { accountKey, fail, isUuid, readJson, Refused, startDate, type Query } from './http';
 import { loadKeys, parseSubscription, type Note } from './push';
@@ -73,7 +74,7 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
       const me = await loadMe(key, query);
       if (!me) throw new Refused('no_profile');
       requireAdmin(me, admin);
-      return Response.json({ support: await loadSupport(query, true), receipts: await loadReceipts(query), elite: await listElite(query, now) });
+      return Response.json({ support: await loadSupport(query, true), receipts: await loadReceipts(query), elite: await listElite(query, now), opinions: await loadOpinions(query) });
     }
     if (body.action === 'person') return Response.json(await loadPerson(body, key, query, now));
     if (body.action === 'live') {
@@ -82,7 +83,7 @@ async function respond(req: Request, query: Query, now: Date, notes: Note[], adm
       return Response.json(await pulse(body, me, query, now));
     }
     await act(body, key, query, now, notes, admin);
-    return Response.json(await loadState(key, query, now, admin));
+    return Response.json(await loadState(key, query, now, admin, notes));
   } catch (e) {
     if (e instanceof Refused) return fail(e.status, e.code);
     throw e;
@@ -105,6 +106,7 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
 
   switch (body.action) {
     case 'deleteProfile':
+      await closeAccount(key, query, now);
       await query('DELETE FROM profiles WHERE id = $1', [me.id]);
       return;
     case 'requestFriend':
@@ -177,6 +179,18 @@ async function act(body: Row, key: string, query: Query, now: Date, notes: Note[
     case 'createGroup': return createGroup(body, me, query, now, notes);
     case 'answerGroup': return answerGroup(body, me, query, now, notes);
     case 'leaveGroup': return leaveGroup(body, me, query);
+    case 'createLeague': return createLeague(body, me, (await loadAwards(me.id, query, now)).elite, query, notes);
+    case 'inviteLeague': return inviteLeague(body, me, query, notes);
+    case 'answerLeague': return answerLeague(body, me, query, now, notes);
+    case 'resizeLeague': return resizeLeague(body, me, query, now, notes);
+    case 'leaveLeague': return leaveLeague(body, me, query, now);
+    case 'muteLeague': return muteLeague(body, me, query);
+    case 'sendOpinion': return saveOpinion(body, me, query);
+    case 'removeOpinion':
+      requireAdmin(me, admin);
+      if (!isUuid(body.id)) throw new Refused('invalid_body', 400);
+      await query('DELETE FROM opinions WHERE id = $1', [body.id]);
+      return;
     case 'block': return block(me, await findPerson(body.handle, me, query), query);
     case 'unblock':
       await query(
@@ -572,16 +586,18 @@ async function createCompetition(body: Row, me: Me, query: Query, now: Date, not
   }
 }
 
-async function loadState(key: string, query: Query, now: Date, admin: string): Promise<Social> {
+async function loadState(key: string, query: Query, now: Date, admin: string, notes: Note[]): Promise<Social> {
   const [me, support] = await Promise.all([loadMe(key, query), loadSupport(query).then((page) => page !== null)]);
   if (!me) {
     return {
-      profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], results: [], blocked: [], suspended: false,
+      profile: null, friends: [], incoming: [], outgoing: [], competitions: [], groups: [], leagues: [], results: [], blocked: [], suspended: false,
       openReports: null, pushKey: null, inviteCode: null, invited: { joined: 0, ran: 0 }, xp: 0, missions: NO_HELPING, eliteUntil: null, support,
       shareRuns: null, running: [], feed: [], reactions: [],
     };
   }
 
+  // Primeiro, porque fechar a temporada da liga pode trazer medalhas.
+  const leagues = await loadLeagues(me, query, now, notes);
   // Antes do resto, para os placares desta resposta já virem com o meu nível de agora.
   const { results, invited, xp, missions, eliteUntil } = await loadAwards(me.id, query, now);
 
@@ -664,6 +680,7 @@ async function loadState(key: string, query: Query, now: Date, admin: string): P
     blocked: blocked.rows.map((r) => ({ handle: r.handle as string, name: r.name as string })),
     suspended: me.suspended,
     openReports: open && Number(open.rows[0].n),
+    leagues,
     profile: {
       handle: me.handle, name: me.name, allowSilent: me.allow_silent, visibility: me.visibility,
       city: me.city, state: me.state, placeVisibility: me.place_visibility, photoVisibility: me.photo_visibility, photo: me.photo,

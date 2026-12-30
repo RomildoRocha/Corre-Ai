@@ -1,5 +1,6 @@
 import { achievements, eliteLevels, eliteTrophies, families, trophyLevels, type Levels } from './achievements';
 import { ELITE_AT, isElite, isEliteTrophy } from './elite';
+import { leagueFeats, type League } from './league';
 import { LEVELS, medalLevels, medals, type Result } from './medals';
 import type { Run } from './types';
 import { missionsOf, missionXp, NO_HELPING, weekNumber, type Helping } from './weekly';
@@ -7,7 +8,7 @@ import { LEVEL_STARTS, levelOf, medalXp, totalXp, trophyXp } from './xp';
 
 // O que mudou entre dois momentos: é o que merece comemoração.
 
-export type PrizeKind = 'trofeu' | 'medalha' | 'nivel' | 'missoes' | 'elite';
+export type PrizeKind = 'trofeu' | 'medalha' | 'nivel' | 'missoes' | 'elite' | 'liga';
 export type Size = 'comum' | 'grande' | 'maxima';
 export type Prize = {
   kind: PrizeKind;
@@ -21,11 +22,14 @@ export type Prize = {
   name: string;
   why: string;
   xp: number;
+  /** De qual liga veio. */
+  league?: string;
 };
 
 /** O que a pessoa já tem. As conquistas que dependem da nuvem só valem para o perfil de `handle`. */
 /** `elite` falta em quem usava uma versão antiga, de antes da festa de entrada. */
-export type Standing = { elite?: boolean; handle: string | null; trophies: Levels; medals: Levels; helping: Helping; missions: { week: number; done: number; xp: number } };
+/** `leagues` são os feitos da última temporada das ligas. */
+export type Standing = { elite?: boolean; leagues?: string[]; handle: string | null; trophies: Levels; medals: Levels; helping: Helping; missions: { week: number; done: number; xp: number } };
 
 const INVITES = 'Pelotão';
 const TROPHIES = families([...achievements([]), ...eliteTrophies([])]);
@@ -58,6 +62,7 @@ const MEDAL_WHY: Record<string, (n: number) => string> = {
   revanche: (n) => `Você já teve ${times(n, 'revanche', 'revanches')}.`,
   grupos: (n) => `Você já venceu ${times(n, 'grupo', 'grupos')}.`,
   podio: (n) => `Você já subiu ao pódio ${times(n, 'vez', 'vezes')}.`,
+  liga: (n) => `Você já venceu ${times(n, 'temporada', 'temporadas')} de liga.`,
   presenca: (n) => `Você já terminou ${n} competições.`,
 };
 
@@ -79,6 +84,8 @@ export function prizeOf(kind: PrizeKind, id: string, step: number): Prize | null
   }
   if (kind === 'missoes') return { kind, id: '', step: 1, steps: ['1'], size: 'comum', name: 'Missões cumpridas', why: 'Você cumpriu as três missões da semana.', xp: 3 };
   if (kind === 'elite') return { kind, id: '', step: 1, steps: ['1'], size: 'maxima', name: 'Você é da Elite', why: 'Você entrou para a Elite do Corre Aí. Tem muita coisa nova esperando por você.', xp: 0 };
+  if (kind === 'liga' && id === 'campeao') return { kind, id, step: 1, steps: ['1'], size: 'maxima', name: 'Campeão da liga', why: 'Foram quatro semanas de disputa. O título desta temporada é seu.', xp: 0 };
+  if (kind === 'liga' && id === 'acesso') return { kind, id, step: 1, steps: ['1'], size: 'grande', name: 'Você subiu', why: 'Seu lugar na próxima temporada é na Série A.', xp: 0 };
   const start = LEVEL_STARTS[step - 1];
   // O tipo pode vir de um endereço digitado.
   if (kind !== 'nivel' || start === undefined) return null;
@@ -86,19 +93,19 @@ export function prizeOf(kind: PrizeKind, id: string, step: number): Prize | null
 }
 
 /** Sem o perfil à mão, como na rua sem internet, o que veio da nuvem continua como estava. */
-export function standingNow(runs: Run[], cloud: { handle: string; results: Result[]; invited: number; eliteUntil?: string | null; helping: Helping } | null, last: Standing | null, date = new Date()): Standing {
+export function standingNow(runs: Run[], cloud: { handle: string; results: Result[]; invited: number; eliteUntil?: string | null; leagues?: League[]; helping: Helping } | null, last: Standing | null, date = new Date()): Standing {
   const elite = cloud
     ? isElite(cloud.invited, cloud.eliteUntil, date)
     : last?.elite ?? ((last?.trophies[INVITES] ?? 0) >= ELITE_STEP || Object.keys(last?.trophies ?? {}).some(isEliteTrophy));
   const trophies = { ...trophyLevels(runs, undefined, cloud?.invited), ...(elite && eliteLevels(runs)) };
   const helping = cloud?.helping ?? last?.helping ?? NO_HELPING;
   const missions = { week: weekNumber(date), done: missionsOf(runs, helping, date).filter((m) => m.done).length, xp: missionXp(runs, helping, date) };
-  if (cloud) return { elite, handle: cloud.handle, trophies, medals: medalLevels(cloud.results), helping, missions };
-  return { elite, handle: last?.handle ?? null, trophies: { ...trophies, [INVITES]: last?.trophies[INVITES] ?? 0 }, medals: last?.medals ?? {}, helping, missions };
+  if (cloud) return { elite, leagues: leagueFeats(cloud.leagues ?? []), handle: cloud.handle, trophies, medals: medalLevels(cloud.results), helping, missions };
+  return { elite, leagues: last?.leagues ?? [], handle: last?.handle ?? null, trophies: { ...trophies, [INVITES]: last?.trophies[INVITES] ?? 0 }, medals: last?.medals ?? {}, helping, missions };
 }
 
 const RANK: Record<Size, number> = { maxima: 2, grande: 1, comum: 0 };
-const KIND: Record<PrizeKind, number> = { elite: 4, trofeu: 3, medalha: 2, missoes: 1, nivel: 0 };
+const KIND: Record<PrizeKind, number> = { liga: 5, elite: 4, trofeu: 3, medalha: 2, missoes: 1, nivel: 0 };
 
 /**
  * Os prêmios novos, do maior para o menor. Corridas que chegam de outro aparelho ou de um backup não são novidade:
@@ -117,6 +124,12 @@ export function newPrizes(last: Standing, now: Standing, recorded: boolean): Pri
   };
   const entered = sameProfile && now.elite && !last.elite ? prizeOf('elite', '', 1) : null;
   if (entered) won.push(entered);
+  for (const feat of sameProfile ? now.leagues ?? [] : []) {
+    if (last.leagues?.includes(feat)) continue;
+    const [id, league] = feat.split(':');
+    const prize = prizeOf('liga', id, 1);
+    if (prize) won.push({ ...prize, league });
+  }
   add('trofeu', last.trophies, now.trophies, trophyXp, (id) => (id === INVITES ? sameProfile : recorded && (!isEliteTrophy(id) || id in last.trophies)));
   add('medalha', last.medals, now.medals, medalXp, () => sameProfile);
   // As missões avançam ao gravar uma corrida ou ao reagir à de um amigo; as que vêm de outro aparelho não são novidade.

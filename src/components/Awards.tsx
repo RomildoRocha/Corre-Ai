@@ -51,11 +51,11 @@ function Trophies({ title, perRow, list, levels, onPick, bleed, showcase }: Shel
 
 export function MedalShelf({ levels, onPick, bleed }: ShelfProps) {
   return (
-    <Shelf title="Medalhas de competição" perRow={3} bleed={bleed} slots={MEDALS.map((m) => {
+    <Shelf title="Medalhas de competição" perRow={4} bleed={bleed} slots={MEDALS.map((m) => {
       const level = levels?.[m.id] ?? 0;
       return {
         id: m.id, name: m.label, caption: LEVELS[level - 1]?.toLowerCase() ?? (levels ? 'ainda não' : ' '),
-        icon: <Medal id={m.id} level={level} size={84} />, onPress: onPick && (() => onPick(m.id)),
+        icon: <Medal id={m.id} level={level} size={76} />, onPress: onPick && (() => onPick(m.id)),
       };
     })} />
   );

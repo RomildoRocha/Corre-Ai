@@ -15,6 +15,7 @@ import { colors, fonts } from '../theme';
 
 const TROPHIES = families(eliteTrophies([])).map((goals) => ({ family: goals[0].family, top: goals.length }));
 const BENEFITS: { title: string; text: string; href: Href }[] = [
+  { title: 'Criar ligas', text: 'Um campeonato com 6, 8 ou 10 amigos, com tabela, Série A e Série B. Está em teste. Quem você convida entra mesmo sem ser da Elite.', href: '/liga/nova' },
   { title: 'Plano de treino', text: 'Escolha uma distância ou um tempo. Toda semana, os treinos saem do que você correu de verdade.', href: '/plano' },
   { title: 'Análises avançadas', text: 'Seu ritmo mês a mês, as corridas no mesmo trajeto e a previsão para provas.', href: '/analises' },
   { title: 'Retrospectiva', text: 'O resumo do mês ou do ano em uma imagem para compartilhar.', href: '/retrospectiva' },

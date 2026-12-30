@@ -61,7 +61,7 @@ it('o XP segue os patamares, com o dobro nas medalhas', () => {
   expect(totalXp({ 'Pelotão': 4 }, {}, 0)).toBe(10);
   expect(totalXp({}, { duelos: 3 }, 2)).toBe(14);
   const all = Object.fromEntries(families(achievements([])).map((f) => [f[0].family, f.length]));
-  expect(totalXp(all, Object.fromEntries(medals([]).map((m) => [m.id, 3])), 0)).toBe(186);
+  expect(totalXp(all, Object.fromEntries(medals([]).map((m) => [m.id, 3])), 0)).toBe(198);
   expect([0, 2, 3, 7, 8, 159, 160, 205, 835, 9999].map(levelOf)).toEqual([1, 1, 2, 2, 3, 9, 10, 11, 20, 20]);
   expect([0, 3, 160, 835].map(nextLevelAt)).toEqual([3, 8, 205, null]);
 });

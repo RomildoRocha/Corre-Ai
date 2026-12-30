@@ -7,6 +7,7 @@ import { NeedsSocial } from '../components/NeedsSocial';
 import { Button, Check, Choices, ConfirmButton, ErrorText, Field, Screen, T } from '../components/ui';
 import { normalizeHandle, type Administration, type EliteGrant } from '../lib/compete';
 import { formatFullDate } from '../lib/format';
+import type { Opinion } from '../lib/league';
 import { errorText, useAction, useSocial } from '../lib/social';
 import { FIRST_GOALS, formatMoney, goalProgress, GRANT_MONTHS, MAX_GOALS, nextGoal, parseMoney, parseSupport, SUPPORT_MONTHS, type Receipt, type SupportPage } from '../lib/support';
 import { colors } from '../theme';
@@ -32,6 +33,7 @@ export default function AdministrationScreen() {
       <T variant="title" accessibilityRole="header">Administrar</T>
       <ErrorText>{error}</ErrorText>
       {data && <Grants list={data.elite} onDone={() => void reload()} />}
+      {data && data.opinions.length > 0 && <Opinions list={data.opinions} onDone={() => void reload()} />}
       {data?.support && <Receipts page={data.support} list={data.receipts} onDone={() => void reload()} />}
       {data && <SupportForm page={data.support} onDone={() => void reload()} />}
     </Screen>
@@ -77,6 +79,23 @@ function Grants({ list, onDone }: { list: EliteGrant[]; onDone: () => void }) {
           ))}
         </View>
       )}
+    </View>
+  );
+}
+
+function Opinions({ list, onDone }: { list: Opinion[]; onDone: () => void }) {
+  const { run, error } = useAction();
+  return (
+    <View>
+      <T variant="heading" style={{ paddingBottom: 6 }}>O que acharam da liga</T>
+      <ErrorText>{error}</ErrorText>
+      {list.map((o) => (
+        <View key={o.id} style={styles.item}>
+          <T variant="soft">{o.person?.name}, @{o.person?.handle}, {formatFullDate(o.at)}</T>
+          <T>{o.text}</T>
+          <ConfirmButton quiet label="Apagar" confirm="Apagar" question="Apagar esta mensagem?" onConfirm={() => void run({ action: 'removeOpinion', id: o.id }, onDone)} />
+        </View>
+      ))}
     </View>
   );
 }

@@ -96,7 +96,7 @@ export const recordFinished = (query: Query, now: Date, who: string | null = nul
 export async function loadResults(me: string, query: Query, now: Date): Promise<Result[]> {
   await recordFinished(query, now, me);
   const { rows } = await query(
-    `SELECT contest_id, duel, outcome, place, people, ended_at,
+    `SELECT contest_id, duel, league, outcome, place, people, ended_at,
        duel AND rival_id IS NOT NULL AND outcome = 'won'
          AND lag(outcome) OVER (PARTITION BY duel, rival_id ORDER BY ended_at, contest_id) = 'lost' AS rematch
      FROM results WHERE profile_id = $1 AND counts ORDER BY ended_at, contest_id`,
@@ -106,6 +106,7 @@ export async function loadResults(me: string, query: Query, now: Date): Promise<
     contestId: r.contest_id as string, duel: r.duel as boolean, outcome: r.outcome as Result['outcome'],
     place: r.place === null ? null : Number(r.place), people: Number(r.people),
     endedAt: new Date(r.ended_at as string).toISOString(), rematch: r.rematch === true,
+    ...(r.league === true && { league: true }),
   }));
 }
 

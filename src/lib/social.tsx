@@ -5,6 +5,7 @@ import { api, ApiError } from './api';
 import type { Administration, Competition, Group, People, PersonProfile, Reports, Social, SocialAction } from './compete';
 import { onMessage, turnOff } from './push';
 import { isElite } from './elite';
+import type { League } from './league';
 import { loadInvited, saveInvited, saveShareRuns, type Invited } from './storage';
 import { saveTheme } from './start-theme';
 import { useStore } from './store';
@@ -138,8 +139,9 @@ export const invitesFor = (social: Social): Competition[] =>
 
 /** Tudo o que espera uma resposta minha. */
 export const waitingCount = (social: Social): number =>
-  social.incoming.length + invitesFor(social).length + groupInvites(social).length;
+  social.incoming.length + invitesFor(social).length + groupInvites(social).length + leagueInvites(social).length;
 
+export const leagueInvites = (social: Social): League[] => social.leagues.filter((l) => l.status === 'invited');
 export const groupInvites = (social: Social): Group[] => social.groups.filter((g) => g.status === 'invited');
 
 const MESSAGES: Record<string, string> = {
@@ -158,6 +160,11 @@ const MESSAGES: Record<string, string> = {
   push_failed: 'O serviço de notificações não aceitou o envio. Tente de novo em alguns minutos.',
   unknown_run: 'Essa corrida não está mais aqui.',
   not_running: 'Essa corrida já terminou.',
+  elite_only: 'Só quem é da Elite cria ligas. Se um amigo criar uma, você pode entrar.',
+  league_full: 'Esta liga já está completa.',
+  unknown_league: 'Esta liga não está mais aqui, ou você não participa dela.',
+  too_many_invites: 'Há convites demais esperando resposta nesta liga.',
+  too_many_opinions: 'Você já mandou muitas mensagens. Obrigado pela ajuda.',
   too_many: 'Você chegou ao limite. Remova alguns itens antigos e tente de novo.',
 };
 

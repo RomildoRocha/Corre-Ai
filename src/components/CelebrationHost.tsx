@@ -34,7 +34,7 @@ export function CelebrationHost() {
   useEffect(() => {
     if (!free) return;
     const before = last.current ?? null;
-    const cloud = social?.profile ? { handle: social.profile.handle, results: social.results, invited: social.invited.ran, eliteUntil: social.eliteUntil, helping: social.missions } : null;
+    const cloud = social?.profile ? { handle: social.profile.handle, results: social.results, invited: social.invited.ran, eliteUntil: social.eliteUntil, leagues: social.leagues, helping: social.missions } : null;
     const now = standingNow(runs, cloud, before);
     const runId = takeRecorded(runs);
     if (JSON.stringify(now) === JSON.stringify(before)) return;
@@ -50,7 +50,8 @@ export function CelebrationHost() {
   return (
     <Celebration
       prizes={party.prizes} sound={party.sound} party={look.party} onClose={close}
-      next={first.kind === 'elite' ? { label: 'Ver o que é meu', go: () => { close(); router.push('/elite'); } } : undefined}
+      next={first.kind === 'elite' ? { label: 'Ver o que é meu', go: () => { close(); router.push('/elite'); } }
+        : first.league ? { label: 'Ver a temporada', go: () => { close(); router.push({ pathname: '/liga/fim', params: { id: first.league } }); } } : undefined}
       onShare={() => {
         close();
         if (first.kind === 'trofeu' && party.runId) router.push({ pathname: '/compartilhar/[id]', params: { id: party.runId, destaque: `${first.id}-${first.step}` } });

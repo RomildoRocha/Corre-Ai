@@ -6,7 +6,7 @@ import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text as SvgText } from 'rea
 import type { Prize, Size } from '../lib/celebrate';
 import type { PartyName } from '../lib/look';
 import { buzz, cheer, hush, prepare } from '../lib/cheer';
-import { checkPath, CHECKS, CROWN, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
+import { checkPath, CHECKS, CLIMB, CROWN, CUP, FINISH, FINISH_WIDTH, LANE_WIDTH, LANES, MARK_SIZE } from '../lib/mark';
 import { ART, glintOf, medalArt, METAL_COLORS, trophyArt, type Stage as ArtStage } from '../lib/art';
 import { colors, fonts } from '../theme';
 import { Confetti } from './Confetti';
@@ -189,7 +189,7 @@ function Stage({ prizes, sound, party, onShare, onClose, next }: Props) {
 
   const ring = Math.max(130, Math.min(W * 0.5, 220, H * 0.27));
   const piece = prize.kind === 'trofeu' || prize.kind === 'medalha';
-  const prizeSize = ring * (piece ? (big ? 1 : 0.92) : prize.kind === 'missoes' ? 1.05 : prize.kind === 'elite' ? 1.1 : max ? 0.72 : big ? 0.68 : 0.62);
+  const prizeSize = ring * (piece ? (big ? 1 : 0.92) : prize.kind === 'missoes' ? 1.05 : prize.kind === 'elite' || prize.kind === 'liga' ? 1.1 : max ? 0.72 : big ? 0.68 : 0.62);
   const past = big ? prize.steps.slice(Math.max(0, prize.step - 7), prize.step - 1) : [];
   const [center, setCenter] = useState<number | null>(null);
   const nameSize = max ? 58 : big ? 52 : 44;
@@ -248,7 +248,7 @@ function Stage({ prizes, sound, party, onShare, onClose, next }: Props) {
             <T maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.number, fontSize: nameSize, lineHeight: nameSize * 1.08, color: look.text, textAlign: 'center' }}>{prize.name}</T>
           </Animated.View>
           <Animated.View style={move.why}><T style={[styles.centered, { color: look.text }]}>{prize.why}</T></Animated.View>
-          {big && prize.kind !== 'elite' && (
+          {big && prize.steps.length > 1 && (
             <Animated.View style={[styles.tier, move.tier]}>
               <View style={styles.dots}>
                 {prize.steps.map((s, i) => <Animated.View key={s} style={[styles.dot, { width: Math.min(22, 280 / prize.steps.length - 5) }, { backgroundColor: i < prize.step ? look.text : look.lane }, i < prize.step && move.step(i)]} />)}
@@ -322,10 +322,10 @@ function PrizeArt({ prize, size, line, fill, stage, shine }: { prize: Prize; siz
           </G>
           <SvgText x={24} y={35} textAnchor="middle" fontFamily={fonts.number} fontSize={33} fill={colors.ink}>{prize.steps[step - 1]}</SvgText>
         </>
-      ) : kind === 'elite' ? (
+      ) : kind === 'elite' || kind === 'liga' ? (
         <>
-          <Circle cx={24} cy={24} r={23} fill={colors.ink} />
-          <Path d={CROWN} fill={colors.finish} />
+          <Circle cx={24} cy={24} r={23} fill={id === 'acesso' ? colors.finish : colors.ink} />
+          <Path d={kind === 'elite' ? CROWN : id === 'acesso' ? CLIMB : CUP} fill={id === 'acesso' ? colors.ink : colors.finish} />
         </>
       ) : CHECKS.map(({ x, y }) => (
         <G key={x}>

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 
 import { achievements, families } from './achievements';
 import { newPrizes, prizeOf, runRecorded, sizeOf, standingNow, takeRecorded, type Standing } from './celebrate';
+import type { League } from './league';
 import { medals, type Result } from './medals';
 import type { Run } from './types';
 import { NO_HELPING, weekNumber } from './weekly';
@@ -78,4 +79,21 @@ it('as três missões cumpridas têm uma festa só, e um nível novo por missão
 
 it('a festa dos níveis cresce a partir do 8', () => {
   expect([2, 7, 8, 9, 10, 11, 15, 20].map((n) => prizeOf('nivel', '', n)?.size[0]).join('')).toBe('ccggmgmm');
+});
+
+it('comemora a temporada da liga uma vez, e o que já era de outro aparelho não', () => {
+  const league = (cycle: number) => [{ id: 'l', last: { cycle, rows: [{ person: null, me: true, series: 1, place: 1, points: 20, distanceM: 1, champion: true, to: 1 }] } }] as unknown as League[];
+  const before = standingNow([], cloud(), null);
+  const won = standingNow([], { ...cloud(), leagues: league(2) }, before);
+  expect(newPrizes(before, won, false)[0]).toMatchObject({ kind: 'liga', name: 'Campeão da liga', league: 'l', size: 'maxima' });
+  expect(newPrizes(won, won, false)).toEqual([]);
+  // Sem internet, continua sabendo que já comemorou.
+  expect(standingNow([], null, won).leagues).toEqual(['campeao:l:2']);
+  expect(newPrizes(won, standingNow([], { ...cloud(), leagues: league(3) }, won), false)).toHaveLength(1);
+});
+
+it('vencer a liga vale a medalha dela, e não a dos grupos', () => {
+  const month: Result = { ...win('1'), duel: false, league: true, people: 6 };
+  const got = Object.fromEntries(medals([month]).map((m) => [m.id, m.value]));
+  expect(got).toMatchObject({ liga: 1, grupos: 0, podio: 0, presenca: 1 });
 });
