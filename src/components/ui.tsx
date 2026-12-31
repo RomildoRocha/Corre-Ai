@@ -34,9 +34,11 @@ type ScreenProps = PropsWithChildren<{
   tab?: boolean;
   /** Ocupa o topo de ponta a ponta e traz o próprio botão Voltar. */
   hero?: ReactNode;
+  /** Chamado perto do fim da rolagem, para trazer mais itens. */
+  onEnd?: () => void;
 }>;
 
-export function Screen({ title, back = true, wide, onTrack = false, tab = false, hero, children }: ScreenProps) {
+export function Screen({ title, back = true, wide, onTrack = false, tab = false, hero, onEnd, children }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   return (
@@ -49,6 +51,11 @@ export function Screen({ title, back = true, wide, onTrack = false, tab = false,
         )}
         <ScrollView
           style={styles.fill}
+          scrollEventThrottle={100}
+          onScroll={onEnd && (({ nativeEvent: { contentOffset, layoutMeasurement, contentSize } }) => {
+            // Duas telas antes do fim, para a lista não parar na mão da pessoa.
+            if (contentOffset.y + layoutMeasurement.height * 3 > contentSize.height) onEnd();
+          })}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.content,

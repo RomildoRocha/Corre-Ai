@@ -12,7 +12,7 @@ const dia = {
   /** Planos da cena do Início, do fundo para a frente. */
   hillFar: '#6E97FF',
   trackDeep: '#0F3FCB',
-  /** Fundo do trajeto da última corrida, com as raias quase apagadas. */
+  /** Fundo do trajeto nas últimas corridas, com as raias quase apagadas. */
   meadow: '#DCE8FF',
   meadowLine: '#CFDFFF',
   /** Barras que não são o destaque. */
